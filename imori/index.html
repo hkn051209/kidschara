@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>いもり王子といっしょ</title>
+<meta name="claude:search" content="子どもが自分のキャラクターを育てる3Dのゲーム。おうちでごはんをあげたり、なでたり、ボールやおふろで遊んだり、ベッドで寝かせたりすると、あかちゃんからこども、おとなへ育つ。おでかけボタンで原っぱへ出て、きのみやりんご、きのこ、おはな、きらきらいしを集め、ふわっと逃げる生き物を追いかけてつかまえ、1日1回あくたからばこを開ける。持ち帰ったものはごはんやお部屋のかざりになる。たまごっちのような育成と、虫取りのような冒険のあいだのおもちゃ。ぼうけんボタンでは、画面のスティックとボタン(ゲームパッドやキーボードも)で自分のキャラを動かし、森のぬしモコドンや中ボスのキリカブンと戦う。武器を浮かせて戦うか魔法で戦うかはキャラごと、もちもの(ちからのほし・いやしのはっぱ・ねばねばのたね)で わざ が変わる。勝つともらえる素材はごはんやお部屋のかざりになる。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: やさしい、子どもの手で押せるおもちゃ。文字はひらがな、少なく大きく
+   IDEA: 絵本の1ページ。おうちのラグと、外の原っぱ。主役はキャラ1体
+   PICTURE: 画面いっぱいの3D。キャラの頭にふきだし、なでるとハート
+   COLOUR+TYPE: クリーム #fbf3e6 / こげ茶 #4a2f1f / アクセント=その子の好きな色(--acc)、Zen Maru Gothic
+   LAYOUT: 左上に顔ボタン(ようす)、右上に⋯、下に大きなボタン5つ(ぼうけんは色つき)。外では「かえる」が大きく1つ。ぼうけん中は左にスティック、右下に丸いボタン */
+:root{color-scheme:light dark;--bg:light-dark(#fbf3e6,#241b15);--ink:light-dark(#4a2f1f,#f6e9da);--sub:light-dark(#8a6a52,#c9ae98);--chip:light-dark(#fffaf3,#33271f);--line:light-dark(#ead9c2,#4a392d);--acc:#7fcfb4;--accInk:#173a2f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Zen Maru Gothic","Hiragino Maru Gothic ProN",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#stage{position:relative;flex:1;min-height:260px}
+#c{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none}
+#fx{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--sub);font-size:17px;text-align:center;padding:16px;pointer-events:none}
+.top{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+.top>*{pointer-events:auto}
+button{font:inherit;color:var(--ink);background:var(--chip);border:2px solid var(--line);border-radius:22px;min-height:48px;padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45}
+#faceBtn{padding:4px 16px 4px 5px;font-weight:700;font-size:17px;gap:10px}
+#faceBtn .dot{width:40px;height:40px;border-radius:50%;background:var(--acc);position:relative;flex:none;box-shadow:inset 0 -5px 0 rgba(0,0,0,.08)}
+#faceBtn .dot::before,#faceBtn .dot::after{content:"";position:absolute;top:15px;width:6px;height:8px;border-radius:50%;background:#2a1d18}
+#faceBtn .dot::before{left:11px}#faceBtn .dot::after{right:11px}
+#faceBtn .warn{width:12px;height:12px;border-radius:50%;background:#e9604e;display:none}
+#faceBtn.hungry .warn{display:block}
+#faceBtn small{font-weight:500;color:var(--sub);font-size:14px}
+#moreBtn{width:52px;padding:0;font-size:24px;letter-spacing:1px}
+.topR{display:flex;gap:8px}
+#camBtn{width:52px;padding:0}#camBtn svg,#camBtn img.ico{width:28px;height:28px}#camBtn[hidden]{display:none}
+.knock{position:absolute;left:50%;top:46%;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:5px solid rgba(255,255,255,.85);box-shadow:0 0 0 3px rgba(107,74,51,.18);animation:knock .8s ease-out forwards;pointer-events:none}
+@keyframes knock{0%{transform:scale(.3);opacity:1}100%{transform:scale(1.9);opacity:0}}
+#panel,#menu,#tray,#dlg,#trip{position:absolute;background:var(--chip);border:2px solid var(--line);border-radius:22px;box-shadow:0 8px 28px rgba(74,47,31,.16);z-index:4}
+#panel{top:68px;left:10px;width:min(330px,calc(100% - 20px));padding:12px 16px 14px;max-height:calc(100% - 80px);overflow:auto}
+#panel h2{margin:0 0 8px;font-size:19px}
+.meter{display:grid;grid-template-columns:6.4em 1fr;align-items:center;gap:10px;margin:6px 0;font-size:16px}
+.bar{height:14px;border-radius:7px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:7px;background:#8cc56c;transition:width .6s}
+.bar i.low{background:#e9806a}
+.hearts{display:flex;gap:4px}.hearts svg{width:20px;height:20px}
+.bag{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.otomo .otHead{width:100%;font-size:14px}
+.otomo .otSwap{min-height:36px;padding:0 12px;font-size:14px}
+.bag span{background:var(--bg);border-radius:14px;padding:3px 10px;font-size:14px;white-space:nowrap}
+#menu{top:68px;right:10px;width:min(280px,calc(100% - 20px));padding:10px;display:grid;gap:8px}
+#menu button{justify-content:flex-start;width:100%}
+#menu p{margin:2px 6px;font-size:13px;color:var(--sub)}
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:10px 12px calc(12px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto;width:100%}
+nav button{flex-direction:column;gap:2px;min-height:84px;border-radius:26px;font-size:17px;font-weight:700;padding:6px 4px}
+nav button svg,nav button img.ico{width:40px;height:40px}
+img.ico{display:block;flex:none;pointer-events:none}
+.abtns button{flex-direction:column;gap:0;line-height:1.1}
+.abtns img.ico{width:30px;height:30px}
+#atkBtn img.ico{width:40px;height:40px}
+#lockBtn img.ico{width:24px;height:24px}
+#runBtn img.ico,.pBtns img.ico{width:24px;height:24px}
+img.mico{width:20px;height:20px;vertical-align:-4px;margin-right:3px}
+nav button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 3px var(--acc)}
+#outNav{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+#outNav .found{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:center;font-size:15px;font-weight:500;gap:4px 10px;border:2px dashed var(--line);border-radius:22px;padding:6px 10px;background:transparent;color:var(--ink)}
+#outNav .found b{font-size:13px;color:var(--sub);font-weight:700;width:100%;text-align:center}
+#homeBtn{background:var(--acc);color:var(--accInk);border-color:transparent}
+#tray{left:50%;transform:translateX(-50%);bottom:8px;width:min(620px,calc(100% - 16px));max-height:calc(100% - 16px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px}
+#tray button{flex-direction:column;min-height:96px;border-radius:20px;font-size:15px;font-weight:700;gap:2px;padding:6px}
+#tray button svg,#tray button img{width:42px;height:42px;object-fit:contain}
+#tray button small{font-weight:500;color:var(--sub);font-size:13px}
+#tray .close{grid-column:1/-1;min-height:44px;flex-direction:row}
+#tray .trayHead{grid-column:1/-1;margin:2px 4px 0;font-weight:700;font-size:15px}
+#tray .sw{display:block;width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background-size:cover}
+#tray[data-kind=room]{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}#tray[data-kind=room] button{min-height:68px;font-size:13px;padding:4px}#tray[data-kind=room] button small{font-size:11px}#tray[data-kind=room] .sw{width:36px;height:36px}
+#tray button.on{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc) inset}
+#tray button.lock .sw{opacity:.45;filter:grayscale(.6)}#tray button.lock small{font-size:11px;line-height:1.25}#tray button.lock.can{border-color:#f2c14e}#tray button.lock.can .sw{opacity:.8;filter:none}
+#furnBar{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;width:min(560px,calc(100% - 16px));padding:10px 12px;background:var(--chip);border:2px solid var(--line);border-radius:22px;box-shadow:0 8px 28px rgba(74,47,31,.16);z-index:4;display:flex;flex-direction:column;gap:8px;align-items:stretch}
+#furnBar[hidden]{display:none}
+#furnBar span{font-weight:700;text-align:center;font-size:16px}
+#furnBar div{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px}
+#furnBar button{min-height:52px;border-radius:16px;font-size:16px;font-weight:700}
+#furnBar button:disabled{opacity:.4}
+#furnBar button.ok,#bookList button.wide.ok{background:var(--acc);color:var(--accInk);border-color:transparent}
+#bookList button.wide{width:100%;min-height:48px;margin-bottom:8px}
+#dlg,#trip{left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,calc(100% - 24px));padding:18px;text-align:center}
+#credit{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100% - 24px));max-height:80%;overflow:auto;padding:16px;background:var(--chip);border:2px solid var(--line);border-radius:22px;box-shadow:0 8px 28px rgba(74,47,31,.16);z-index:6;font-size:13px;line-height:1.6}
+#credit ul{margin:8px 0 12px;padding-left:18px}#credit li{margin-bottom:6px;overflow-wrap:anywhere}#credit div{text-align:center}
+#dlg p,#trip p{margin:0 0 14px;font-size:18px}
+#dlg div,#trip div{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#trip .got{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:14px}
+#trip .got span{background:var(--bg);border-radius:14px;padding:4px 12px}
+.danger{border-color:#e9806a}
+[hidden]{display:none!important}
+.wish{margin-top:10px;background:var(--bg);border-radius:14px;padding:6px 10px;font-size:14px}
+.wish b{display:block;font-size:13px;color:var(--sub);font-weight:500}
+.wish.done{box-shadow:inset 0 0 0 2px var(--acc)}
+.pBtns{display:flex;gap:8px;margin-top:10px}
+.pBtns button{flex:1;min-height:44px;font-weight:700}
+#book{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100% - 20px));max-height:calc(100% - 20px);overflow:auto;background:var(--chip);border:2px solid var(--line);border-radius:22px;box-shadow:0 8px 28px rgba(74,47,31,.16);z-index:4;padding:12px 16px 16px}
+.bookHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bookHead h3{margin:0;font-size:19px}
+.bookHead button{min-height:40px}
+#bookSub{margin:4px 0 10px;font-size:14px;color:var(--sub)}
+#bookList h4{margin:10px 0 6px;font-size:15px}
+.rcp{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;background:var(--bg);border-radius:16px;padding:8px 12px;margin-bottom:8px}
+.rcp b{font-size:16px}
+.rcp small{grid-column:1;color:var(--sub);font-size:13px}
+.rcp .need{grid-column:1;font-size:14px}
+.rcp .need i{font-style:normal;color:#c0533f}
+.rcp button{grid-column:2;grid-row:1/span 3;min-height:48px;font-weight:700}
+.rcp button.ok{background:var(--acc);color:var(--accInk);border-color:transparent}
+.rcp.hunt.done{opacity:.65}
+.rcp.hunt.lock{opacity:.5}
+.rcp.hunt .need{grid-column:2;grid-row:1/span 2;font-weight:700;white-space:nowrap}
+#bookList .gearNow{margin:0 0 8px;font-size:14px;color:var(--sub)}
+.dex{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}
+.dex span{background:var(--bg);border-radius:14px;padding:6px 10px;font-size:14px;line-height:1.3}
+.dex span small{display:block;color:var(--sub);font-size:12px}
+.dex span.no{opacity:.6}
+#useBtn{min-height:40px;padding:0 12px;font-size:14px;font-weight:700;background:#fff3c4;border-color:#f2c14e;pointer-events:auto}
+.bubble{position:absolute;transform:translate(-50%,-100%);background:var(--chip);color:var(--ink);border:2px solid var(--line);border-radius:18px;padding:4px 14px;font-weight:700;font-size:18px;white-space:nowrap;transition:opacity .4s}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-9px;width:14px;height:14px;background:var(--chip);border:2px solid var(--line);border-top:0;border-left:0;transform:translateX(-50%) rotate(45deg)}
+.heart{position:absolute;width:28px;height:28px;margin:-14px 0 0 -14px;animation:rise 1.1s ease-out forwards}
+.heart svg{width:100%;height:100%}
+@keyframes rise{0%{transform:translate(0,0) scale(.4);opacity:0}15%{opacity:1;transform:translate(var(--dx),-14px) scale(1.1)}100%{transform:translate(calc(var(--dx)*2.2),-90px) scale(.8);opacity:0}}
+.plus{position:absolute;transform:translate(-50%,-50%);font-weight:700;font-size:20px;color:var(--ink);background:var(--chip);border-radius:14px;padding:0 10px;animation:up 1.4s ease-out forwards}
+@keyframes up{0%{opacity:0;transform:translate(-50%,-30%)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-260%)}}
+.spark{position:absolute;width:20px;height:20px;margin:-10px;animation:sp 1.2s ease-out forwards}
+@keyframes sp{0%{opacity:0;transform:translate(0,0) scale(.3) rotate(0)}25%{opacity:1;transform:translate(var(--dx),var(--dy)) scale(1.2) rotate(40deg)}100%{opacity:0;transform:translate(calc(var(--dx)*2),calc(var(--dy)*2)) scale(.6) rotate(120deg)}}
+.zzz{position:absolute;font-weight:700;font-size:22px;color:var(--sub);animation:zz 2.2s ease-out forwards}
+@keyframes zz{0%{opacity:0;transform:translate(0,0) scale(.6)}20%{opacity:1}100%{opacity:0;transform:translate(30px,-70px) scale(1.3)}}
+#banner{position:absolute;left:50%;top:72px;transform:translateX(-50%);background:var(--acc);color:var(--accInk);font-weight:700;font-size:20px;border-radius:20px;padding:8px 20px;text-align:center;max-width:calc(100% - 24px);transition:opacity .5s;pointer-events:none;z-index:3}
+#fade{position:absolute;inset:0;background:var(--bg);opacity:0;pointer-events:none;transition:opacity .35s;z-index:5}
+#hint{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:14px;color:var(--sub);pointer-events:none;transition:opacity .8s;padding:0 12px}
+#hint.band{left:50%;right:auto;bottom:auto;top:30%;transform:translateX(-50%);width:max-content;max-width:86vw;z-index:7;background:#fff4d6;color:#5a3b22;font-size:16px;font-weight:800;border-radius:16px;padding:9px 16px;box-shadow:0 3px 12px rgba(60,40,20,.25)}
+#fingerDemo{position:absolute;left:22%;top:72%;width:56px;height:56px;margin:-10px 0 0 -14px;pointer-events:none;opacity:0;transition:opacity .4s}
+#fingerDemo.on{opacity:1;animation:fingerGo 1.6s ease-in-out infinite}
+@keyframes fingerGo{0%{transform:translate(0,0)}50%{transform:translate(34px,-26px)}100%{transform:translate(0,0)}}
+@media (max-width:520px){nav{gap:6px;padding-inline:8px}nav button{min-height:76px;font-size:15px}nav button svg,nav button img.ico{width:34px;height:34px}#faceBtn{font-size:15px}}
+/* ぼうけん */
+nav#homeNav{grid-template-columns:repeat(5,minmax(0,1fr))}
+#advBtn{background:var(--acc);color:var(--accInk);border-color:transparent}
+#advUI{position:absolute;inset:0;z-index:3;touch-action:none;user-select:none;-webkit-user-select:none}
+#advUI .hud{position:absolute;top:10px;left:10px;right:10px;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;pointer-events:none}
+#advUI .hud>*{pointer-events:auto}
+#advHearts{display:flex;gap:2px;background:rgba(40,28,20,.35);border-radius:16px;padding:5px 8px}
+#advHearts svg{width:26px;height:26px}
+.monbar{flex:1;max-width:360px;background:rgba(40,28,20,.35);border-radius:16px;padding:4px 10px 8px;color:#fff;font-weight:700;font-size:16px;text-align:center;pointer-events:none!important}
+.monbar .bar{height:12px;background:rgba(255,255,255,.35);margin-top:3px}
+.monbar .bar i{background:#ff7a6a;transition:width .15s}
+.monbar.big{max-width:520px}
+.monbar.big .bar{height:16px}
+.monbar.big .bar i{background:#e9604e}
+#runBtn{min-height:44px;padding:0 14px;font-size:15px}
+#stickBase{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:rgba(255,255,255,.22);border:3px solid rgba(255,255,255,.6);left:22%;top:72%;opacity:.55;pointer-events:none;transition:opacity .2s}
+#stickBase.on{opacity:1}
+#stickKnob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 3px 10px rgba(0,0,0,.2)}
+#stickBase:not(.on) #stickKnob{transform:none!important}
+.abtns{position:absolute;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));width:236px;height:220px;pointer-events:none}
+.abtns button{position:absolute;pointer-events:auto;border-radius:50%;padding:0;flex-direction:column;font-weight:700;border:3px solid rgba(255,255,255,.85);box-shadow:0 4px 12px rgba(0,0,0,.18);touch-action:none}
+#feedBtn{position:absolute;left:50%;bottom:calc(250px + env(safe-area-inset-bottom));transform:translateX(-50%);min-height:56px;padding:0 22px;border-radius:30px;font-size:19px;font-weight:700;background:#ff8fb1;color:#3a1622;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.2);animation:feedPulse 1.1s ease-in-out infinite;z-index:3;white-space:nowrap}
+#feedBtn.none{background:#f3ece4;color:#6b5a4c;animation:none}
+@keyframes feedPulse{50%{transform:translateX(-50%) scale(1.07)}}
+#atkBtn{right:0;bottom:0;width:112px;height:112px;font-size:19px;background:var(--acc);color:var(--accInk)}
+#dodgeBtn{right:124px;bottom:0;width:82px;height:82px;font-size:16px}
+#skillBtn{right:22px;bottom:124px;width:82px;height:82px;font-size:15px;--cd:0deg;--rc:#f2b33d;background:conic-gradient(rgba(60,40,30,.55) var(--cd),transparent 0),var(--rc);color:#2b2018}
+#skillBtn small{font-size:12px;font-weight:700;color:#2b2018}
+#skillBtn:disabled{opacity:1}
+#lockBtn{right:130px;bottom:100px;width:64px;height:64px;font-size:14px}
+#lockBtn[aria-pressed=true]{background:#ffe9a8;border-color:#f2b33d}
+#lockBtn[aria-pressed=true] span{font-size:0}#lockBtn[aria-pressed=true] span::after{content:'ねらい中';font-size:12px;font-weight:800}
+.advTip{position:absolute;left:12px;right:268px;bottom:calc(6px + env(safe-area-inset-bottom));line-height:1.35;text-align:center;font-size:13px;color:rgba(255,255,255,.95);text-shadow:0 1px 3px rgba(0,0,0,.4);pointer-events:none}
+#advPick{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 20px));max-height:calc(100% - 20px);overflow:auto;background:var(--chip);border:2px solid var(--line);border-radius:22px;box-shadow:0 8px 28px rgba(74,47,31,.16);z-index:4;padding:14px 16px 16px}
+#advPick h3{margin:2px 0 8px;font-size:18px}
+#advPick .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px}
+#advPick .row button{flex-direction:column;align-items:flex-start;text-align:left;min-height:66px;padding:8px 12px;border-radius:18px;gap:0}
+#advPick .row button small{color:var(--sub);font-size:13px}
+#advPick .row button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 3px var(--acc)}
+#pickRoles button{border-left:10px solid var(--rc)}
+#advPick p{margin:0 0 10px;font-size:14px;color:var(--sub)}
+#advPick .go{display:flex;gap:10px;justify-content:flex-end}
+#pickGo{background:var(--acc);color:var(--accInk);border-color:transparent;font-weight:700;padding:0 22px}
+.hudL{display:flex;flex-direction:column;gap:6px;align-items:flex-start;pointer-events:none!important}
+.hudRow{display:flex;align-items:center;gap:8px;pointer-events:auto}
+#mapBtn{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:rgba(60,90,50,.6);border:2px solid rgba(255,255,255,.8);display:flex;align-items:center;justify-content:center}
+#mapBtn svg,#mapBtn img.ico{width:26px;height:26px}
+#mapBig{position:absolute;inset:0;z-index:6;background:rgba(20,32,22,.6);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px}
+#mapBig[hidden]{display:none}
+#advMapBig{flex:none;border-radius:22px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+#mapBig p{margin:0;color:#fff;font-size:15px;font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,.5);text-align:center}
+#advArea{font-size:14px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5);padding-left:4px}
+.monbar[hidden]{display:block;visibility:hidden}
+#advBanner{position:absolute;left:50%;top:26%;transform:translate(-50%,-50%);font-size:26px;font-weight:800;color:#fff;text-shadow:0 2px 8px rgba(40,28,20,.6);opacity:0;transition:opacity .4s;pointer-events:none;white-space:nowrap}
+#advBanner.on{opacity:1}
+.hudR{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+#dbgBtn{min-height:36px;padding:0 10px;font-size:13px;opacity:.85}
+#dbgPanel{position:absolute;top:60px;right:10px;width:min(300px,calc(100% - 20px));background:var(--chip);border:2px solid var(--line);border-radius:16px;padding:10px 12px;z-index:5;font-size:14px;display:flex;flex-direction:column;gap:8px}
+#dbgPanel[hidden]{display:none}
+#dbgPanel .dbgRow{display:flex;flex-wrap:wrap;gap:6px}
+#dbgPanel .dbgRow button{min-height:36px;padding:0 10px;font-size:13px}
+#dbgPanel button[aria-pressed=true]{background:#ffe9a8;border-color:#f2b33d}
+#dbgPanel label{display:flex;flex-direction:column;gap:2px}
+#dbgPanel input{width:100%}
+.bubble.mon{border-color:#e9806a}
+#flash{position:absolute;inset:0;background:#ff5a4e;opacity:0;pointer-events:none;transition:opacity .25s;z-index:2}
+@media (max-width:520px){nav#homeNav{gap:5px;padding-inline:6px}nav#homeNav button{font-size:14px}.abtns{transform:scale(.88);transform-origin:right bottom}}
+@media (prefers-reduced-motion:reduce){.heart,.plus,.spark,.zzz{animation-duration:.01s}}
+
+/* たて・よこ どちらでも */
+#advUI .hud{top:calc(10px);}
+@media (max-width:620px){.advTip{right:12px;bottom:auto;top:auto;left:12px;text-align:center;font-size:12px;bottom:calc(230px + env(safe-area-inset-bottom))}}
+@media (max-width:620px) and (max-height:760px){.advTip{display:none}}
+@media (orientation:landscape) and (max-height:560px){
+  nav{padding:6px 10px calc(6px + env(safe-area-inset-bottom));gap:8px;max-width:900px}
+  nav button{flex-direction:row;min-height:52px;gap:6px;font-size:16px;border-radius:20px}
+  nav button svg,nav button img.ico{width:30px;height:30px}
+  nav#homeNav button{font-size:15px}
+  #outNav{max-width:620px}
+  .top{top:6px}
+  #faceBtn{min-height:44px}
+  #panel,#menu{top:58px;max-height:calc(100% - 66px);overflow:auto}
+  #tray{max-height:calc(100% - 12px);overflow:auto;grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+  #tray button{min-height:74px}
+  #tray button svg,#tray button img{width:34px;height:34px}
+  .abtns{transform:scale(.8);transform-origin:right bottom;bottom:calc(8px + env(safe-area-inset-bottom))}
+  .advTip{display:none}
+  #advUI .hud{top:6px}
+  #advHearts svg{width:22px;height:22px}
+  #banner{top:56px;font-size:18px}
+  #advBanner{top:22%}
+  #dlg p,#trip p{font-size:16px;margin-bottom:10px}
+}
+@media (orientation:landscape) and (max-height:420px){
+  .abtns{transform:scale(.7)}
+  nav button{min-height:46px}
+  #book,#advPick{max-height:calc(100% - 10px)}
+}
+@media (orientation:portrait) and (min-width:700px){.abtns{transform:scale(1.08);transform-origin:right bottom}}
+
+/* レンズを つかむ 手(画面の こちら側に ぺたっ) */
+.paws{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+.paw{position:absolute;bottom:-8vmin;width:44vmin;max-width:340px;opacity:0;transition:transform .45s cubic-bezier(.3,1.5,.5,1),opacity .35s;filter:drop-shadow(0 6px 10px rgba(60,40,30,.25))}
+.paw svg{width:100%;display:block}
+.paw.l{left:2vmin;transform:translate(-40vmin,50vmin) rotate(-40deg)}
+.paw.r{right:2vmin;transform:translate(40vmin,50vmin) rotate(40deg) scaleX(-1)}
+.paws.on .paw{opacity:.96}
+.paws.on .paw.l{transform:translate(0,0) rotate(22deg);animation:pawL .5s .45s ease-in-out 4 alternate}
+.paws.on .paw.r{transform:translate(0,0) rotate(-22deg) scaleX(-1);animation:pawR .5s .45s ease-in-out 4 alternate}
+@keyframes pawL{to{transform:translate(1.5vmin,-2vmin) rotate(16deg)}}
+@keyframes pawR{to{transform:translate(-1.5vmin,-1vmin) rotate(-28deg) scaleX(-1)}}
+@media (orientation:landscape){.paw{width:34vmax;max-width:360px}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" tabindex="0" aria-label="キャラのいる3Dの画面。タップで歩く、キャラをなでるとよろこぶ"></canvas>
+  <div id="fx"></div>
+  <div id="load">よみこみちゅう…</div>
+  <div class="top" id="topBar">
+    <button id="faceBtn" aria-expanded="false"><span class="dot"></span><span><span id="nameTxt"></span> <small id="stageTxt"></small></span><span class="warn"></span></button>
+    <div class="topR"><button id="camBtn" aria-label="もとの ながめに もどす" hidden><img class="ico" src="icons/camera.svg" alt="" aria-hidden="true"></button><button id="moreBtn" aria-label="そのほか" aria-expanded="false">⋯</button></div>
+  </div>
+  <div id="banner" style="opacity:0"></div>
+  <div id="hint"></div>
+  <div id="panel" hidden>
+    <h2 id="pName"></h2>
+    <div class="meter"><span><img class="mico" src="icons/status-hunger.svg" alt="" aria-hidden="true">おなか</span><div class="bar"><i id="mFull"></i></div></div>
+    <div class="meter"><span><img class="mico" src="icons/status-mood.svg" alt="" aria-hidden="true">きげん</span><div class="bar"><i id="mMood"></i></div></div>
+    <div class="meter"><span><img class="mico" src="icons/status-sleep.svg" alt="" aria-hidden="true">ねむけ</span><div class="bar"><i id="mSleepy"></i></div></div>
+    <div class="meter"><span><img class="mico" src="icons/status-bond.svg" alt="" aria-hidden="true">なかよし</span><div class="hearts" id="mBond"></div></div>
+    <div class="bag" id="pBag"></div>
+    <div class="bag otomo" id="pOtomo"></div>
+    <div class="wish" id="pWish"></div>
+    <div class="wish hunt" id="pHunt"></div>
+    <div class="pBtns"><button id="craftBtn"><img class="ico" src="icons/craft.svg" alt="" aria-hidden="true"><span>もちもの作り</span></button><button id="huntBtn"><img class="ico" src="icons/quest.svg" alt="" aria-hidden="true"><span>いらい</span></button><button id="dexBtn"><img class="ico" src="icons/book.svg" alt="" aria-hidden="true"><span>ずかん</span></button></div>
+  </div>
+  <div id="book" hidden role="dialog" aria-labelledby="bookTitle">
+    <div class="bookHead"><h3 id="bookTitle"></h3><button id="bookClose">とじる</button></div>
+    <p id="bookSub"></p>
+    <div id="bookList"></div>
+  </div>
+  <div id="menu" hidden>
+    <button id="soundBtn"></button>
+    <button id="paceBtn" hidden></button>
+    <button id="fightBtn" hidden></button>
+    <button id="hatBtn" hidden></button>
+    <button id="liteBtn"></button>
+    <button id="visitBtn" hidden>きょうだいに みせる</button>
+    <button id="watchCamBtn" hidden>ながめる カメラ(ためし)</button>
+    <button id="watchPeekBtn" hidden>ほうっておくと よってくる(ためし)</button>
+    <button id="furnGiftBtn" hidden>かぐの そざいを もらう(ためし)</button>
+    <button id="creditBtn">つかった そざい</button>
+    <button id="resetBtn" class="danger">はじめから</button>
+    <p id="verTxt"></p>
+  </div>
+  <div id="tray" hidden></div>
+  <div id="furnBar" hidden><span id="furnTxt"></span><div><button id="furnRot">くるっ</button><button id="furnAway">しまう</button><button id="furnDone" class="ok">できた</button></div></div>
+  <div id="credit" hidden role="dialog" aria-label="つかった そざい"><b>つかった そざい</b>
+    <ul>
+      <li>Wolf / Spectral stag / Red fire dragonling / Purple flame dragonling / Crystal dragonling / Green gas dragonling by Polyfork (polyfork.dev), CC BY 4.0 (creativecommons.org/licenses/by/4.0/)。変更あり: 色を やわらかく し、うごきの こまを へらして かるく した。</li>
+      <li>もりの 木・くさ・はな・いわ・さく: 00GameDevs (@00vchannel), MIT License。この ゲームの three.js に あわせて なおした。</li>
+      <li>ほのおドラゴン: 00GameDevs (@00vchannel), MIT License。この ゲームの three.js に あわせて なおした。</li>
+      <li>three.js: Copyright 2010-2022 three.js authors, MIT License。</li>
+      <li>キャラクター・あいて・かぐ・おと: このゲームの ために つくったもの。</li>
+    </ul>
+    <div><button id="creditOk">とじる</button></div></div>
+  <div id="dlg" hidden><p id="dlgTxt"></p><div><button id="dlgNo">やめる</button><button id="dlgYes" class="danger">はい</button></div></div>
+  <div id="trip" hidden><p id="tripTitle">おかえり！ きょう みつけたもの</p><div class="got" id="tripGot"></div><div><button id="tripOk">やったね</button></div></div>
+  <div id="flash"></div>
+  <div id="advUI" hidden>
+    <div class="hud">
+      <div class="hudL"><div id="advHearts" role="img" aria-label="のこり ハート"></div><button id="useBtn" hidden></button><div class="hudRow"><button id="mapBtn" aria-label="ちずを ひらく" aria-expanded="false"><img class="ico" src="icons/map.svg" alt="" aria-hidden="true"></button><div id="advArea"></div></div></div>
+      <div class="monbar" id="advMon" hidden><span id="advMonName"></span><div class="bar"><i id="advMonHp"></i></div></div>
+      <div class="hudR"><button id="runBtn"><img class="ico" src="icons/home.svg" alt="" aria-hidden="true"><span>かえる</span></button><button id="dbgBtn" hidden aria-expanded="false">しらべる</button></div>
+    </div>
+    <div id="dbgPanel" hidden>
+      <b>しらべる(ためし版だけ)</b>
+      <div class="dbgRow"><button data-d="spawn:chibimoko">ちびもこを よぶ</button><button data-d="spawn:mokodon">モコドンを よぶ</button><button data-d="spawn:kirikabu">キリカブンを よぶ</button></div>
+      <div class="dbgRow"><button data-d="clear">ぜんぶ けす</button><button data-d="revive">ぜんぶ もどす</button><button data-d="god" id="dbgGod">むてき</button><button data-d="gate" id="dbgGate">とびら</button></div>
+      <div class="dbgRow"><button data-d="time" id="dbgTime">じかん</button><button data-d="weather" id="dbgWeather">てんき</button><button data-d="rare">キラもこを よぶ</button><button data-d="otomo">おともの子を よぶ</button></div>
+      <div class="dbgRow"><button data-d="big">だいボスの ひろばへ</button></div>
+      <label>あいての つよさ <output id="dbgPowO"></output><input type="range" id="dbgPow" min="0.5" max="2" step="0.1"></label>
+      <label>カメラの きょり <output id="dbgDistO"></output><input type="range" id="dbgDist" min="-3" max="6" step="0.5"></label>
+      <div class="dbgRow"><button data-d="reset">もとに もどす</button><button data-d="close">とじる</button></div>
+    </div>
+    <div id="mapBig" hidden role="dialog" aria-label="ぼうけんの ちず"><canvas id="advMapBig" width="900" height="720"></canvas><p id="mapInfo"></p><p>さわると とじる</p></div>
+    <div id="advBanner" aria-live="polite"></div>
+    <div id="stickBase" aria-hidden="true"><div id="stickKnob"></div></div>
+    <div id="fingerDemo" aria-hidden="true"><svg viewBox="0 0 48 48" width="56" height="56"><path d="M18 6c2.2 0 4 1.8 4 4v13l2-.4c1.4-.3 2.8.4 3.4 1.7l.3.6 1.8-.3c1.6-.3 3.1.6 3.6 2.1l.2.6 1-.1c2.2-.2 4.1 1.6 4.1 3.8V36c0 5-4 9-9 9h-5.6c-3 0-5.8-1.6-7.4-4.2L8.3 32c-1-1.7-.6-3.9 1-5 1.6-1.2 3.9-.9 5.1.7l-.4.1V10c0-2.2 1.8-4 4-4z" fill="#fff7ea" stroke="#684632" stroke-width="2.6" stroke-linejoin="round"/></svg></div>
+    <div class="abtns">
+      <button id="skillBtn" aria-label="わざ"><img class="ico" src="icons/skill.svg" alt="" aria-hidden="true"><span>わざ</span><small id="skillLbl"></small></button>
+      <button id="lockBtn" aria-pressed="true"><img class="ico" src="icons/aim.svg" alt="" aria-hidden="true"><span>ねらう</span></button>
+      <button id="dodgeBtn"><img class="ico" src="icons/dodge.svg" alt="" aria-hidden="true"><span>よける</span></button>
+      <button id="atkBtn"><img class="ico" src="icons/attack.svg" alt="" aria-hidden="true"><span>こうげき</span></button>
+    </div>
+    <button id="feedBtn" hidden></button>
+    <div class="advTip">ひだりで うごく ・ みぎを なぞると みまわす ・ ひかっている所で さがしもの ・ ちずは ひだりうえ</div>
+  </div>
+  <div id="advPick" hidden>
+    <h3>もりへ ぼうけん！ なにを もっていく？</h3>
+    <div class="row" id="pickRoles"></div>
+    <p><span id="pickDesc"></span><br><span id="pickStyle"></span></p>
+    <div class="go"><button id="pickNo">やめる</button><button id="pickGo">しゅっぱつ！</button></div>
+  </div>
+  <div id="fade"></div>
+</div>
+<nav id="homeNav">
+  <button id="foodBtn"><img class="ico" src="icons/food.svg" alt="" aria-hidden="true">ごはん</button>
+  <button id="playBtn"><img class="ico" src="icons/play.svg" alt="" aria-hidden="true">あそぶ</button>
+  <button id="outBtn"><img class="ico" src="icons/outing.svg" alt="" aria-hidden="true">おでかけ</button>
+  <button id="advBtn"><img class="ico" src="icons/adventure.svg" alt="" aria-hidden="true">ぼうけん</button>
+  <button id="sleepBtn"><img class="ico" src="icons/sleep.svg" alt="" aria-hidden="true"><span id="sleepTxt">ねる</span></button>
+</nav>
+<nav id="outNav" hidden>
+  <button id="homeBtn"><img class="ico" src="icons/home.svg" alt="" aria-hidden="true">かえる</button>
+  <div class="found" role="status" aria-live="polite"><b>みつけたもの</b><span id="foundTxt">まだ ないよ</span></div>
+</nav>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/GLTFLoader.js"></script>
+<script src="vendor/model_loader.js"></script>
+<script src="chara.js"></script>
+<script src="store.js"></script>
+<script src="care.js"></script>
+<script src="furniture.js"></script>
+<script src="critter.js"></script>
+<script src="home.js"></script>
+<script src="field.js"></script>
+<script src="sound.js"></script>
+<script src="look.js"></script>
+<script src="net.js"></script>
+<script src="otomo.js"></script>
+<script src="visit.js"></script>
+<script src="forest/round-tree.js"></script>
+<script src="forest/pine-tree.js"></script>
+<script src="forest/grass-clump.js"></script>
+<script src="forest/flower-clump.js"></script>
+<script src="forest/angular-rock.js"></script>
+<script src="forest/wooden-fence.js"></script>
+<script src="forestglue.js"></script>
+<script src="boss/fire-dragon.js"></script>
+<script src="adventure.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
