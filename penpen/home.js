@@ -65,11 +65,11 @@
     add(new T.CylinderGeometry(.34, .24, .16, 24, 1, true), std('#ffffff', .4), 0, .08, 0, bowl).material.side = T.DoubleSide;
     add(new T.CylinderGeometry(.24, .24, .02, 24), std('#f3ece2'), 0, .01, 0, bowl);
     // たな
-    const shelf = add(new T.BoxGeometry(2.4, .08, .42), std('#c9a77e'), 1.3, 1.45, -3.95);
-    [[-1, 1.1], [1, 1.1]].forEach(([x]) => add(new T.BoxGeometry(.06, .3, .3), std('#c9a77e'), 1.3 + x * .95, 1.3, -3.98));
+    const shelf = add(new T.BoxGeometry(2.1, .08, .42), std('#c9a77e'), .75, 1.45, -3.95);   // ドアに かからない ように ひだりへ
+    [[-1, 1.1], [1, 1.1]].forEach(([x]) => add(new T.BoxGeometry(.06, .3, .3), std('#c9a77e'), .75 + x * .85, 1.3, -3.98));
     // かざりの置き場所(たなの上4つ・左の壁ぎわ4つ・右手前4つ)
     const slots = [];
-    for (let i = 0; i < 4; i++) slots.push(new T.Vector3(.4 + i * .6, 1.49, -3.9));
+    for (let i = 0; i < 4; i++) slots.push(new T.Vector3(.05 + i * .53, 1.49, -3.9));
     for (let i = 0; i < 4; i++) slots.push(new T.Vector3(-4.7, 0, -1 + i * .85));
     for (let i = 0; i < 4; i++) slots.push(new T.Vector3(4.2 - i * .1, 0, -2.6 + i * 1.05));
     const decorGrp = new T.Group(); grp.add(decorGrp);

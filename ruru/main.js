@@ -1,6 +1,7 @@
 /* 画面と操作のまとめ役: おうち/おでかけの切りかえ、タップ・なでる、ごはん・あそぶ・ねる、保存。 */
 {
   const T = THREE, C = window.CHARA, $ = (id) => document.getElementById(id);
+  try { document.title = C.name + 'といっしょ' + (C.trial ? '（ためし版）' : ''); } catch (e) {}
   const store = window.Store;   // 保存は store.js だけを通す
   Care.pace = (store.getItem('kidschara.' + C.id + '.pace') || C.pace || 'fast');
   Sound.v = C.voice || 1;
@@ -777,6 +778,99 @@
   $('watchCamBtn').addEventListener('click', () => { closePanels(); quietT = WAIT.cam + .1; });
   $('watchPeekBtn').addEventListener('click', () => { closePanels(); quietT = WAIT.peek + .1; peekCool = 0; });
   $('camBtn').addEventListener('click', () => { userCam.yaw = 0; userCam.pitch = 0; userCam.zoom = 1; Sound.pop(); });
+  // ---- しゃしん: いまの 3Dの がめんを とる(ボタンや 文字は うつらない)。アルバムに 8まい まで のこる ----
+  const PHOTO_KEY = 'kidschara.' + C.id + '.photos', PHOTO_MAX = 8;
+  let photoNow = null, photoIdx = -1, shotBusy = false;
+  function photoList() { try { const a = JSON.parse(store.getItem(PHOTO_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function photoKeep(list) {   // はいらない時は ふるい ほうから へらす
+    list = list.slice(0, PHOTO_MAX);
+    while (list.length) { const v = JSON.stringify(list); store.setItem(PHOTO_KEY, v); if (store.getItem(PHOTO_KEY) === v) return list; list.pop(); }
+    store.removeItem(PHOTO_KEY); return list;
+  }
+  function snapNow() {
+    renderer.render(scene, camera);
+    const src = renderer.domElement, w = src.width || 1, h = src.height || 1;
+    const mk = (k, q, stamp) => {
+      const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
+      const ctx = cv.getContext && cv.getContext('2d'); if (!ctx || !cv.toDataURL) return null;
+      ctx.drawImage(src, 0, 0, cv.width, cv.height);
+      if (stamp) {   // したに なまえと ひづけ
+        const d = new Date(), txt = C.name + '  ' + (d.getMonth() + 1) + '/' + d.getDate(), fs = Math.max(12, Math.round(Math.min(cv.width, cv.height) * .05));
+        ctx.font = '700 ' + fs + 'px "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif';
+        const tw = ctx.measureText ? ctx.measureText(txt).width : fs * 6, pad = fs * .55, x = cv.width - tw - pad * 3, y = cv.height - fs - pad * 3;
+        ctx.fillStyle = 'rgba(255,250,243,.88)'; if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x, y, tw + pad * 2, fs + pad * 1.6, fs * .6); ctx.fill(); } else ctx.fillRect(x, y, tw + pad * 2, fs + pad * 1.6);
+        ctx.fillStyle = '#5a3b22'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x + pad, y + (fs + pad * 1.6) / 2);
+      }
+      return cv.toDataURL('image/jpeg', q);
+    };
+    const kb = Math.min(1, 1600 / Math.max(w, h)), ks = Math.min(1, 640 / Math.max(w, h));
+    return {big: mk(kb, .9, true), small: mk(ks, .72, true)};
+  }
+  function takePhoto() {
+    if (shotBusy) return; Sound.unlock(); closeTray(); closePanels();
+    shotBusy = true;
+    const go = () => {
+      let r = null; try { r = snapNow(); } catch (e) { oops('しゃしん', e); }
+      shotBusy = false;
+      const fl = $('shotFlash'); if (fl) { fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 60); }
+      Sound.shutter();
+      if (!r || !r.big) { say('しゃしんが とれなかった…', 1.6); return; }
+      const list = photoKeep([{at: Date.now(), url: r.small}].concat(photoList()));
+      photoNow = r.big; photoIdx = list.length ? 0 : -1; showPhoto(r.big, 'しゃしんを ながおし しても ほぞん できるよ');
+    };
+    if (mode !== 'adv' && !s.asleep) { faceCamera(); me.doAct('happy'); say('はい、ちーず！', 1); setTimeout(go, 650); }   // ポーズを とってから
+    else go();
+  }
+  function showPhoto(url, tip) {
+    const d = $('photoDlg'); $('photoGrid').hidden = true; $('photoImg').hidden = false; $('photoImg').src = url;
+    $('photoTip').textContent = tip || ''; $('photoSave').hidden = false; $('photoDel').hidden = photoIdx < 0; d.hidden = false;
+  }
+  function showAlbum() {
+    closePanels(); const list = photoList(), g2 = $('photoGrid'); g2.innerHTML = '';
+    list.forEach((p, i) => {
+      const b = document.createElement('button'); b.setAttribute('aria-label', (i + 1) + 'まいめ');
+      const im = document.createElement('img'); im.src = p.url; im.alt = ''; b.appendChild(im);
+      b.addEventListener('click', () => { photoNow = p.url; photoIdx = i; showPhoto(p.url, 'ながおし しても ほぞん できるよ'); });
+      g2.appendChild(b);
+    });
+    $('photoImg').hidden = true; g2.hidden = false; $('photoSave').hidden = true; $('photoDel').hidden = true;
+    $('photoTip').textContent = list.length ? 'アルバム(あたらしい じゅん、' + PHOTO_MAX + 'まい まで)' : 'まだ しゃしんが ないよ。カメラの ボタンで とってね';
+    $('photoDlg').hidden = false;
+  }
+  function savePhoto() {
+    if (!photoNow) return;
+    const name = 'kidschara-' + C.id + '-' + Date.now() + '.jpg';
+    let blob = null;
+    try { const b64 = photoNow.split(',')[1], bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); blob = new Blob([u], {type: 'image/jpeg'}); } catch (e) {}
+    const fallback = () => {
+      try { const a = document.createElement('a'); a.href = blob ? URL.createObjectURL(blob) : photoNow; a.download = name; document.body.appendChild(a); a.click(); a.remove(); } catch (e) {}
+      $('photoTip').textContent = 'ほぞん されなかったら、しゃしんを ながおし してね';
+    };
+    try {
+      const f = blob && typeof File !== 'undefined' ? new File([blob], name, {type: 'image/jpeg'}) : null;
+      if (f && navigator.canShare && navigator.canShare({files: [f]})) {
+        navigator.share({files: [f]}).then(() => { $('photoTip').textContent = 'ほぞん したよ！'; Sound.happy(); }, (e) => { if (!e || e.name !== 'AbortError') fallback(); });
+        return;
+      }
+    } catch (e) {}
+    fallback();
+  }
+  $('shotBtn').addEventListener('click', takePhoto);
+  $('shotBtn2').addEventListener('pointerdown', (e) => { e.stopPropagation && e.stopPropagation(); });
+  $('shotBtn2').addEventListener('click', (e) => { e.stopPropagation && e.stopPropagation(); takePhoto(); });
+  $('albumBtn').addEventListener('click', () => { Sound.pop(); showAlbum(); });
+  $('photoAlbum').addEventListener('click', () => { Sound.pop(); showAlbum(); });
+  $('photoSave').addEventListener('click', savePhoto);
+  $('photoDel').addEventListener('click', () => {
+    if (photoIdx < 0) return; const list = photoList(); list.splice(photoIdx, 1); photoKeep(list); photoIdx = -1; Sound.pop(); showAlbum();
+  });
+  $('photoClose').addEventListener('click', () => { $('photoDlg').hidden = true; Sound.pop(); });
+  $('photoDlg').addEventListener('pointerdown', (e) => { e.stopPropagation && e.stopPropagation(); });
+  // ページごと ズームされて ボタンが がめんの そとに でるのを ふせぐ(2本ゆびで さわった時など)
+  try {
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, (e) => { if (e.preventDefault) e.preventDefault(); }, {passive: false}));
+    document.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length > 1 && e.cancelable) e.preventDefault(); }, {passive: false});
+  } catch (e) {}
 
   function tap(x, y) {
     if (performance.now() - foundAt < 700) return;   // よってきた子を みつけた タッチは それだけで おしまい

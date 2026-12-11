@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>いもり王子といっしょ</title>
+<title>ぽこといっしょ（ためし版）</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#f2c230">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -23,7 +23,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#fbf3e6,#241b15);--ink:light-dark(#4a2f1f,#f6e9da);--sub:light-dark(#8a6a52,#c9ae98);--chip:light-dark(#fffaf3,#33271f);--line:light-dark(#ead9c2,#4a392d);--acc:#7fcfb4;--accInk:#173a2f}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0}
+html,body{height:100%;margin:0;touch-action:pan-x pan-y}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 "Zen Maru Gothic","Hiragino Maru Gothic ProN",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #stage{position:relative;flex:1;min-height:260px}
 #c{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none}
@@ -31,7 +31,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 "Zen Maru Gothic","Hira
 #load{position:absolute;inset:0;display:grid;place-items:center;color:var(--sub);font-size:17px;text-align:center;padding:16px;pointer-events:none}
 .top{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
 .top>*{pointer-events:auto}
-button{font:inherit;color:var(--ink);background:var(--chip);border:2px solid var(--line);border-radius:22px;min-height:48px;padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;touch-action:manipulation}
+button{font:inherit;color:var(--ink);background:var(--chip);border:2px solid var(--line);border-radius:22px;min-height:48px;padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;touch-action:pan-x pan-y}
 button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 button:disabled{opacity:.45}
 #faceBtn{padding:4px 16px 4px 5px;font-weight:700;font-size:17px;gap:10px}
@@ -204,7 +204,7 @@ nav#homeNav{grid-template-columns:repeat(5,minmax(0,1fr))}
 .monbar[hidden]{display:block;visibility:hidden}
 #advBanner{position:absolute;left:50%;top:26%;transform:translate(-50%,-50%);font-size:26px;font-weight:800;color:#fff;text-shadow:0 2px 8px rgba(40,28,20,.6);opacity:0;transition:opacity .4s;pointer-events:none;white-space:nowrap}
 #advBanner.on{opacity:1}
-.hudR{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.hudR{display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex:none}
 #dbgBtn{min-height:36px;padding:0 10px;font-size:13px;opacity:.85}
 #dbgPanel{position:absolute;top:60px;right:10px;width:min(300px,calc(100% - 20px));background:var(--chip);border:2px solid var(--line);border-radius:16px;padding:10px 12px;z-index:5;font-size:14px;display:flex;flex-direction:column;gap:8px}
 #dbgPanel[hidden]{display:none}
@@ -214,6 +214,20 @@ nav#homeNav{grid-template-columns:repeat(5,minmax(0,1fr))}
 #dbgPanel label{display:flex;flex-direction:column;gap:2px}
 #dbgPanel input{width:100%}
 .bubble.mon{border-color:#e9806a}
+#shotBtn{width:52px;padding:0}#shotBtn img.ico{width:28px;height:28px}
+#shotBtn2{width:52px;min-height:44px;padding:0;align-self:flex-end}#shotBtn2 img.ico{width:26px;height:26px}
+#shotFlash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:9;transition:opacity .45s}
+#shotFlash.on{opacity:.92;transition:none}
+#photoDlg{position:absolute;inset:0;z-index:8;background:rgba(30,22,16,.74);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px}
+#photoDlg[hidden]{display:none}
+#photoImg{display:block;max-width:100%;max-height:calc(100% - 140px);border-radius:14px;border:6px solid #fff;box-shadow:0 8px 28px rgba(0,0,0,.35);-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+#photoImg[hidden],#photoGrid[hidden]{display:none}
+#photoGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;width:min(600px,100%);max-height:calc(100% - 110px);overflow:auto}
+#photoGrid button{padding:0;min-height:0;border:3px solid #fff;border-radius:12px;overflow:hidden;background:#000}
+#photoGrid img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+#photoTip{margin:0;color:#fff;font-weight:700;font-size:15px;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+#photoDlg .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#photoSave{background:var(--acc);color:var(--accInk);border-color:transparent;font-weight:700}
 #flash{position:absolute;inset:0;background:#ff5a4e;opacity:0;pointer-events:none;transition:opacity .25s;z-index:2}
 @media (max-width:520px){nav#homeNav{gap:5px;padding-inline:6px}nav#homeNav button{font-size:14px}.abtns{transform:scale(.88);transform-origin:right bottom}}
 @media (prefers-reduced-motion:reduce){.heart,.plus,.spark,.zzz{animation-duration:.01s}}
@@ -270,7 +284,7 @@ nav#homeNav{grid-template-columns:repeat(5,minmax(0,1fr))}
   <div id="load">よみこみちゅう…</div>
   <div class="top" id="topBar">
     <button id="faceBtn" aria-expanded="false"><span class="dot"></span><span><span id="nameTxt"></span> <small id="stageTxt"></small></span><span class="warn"></span></button>
-    <div class="topR"><button id="camBtn" aria-label="もとの ながめに もどす" hidden><img class="ico" src="icons/camera.svg" alt="" aria-hidden="true"></button><button id="moreBtn" aria-label="そのほか" aria-expanded="false">⋯</button></div>
+    <div class="topR"><button id="camBtn" aria-label="もとの ながめに もどす" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg></button><button id="shotBtn" aria-label="しゃしんを とる"><img class="ico" src="icons/camera.svg" alt="" aria-hidden="true"></button><button id="moreBtn" aria-label="そのほか" aria-expanded="false">⋯</button></div>
   </div>
   <div id="banner" style="opacity:0"></div>
   <div id="hint"></div>
@@ -301,6 +315,7 @@ nav#homeNav{grid-template-columns:repeat(5,minmax(0,1fr))}
     <button id="watchCamBtn" hidden>ながめる カメラ(ためし)</button>
     <button id="watchPeekBtn" hidden>ほうっておくと よってくる(ためし)</button>
     <button id="furnGiftBtn" hidden>かぐの そざいを もらう(ためし)</button>
+    <button id="albumBtn">アルバム</button>
     <button id="creditBtn">つかった そざい</button>
     <button id="resetBtn" class="danger">はじめから</button>
     <p id="verTxt"></p>
@@ -319,11 +334,18 @@ nav#homeNav{grid-template-columns:repeat(5,minmax(0,1fr))}
   <div id="dlg" hidden><p id="dlgTxt"></p><div><button id="dlgNo">やめる</button><button id="dlgYes" class="danger">はい</button></div></div>
   <div id="trip" hidden><p id="tripTitle">おかえり！ きょう みつけたもの</p><div class="got" id="tripGot"></div><div><button id="tripOk">やったね</button></div></div>
   <div id="flash"></div>
+  <div id="shotFlash"></div>
+  <div id="photoDlg" hidden role="dialog" aria-label="しゃしん">
+    <img id="photoImg" alt="とった しゃしん" hidden>
+    <div id="photoGrid" hidden></div>
+    <p id="photoTip"></p>
+    <div class="row"><button id="photoSave">ほぞん</button><button id="photoDel" hidden>けす</button><button id="photoAlbum">アルバム</button><button id="photoClose">とじる</button></div>
+  </div>
   <div id="advUI" hidden>
     <div class="hud">
       <div class="hudL"><div id="advHearts" role="img" aria-label="のこり ハート"></div><button id="useBtn" hidden></button><div class="hudRow"><button id="mapBtn" aria-label="ちずを ひらく" aria-expanded="false"><img class="ico" src="icons/map.svg" alt="" aria-hidden="true"></button><div id="advArea"></div></div></div>
       <div class="monbar" id="advMon" hidden><span id="advMonName"></span><div class="bar"><i id="advMonHp"></i></div></div>
-      <div class="hudR"><button id="runBtn"><img class="ico" src="icons/home.svg" alt="" aria-hidden="true"><span>かえる</span></button><button id="dbgBtn" hidden aria-expanded="false">しらべる</button></div>
+      <div class="hudR"><button id="runBtn"><img class="ico" src="icons/home.svg" alt="" aria-hidden="true"><span>かえる</span></button><button id="shotBtn2" aria-label="しゃしんを とる"><img class="ico" src="icons/camera.svg" alt="" aria-hidden="true"></button><button id="dbgBtn" hidden aria-expanded="false">しらべる</button></div>
     </div>
     <div id="dbgPanel" hidden>
       <b>しらべる(ためし版だけ)</b>

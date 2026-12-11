@@ -404,9 +404,11 @@
     const waterMat = () => new T.MeshStandardMaterial({color: '#7cc6fe', roughness: .2, metalness: .1, emissive: '#4aa3df', emissiveIntensity: .15});
     // かわ と はし
     const river = flat(add(new T.PlaneGeometry(3.2, 30), waterMat(), 28, .02, -3)); river.rotation.z = .25;
-    const bridge = new T.Group(); bridge.position.set(28.4, 0, -3.9); bridge.rotation.y = Math.atan2(5, -1.4); grp.add(bridge);
-    for (let i = 0; i < 6; i++) add(new T.BoxGeometry(2.6, .12, .5), std('#b07a4a', .9), 0, .12, (i - 2.5) * .55, bridge);
-    [-1, 1].forEach(s => { add(new T.BoxGeometry(.12, .12, 3.4), std('#7d5636'), s * 1.25, .55, 0, bridge); [-1.5, 0, 1.5].forEach(z => add(new T.CylinderGeometry(.06, .06, .55, 6), std('#7d5636'), s * 1.25, .3, z, bridge)); });
+    // はしは かわの まんなかに おいて、かわの はばより ながく(りょうがわの きしに のる)
+    const bridge = new T.Group(); bridge.position.set(27.81, 0, -3.75); bridge.rotation.y = Math.atan2(5, -1.4); grp.add(bridge);
+    for (let i = 0; i < 9; i++) add(new T.BoxGeometry(2.6, .12, .5), std('#b07a4a', .9), 0, .12 + Math.sin((i / 8) * Math.PI) * .18, (i - 4) * .55, bridge);
+    [-1, 1].forEach(s => { add(new T.BoxGeometry(.12, .12, 5.2), std('#7d5636'), s * 1.25, .68, 0, bridge); [-2.4, -1.2, 0, 1.2, 2.4].forEach(z => add(new T.CylinderGeometry(.06, .06, .6, 6), std('#7d5636'), s * 1.25, .38, z, bridge)); });
+    [-1, 1].forEach(e => add(new T.BoxGeometry(3, .1, .9), std('#c7b59a', .95), 0, .05, e * 2.9, bridge));   // きしの いしだたみ
     // みずうみ
     WATER.forEach(w => { flat(add(new T.CircleGeometry(w.r + .6, 36), std('#d8cf9e'), w.x, .012, w.z)); flat(add(new T.CircleGeometry(w.r, 36), waterMat(), w.x, .022, w.z)); });
     [[52, -11], [51.5, -1.5], [49.6, -7.5]].forEach(([x, z], i) => { const r = add(new T.CylinderGeometry(.04, .04, .9 + i * .2, 5), std('#7aa05a'), x, .45, z); r.userData.noLine = true; add(new T.CapsuleGeometry ? new T.CapsuleGeometry(.07, .25, 2, 6) : new T.CylinderGeometry(.07, .07, .3, 6), std('#8a5d3b'), x, .95 + i * .2, z); });
