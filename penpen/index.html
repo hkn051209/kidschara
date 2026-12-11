@@ -9,7 +9,6 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-
 <meta name="claude:search" content="子どもが自分のキャラクターを育てる3Dのゲーム。おうちでごはんをあげたり、なでたり、ボールやおふろで遊んだり、ベッドで寝かせたりすると、あかちゃんからこども、おとなへ育つ。おでかけボタンで原っぱへ出て、きのみやりんご、きのこ、おはな、きらきらいしを集め、ふわっと逃げる生き物を追いかけてつかまえ、1日1回あくたからばこを開ける。持ち帰ったものはごはんやお部屋のかざりになる。たまごっちのような育成と、虫取りのような冒険のあいだのおもちゃ。ぼうけんボタンでは、画面のスティックとボタン(ゲームパッドやキーボードも)で自分のキャラを動かし、森のぬしモコドンや中ボスのキリカブンと戦う。武器を浮かせて戦うか魔法で戦うかはキャラごと、もちもの(ちからのほし・いやしのはっぱ・ねばねばのたね)で わざ が変わる。勝つともらえる素材はごはんやお部屋のかざりになる。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -177,7 +176,6 @@ nav#homeNav{grid-template-columns:repeat(5,minmax(0,1fr))}
 #dodgeBtn{right:124px;bottom:0;width:82px;height:82px;font-size:16px}
 #skillBtn{right:22px;bottom:124px;width:82px;height:82px;font-size:15px;--cd:0deg;--rc:#f2b33d;background:conic-gradient(rgba(60,40,30,.55) var(--cd),transparent 0),var(--rc);color:#2b2018}
 #skillBtn small{font-size:12px;font-weight:700;color:#2b2018}
-#skillBtn:disabled{opacity:1}
 #lockBtn{right:130px;bottom:100px;width:64px;height:64px;font-size:14px}
 #lockBtn[aria-pressed=true]{background:#ffe9a8;border-color:#f2b33d}
 #lockBtn[aria-pressed=true] span{font-size:0}#lockBtn[aria-pressed=true] span::after{content:'ねらい中';font-size:12px;font-weight:800}
@@ -327,6 +325,10 @@ nav#homeNav{grid-template-columns:repeat(5,minmax(0,1fr))}
       <li>Wolf / Spectral stag / Red fire dragonling / Purple flame dragonling / Crystal dragonling / Green gas dragonling by Polyfork (polyfork.dev), CC BY 4.0 (creativecommons.org/licenses/by/4.0/)。変更あり: 色を やわらかく し、うごきの こまを へらして かるく した。</li>
       <li>もりの 木・くさ・はな・いわ・さく: 00GameDevs (@00vchannel), MIT License。この ゲームの three.js に あわせて なおした。</li>
       <li>ほのおドラゴン: 00GameDevs (@00vchannel), MIT License。この ゲームの three.js に あわせて なおした。</li>
+      <li>花・はす: <a href="https://kenney.nl/assets/nature-kit">Kenney Nature Kit</a> (CC0)。</li>
+      <li>ベンチ・道しるべ・アシ: <a href="https://kuro-assets.itch.io/free-low-poly-rocks-forest">Free Low Poly Rocks &amp; Forest Props by Kuro Assets</a>。</li>
+      <li>おとものリス: <a href="https://vinish.dev/free-3d-models/low-poly-animals">Low Poly Squirrel by vinish.dev</a>、<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。表示サイズ・向きを調整。</li>
+      <li>ランタン: <a href="https://polyfork.dev/asset/lantern-post-f47665">Lantern Post by Polyfork</a>、<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。表示サイズを調整。</li>
       <li>three.js: Copyright 2010-2022 three.js authors, MIT License。</li>
       <li>キャラクター・あいて・かぐ・おと: このゲームの ために つくったもの。</li>
     </ul>
@@ -398,6 +400,7 @@ nav#homeNav{grid-template-columns:repeat(5,minmax(0,1fr))}
 <script src="furniture.js"></script>
 <script src="critter.js"></script>
 <script src="home.js"></script>
+<script src="scenery.js"></script>
 <script src="field.js"></script>
 <script src="sound.js"></script>
 <script src="look.js"></script>

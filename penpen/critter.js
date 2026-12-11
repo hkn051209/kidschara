@@ -124,6 +124,7 @@
       const B = api.bones; if (!B) return;
       let aL = [0, 0, 0], aR = [0, 0, 0], lL = 0, lR = 0, flap = .15 * Math.sin(t * 3), wob = .08 * Math.sin(t * 2.1), tail = .25 * Math.sin(t * 2.6), body = [0, 0, 0];
       if (st === 'idle') { aL = [0, 0, -.08 * Math.sin(t * 2.2)]; aR = [0, 0, .08 * Math.sin(t * 2.2)]; }
+      else if (st === 'sit') { lL = lR = -.85; flap *= .35; tail *= .25; }
       else if (st === 'walk' || st === 'run') {
         const f = st === 'run' ? 14 : 9, k = Math.sin(t * f), A = st === 'run' ? .75 : .5;
         lL = k * A; lR = -k * A; aL = [-k * A * .8, 0, 0]; aR = [k * A * .8, 0, 0];
@@ -426,6 +427,7 @@
       const clip = api.usesClip(api.state);
       const st = api.state;
       if (st === 'idle') { sy = 1 + .025 * Math.sin(t * 2.2); sx = 1 - .012 * Math.sin(t * 2.2); rz = .03 * Math.sin(t * 1.3); }
+      else if (st === 'sit') { sy = .91 + .015 * Math.sin(t * 2); rx = -.07; }
       else if (st === 'walk' || st === 'run') {
         const f = st === 'run' ? 14 : 9, a = st === 'run' ? .1 : .06;
         y = a * Math.abs(Math.sin(t * f)); rz = (st === 'run' ? .1 : .07) * Math.sin(t * f); rx = st === 'run' ? .12 : .04;
@@ -478,7 +480,8 @@
         });
         P.mouth.scale.y = .3 + mouth * .9; P.mouth.scale.x = 1 + mouth * .3;
         const w = st === 'walk' || st === 'run' ? Math.sin(t * (st === 'run' ? 14 : 9)) : 0;
-        P.feet[0].position.z = .1 + w * .08; P.feet[1].position.z = .1 - w * .08;
+        const toe = st === 'sit' ? .2 : .1;
+        P.feet[0].position.z = toe + w * .08; P.feet[1].position.z = toe - w * .08;
         P.arms[0].rotation.x = w * .5; P.arms[1].rotation.x = -w * .5;
         const flap = api.act === 'happy' ? Math.sin(t * 20) * .5 : 0;
         P.arms[0].rotation.z = flap; P.arms[1].rotation.z = -flap;

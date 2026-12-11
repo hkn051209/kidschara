@@ -19,6 +19,13 @@
     for (let i = 0; i < 26; i++) { const a = rnd() * 6.28, d = rnd() * 20; flat(add(new T.CircleGeometry(1 + rnd() * 2.4, 20), M.grass2, Math.cos(a) * d, .004, Math.sin(a) * d)); }
     // 道(おうちから真ん中へ)
     for (let i = 0; i <= 14; i++) { const z = HOUSE[1] - 1.5 - i; flat(add(new T.CircleGeometry(.55 + (i % 2) * .1, 14), M.dirt, Math.sin(i * .5) * 1.4, .008, z)); }
+    // Short paths branch toward the flower patch and pond.
+    for (const [from, to] of [[[.3, 10], [-4.8, 4.5]], [[.3, 10], [8.4, -1.25]]]) {
+      for (let i = 1; i <= 11; i++) {
+        const t = i / 11, x = from[0] + (to[0] - from[0]) * t, z = from[1] + (to[1] - from[1]) * t;
+        flat(add(new T.CircleGeometry(.47, 14), M.dirt, x, .01, z));
+      }
+    }
     // 草
     const tuft = new T.InstancedMesh(new T.ConeGeometry(.05, .26, 4), std('#7cc36f'), 420);
     const mtx = new T.Matrix4();
@@ -44,6 +51,39 @@
     const pond = flat(add(new T.CircleGeometry(3, 36), M.water, 9, .02, -5));
     [[8, -4], [10.2, -6], [9.3, -3.4]].forEach(([x, z]) => flat(add(new T.CircleGeometry(.32, 14, .4, 5.6), std('#6fbf73'), x, .03, z)));
     colliders.push({x: 9, z: -5, r: 3.1});
+    // Labels and props sit beside the paths, outside the walking line.
+    const scenery = new T.Group(); grp.add(scenery);
+    let sceneryLoaded = false;
+    function showScenery() {
+      if (sceneryLoaded || !g.Scenery) return;
+      sceneryLoaded = true;
+      const place = (name, options) => g.Scenery.place(T, name, scenery, options);
+      function sign(x, z, yaw, text, color) {
+        place('sign', {height: 1.6, x, z, yaw});
+        const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 64;
+        const pen = canvas.getContext('2d');
+        pen.fillStyle = '#fff4d5'; pen.fillRect(0, 0, 256, 64);
+        pen.fillStyle = color; pen.font = 'bold 28px sans-serif'; pen.textAlign = 'center';
+        pen.textBaseline = 'middle'; pen.fillText(text, 128, 32);
+        const map = new T.CanvasTexture(canvas); map.encoding = T.sRGBEncoding;
+        const label = new T.Sprite(new T.SpriteMaterial({map, depthWrite: false}));
+        label.position.set(x, 1.88, z); label.scale.set(2, .5, 1); scenery.add(label);
+      }
+      sign(-1.85, 10.9, -.35, 'はなの こみち', '#963c54');
+      sign(1.85, 10.9, .45, 'いけの ほとり', '#24636d');
+      const bench = {width: 1.65, x: 7.6, z: -1.45, yaw: .22};
+      place('bench', bench).then(model => {
+        if (!model) return;
+        const at = offset => new T.Vector3(
+          bench.x + Math.sin(bench.yaw) * offset, 0, bench.z + Math.cos(bench.yaw) * offset);
+        const seat = at(.045).setY(new T.Box3().setFromObject(model).max.y);
+        colliders.push({x: bench.x, z: bench.z, r: .58});
+        pick.push({kind: 'bench', obj: model, pos: at(1.1), seat, yaw: bench.yaw});
+      });
+      place('reeds', {height: .55, x: 10.7, z: -2.8});
+      place('lily_small', {width: .65, x: 8.5, y: .045, z: -4.6});
+      place('lily_small', {width: .48, x: 10.1, y: .045, z: -5.7, yaw: 1});
+    }
     // 岩
     [[-12, 10], [6, -9], [13, 1], [-8, -9], [-16, -2], [2, 4]].forEach(([x, z]) => { const r = add(new T.DodecahedronGeometry(.6 + rnd() * .4, 0), M.rock, x, .3, z); r.scale.y = .7; r.rotation.y = rnd() * 3; colliders.push({x, z, r: .75}); });
     // おうち(タップでかえる)
@@ -80,6 +120,19 @@
         const h = add(new T.SphereGeometry(.07, 10, 8), std(cols[(i + k) % 4]), Math.cos(a) * d, .32, Math.sin(a) * d, f); h.scale.y = .55;
       }
       spot('flower', 'flower' + i, x, z, f, .6);
+      if (g.Scenery) {
+        const stem = f.children.slice();
+        const color = ['red', 'yellow', 'purple'][i % 3];
+        const cluster = new T.Group();
+        // The existing pick group still hides and respawns the collectible.
+        Promise.all([[-.24, -.13], [.21, .08], [0, .23]].map(([dx, dz], j) =>
+          g.Scenery.place(T, 'flower_' + color + 'A', cluster, {height: .38 + j * .06, x: dx, z: dz, yaw: j * 1.7})
+        )).then(models => {
+          if (!models.every(Boolean)) return;
+          f.remove(...stem);
+          f.add(cluster);
+        });
+      }
     });
     [[5.6, -8.4], [-16, -4.5], [12, 1.2]].forEach(([x, z], i) => {
       const s = new T.Group(); s.position.set(x, 0, z); grp.add(s);
@@ -111,7 +164,7 @@
       const cr = {kind: 'critter', id: 'fluff' + i, obj: c, pos: c.position, r: .5, body, goal: c.position.clone(), wait: 0, tired: 0, flee: 0, t: rnd() * 10, gone: false};
       critters.push(cr); pick.push(cr);
     }
-    return {group: grp, pick, spots, critters, chest: chestPick, colliders, house, R, start: new T.Vector3(HOUSE[0], 0, HOUSE[1] - .2), pond};
+    return {group: grp, showScenery, pick, spots, critters, chest: chestPick, colliders, house, R, start: new T.Vector3(HOUSE[0], 0, HOUSE[1] - .2), pond};
   }
 
   // 円のじゃまものから押し出す

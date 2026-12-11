@@ -521,7 +521,14 @@
       add(new T.CylinderGeometry(.05, .06, 1.7, 6), std('#6b4a33'), 0, .85, 0, p);
       add(new T.BoxGeometry(.32, .05, .32), std('#6b4a33'), 0, 1.72, 0, p);
       const lampM = new T.MeshBasicMaterial({color: '#ffe3a1'}); add(new T.BoxGeometry(.22, .28, .22), lampM, 0, 1.55, 0, p);
-      return {lamp: lampM, glow: glowAt(p, '#ffd27a', 2.2, .25, 0, 1.55, 0)};
+      const fallback = p.children.slice();
+      const glow = glowAt(p, '#ffd27a', 2.2, .25, 0, 1.55, 0);
+      if (g.Scenery && x === -1.5) {
+        g.Scenery.place(T, 'lantern-post', p, {height: 2}).then(model => {
+          if (model) p.remove(...fallback);
+        });
+      }
+      return {lamp: lampM, glow};
     });
     // さく と 花と きのこ
     if (fkOn && FG.has(['wooden-fence'])) { const L = []; for (let k = 0; k < 4; k++) { const a = 2.04 + k * .28; L.push([Math.cos(a) * 7.3, 32 + Math.sin(a) * 7.3, -(a + Math.PI / 2), 1]); } const o = FG.place(T, 'wooden-fence', L); if (o) fk.add(o); }
@@ -1802,7 +1809,14 @@
       if (t) $('advMonHp').style.width = (t.hp / t.max * 100).toFixed(1) + '%';
     }
     function hud() { $('advArea').textContent = area ? area.name : ''; }
-    function skillUi() { const b = $('skillBtn'); if (!b || !P) return; b.style.setProperty('--cd', P.skillCd > 0 ? (P.skillCd / ROLES[roleId].cd * 360).toFixed(0) + 'deg' : '0deg'); b.disabled = P.skillCd > 0; }
+    function skillUi() {
+      const b = $('skillBtn'); if (!b || !P) return;
+      const cooling = P.skillCd > 0;
+      b.style.setProperty('--cd', cooling ? (P.skillCd / ROLES[roleId].cd * 360).toFixed(0) + 'deg' : '0deg');
+      // Keep receiving pointer events during cooldown so repeated taps stay on the button.
+      const disabled = String(cooling);
+      if (b.getAttribute('aria-disabled') !== disabled) b.setAttribute('aria-disabled', disabled);
+    }
     function ui(force) {
       if (!P) return;
       if (force || lastHearts !== P.hp) { lastHearts = P.hp; let h = ''; for (let i = 0; i < P.max; i++) h += HEART(i < P.hp); $('advHearts').innerHTML = h; $('advHearts').setAttribute('aria-label', 'のこり ハート ' + P.hp); }
@@ -1893,6 +1907,11 @@
     }
     A.bindInput = function () {
       const pad = $('advUI');
+      // iOS can recognize a rapid second tap as page zoom. Combat buttons
+      // already act on pointerdown, so their native touchend is unnecessary.
+      pad.querySelector('.abtns').addEventListener('touchend', e => {
+        if (e.target.closest('button') && e.cancelable) e.preventDefault();
+      }, {passive: false});
       const local = (e) => { const r = pad.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top, w: r.width}; };
       const mb = $('mapBtn'), mbig = $('mapBig');
       if (mb) { mb.addEventListener('pointerdown', (e) => { e.stopPropagation && e.stopPropagation(); }); mb.addEventListener('click', () => { Sound.pop(); mapOpen(true); }); }

@@ -143,11 +143,23 @@
   function hint(text, o) { const h = $('hint'); h.textContent = text; h.classList.toggle('band', !!(o && o.band)); h.style.opacity = 1; clearTimeout(hintT); hintT = setTimeout(() => { h.style.opacity = 0; }, (o && o.sec || 5) * 1000); }
 
   // ---- うごき ----
-  let goal = null;      // {pos, run, near, then}
+  let goal = null, fieldSeat = null;      // {pos, run, near, then}
   let busy = 0, busyKind = null, onBusyEnd = null;
   let idleT = 3, chase = null, chaseT = 0, ball = null, bubbles = [], foodObj = null;
   function walkTo(pos, opt = {}) { goal = {pos: pos.clone(), run: !!opt.run, near: opt.near || .05, then: opt.then || null, follow: opt.follow || null, best: 1e9, stuck: 0}; }
-  function stopAll() { if (furnUse) furnEnd(false); goal = null; chase = null; busy = 0; busyKind = null; onBusyEnd = null; if (!s.asleep) me.setState('idle'); }
+  function stopAll() {
+    if (fieldSeat) {
+      me.root.position.copy(fieldSeat.pos);
+      fieldSeat = null;
+    }
+    if (furnUse) furnEnd(false);
+    goal = null;
+    chase = null;
+    busy = 0;
+    busyKind = null;
+    onBusyEnd = null;
+    if (!s.asleep) me.setState('idle');
+  }
   function doFor(sec, kind, state, then) { busy = sec; busyKind = kind; onBusyEnd = then || null; if (state) me.setState(state); }
   function face(target) { const d = tmp.copy(target).sub(me.root.position); if (d.lengthSq() > 1e-4) me.root.rotation.y = Math.atan2(d.x, d.z); }
   function faceCamera() { face(camera.position.clone().setY(0)); }
@@ -429,7 +441,7 @@
     if (s.full < .15) { faceCamera(); me.doAct('no'); say('おなか すいて うごけない…'); return; }
     stopAll();
     walkTo(home.doorPos, {then: () => fadeTo(() => {
-      mode = 'field'; trip = {}; cleanupPlay(); field.chest.open = false;
+      mode = 'field'; trip = {}; cleanupPlay(); field.showScenery(); field.chest.open = false;
       home.group.visible = false; field.group.visible = true;
       scene.background = new T.Color('#bfe6ff'); scene.fog = new T.Fog(0xbfe6ff, 22, 46);
       me.root.position.copy(field.start); me.root.rotation.y = Math.PI;
@@ -473,7 +485,20 @@
     $('foundTxt').textContent = k.length ? k.map(x => itemName(x) + ' ×' + trip[x]).join('　') : 'まだ ないよ';
   }
   function tapField(hit, point) {
+    if (fieldSeat && hit === fieldSeat) return;
     stopAll();
+    if (hit && hit.kind === 'bench') {
+      walkTo(hit.pos, {near: .14, run: me.root.position.distanceTo(hit.pos) > 6, then: () => {
+        if (me.root.position.distanceTo(hit.pos) > .35) { say('もうすこし ちかづこう'); return; }
+        fieldSeat = hit;
+        me.root.position.copy(hit.seat);
+        me.root.rotation.y = hit.yaw;
+        me.setState('sit');
+        say('ベンチで ひとやすみ');
+        Sound.happy();
+      }});
+      return;
+    }
     if (hit && hit.kind === 'house') { walkTo(hit.pos, {near: .4, then: goHome}); return; }
     if (hit && hit.kind === 'critter') { chase = hit; chaseT = 0; me.doAct('surprise'); say('まてまて〜', 1.5); return; }
     if (hit && hit.kind === 'chest') {
@@ -818,7 +843,8 @@
       const list = photoKeep([{at: Date.now(), url: r.small}].concat(photoList()));
       photoNow = r.big; photoIdx = list.length ? 0 : -1; showPhoto(r.big, 'しゃしんを ながおし しても ほぞん できるよ');
     };
-    if (mode !== 'adv' && !s.asleep) { faceCamera(); me.doAct('happy'); say('はい、ちーず！', 1); setTimeout(go, 650); }   // ポーズを とってから
+    if (fieldSeat) { say('はい、ちーず！', 1); setTimeout(go, 350); }
+    else if (mode !== 'adv' && !s.asleep) { faceCamera(); me.doAct('happy'); say('はい、ちーず！', 1); setTimeout(go, 650); }   // ポーズを とってから
     else go();
   }
   function showPhoto(url, tip) {
@@ -879,6 +905,7 @@
     if (buddyTap(x, y)) return;
     if (hitMe(x, y)) {
       if (s.asleep) { wakeUp(true); return; }
+      if (fieldSeat) { Care.pet(s, .01); Care.ev(s, 'pet'); say('えへへ'); Sound.giggle(); return; }
       stopAll(); faceCamera();
       const r = Math.random();
       if (s.full < .2) { me.doAct('no'); say('おなか すいたよ〜'); }
@@ -1365,6 +1392,10 @@
         camRoll = g > 0 && t < 4.8 ? .09 * Math.sin(t * 7.5) * g : camRoll * Math.pow(.02, dt);
       } else if (autoCam) homeShot(dt, tp, tl, r, portrait), rate = autoCam.rate;
       tp.x = Math.max(-4.9, tp.x); tp.z = Math.max(-3.9, tp.z); tp.y = Math.max(.3, tp.y);
+    } else if (fieldSeat) {
+      const {seat, yaw} = fieldSeat, angle = yaw + .5;
+      tl.set(seat.x, seat.y + .3, seat.z);
+      tp.set(seat.x + Math.sin(angle) * 3.8, seat.y + 2.15, seat.z + Math.cos(angle) * 3.8);
     } else {
       const d = (portrait ? 10.5 : 9) * userCam.zoom, h = (portrait ? 8 : 6.6) * userCam.zoom, p = me.root.position;
       tl.set(p.x, .8, p.z); tp.set(p.x + Math.sin(camYaw) * d, h, p.z + Math.cos(camYaw) * d);
@@ -1422,7 +1453,7 @@
     buddyStep(dt, nowP / 1000);
     // ひまな時のしぐさ
     watchStep(dt);
-    if (mode !== 'adv' && !s.asleep && !goal && busy <= 0 && !ball && !chase && !peek) {
+    if (mode !== 'adv' && !fieldSeat && !s.asleep && !goal && busy <= 0 && !ball && !chase && !peek) {
       idleT -= dt;
       if (idleT <= 0) {
         idleT = 4 + Math.random() * 5;

@@ -22,7 +22,7 @@
     mokodon: {name: 'モコドン', likes: 'bigberry', help: 'bump', mon: 'mokodon', col: '#c8955f', h: 1.1, chance: .25,
              helpTxt: 'ときどき つのの たまで ドーンと こうげきする'}
   };
-  // もこひつじ と みずしずく は 自分の 形(この ファイルの build)。ほかの mon の 子は adventure.js の モデル(protos)
+  // おとも専用の形がない子は adventure.js のモデルを使う。
   const protos = {};   // mon の モデル(adventure.js が よみおわったら 入れる)
 
   function data(s) { s.otomo = s.otomo || {fr: {}, with: null}; s.otomo.fr = s.otomo.fr || {}; s.otomo.kira = s.otomo.kira || {}; return s.otomo; }
@@ -86,6 +86,71 @@
     return {root, body, eyes, legs: [], kind: 'drop', h: 1.05};
   }
 
+  // 仲間になった後だけ使う、小さなぬいぐるみのような形。
+  function buildPlush(T, kind) {
+    const root = new T.Group(), body = new T.Group();
+    root.add(body);
+    const sphere = new T.SphereGeometry(1, 16, 12);
+    const fur = std(T, DEFS[kind].col), cream = std(T, '#ffeacb');
+    const dark = std(T, '#41282e'), pink = std(T, '#ef9d9f');
+    const blob = (mat, x, y, z, sx, sy, sz) => {
+      const mesh = add(T, body, sphere, mat, x, y, z);
+      mesh.scale.set(sx, sy, sz);
+      return mesh;
+    };
+    function face(y, z, width) {
+      for (const side of [-1, 1]) {
+        blob(dark, side * width, y, z, .028, .038, .018);
+        blob(cream, side * width - .007, y + .013, z + .013, .009, .009, .006);
+        blob(pink, side * (width + .064), y - .05, z - .018, .042, .025, .016);
+      }
+      const smile = new T.TorusGeometry(.032, .008, 5, 12, Math.PI);
+      add(T, body, smile, dark, 0, y - .03, z + .008).rotation.z = Math.PI;
+    }
+
+    if (kind === 'kinoko') {
+      blob(cream, 0, .31, 0, .24, .25, .21);
+      const cap = new T.SphereGeometry(.35, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+      add(T, body, cap, fur, 0, .45, 0).scale.y = .93;
+      blob(cream, 0, .45, 0, .345, .047, .345);
+      for (const [x, y, z, size] of [[-.15, .68, .185, .053], [.16, .64, .22, .06], [0, .768, .081, .065], [-.265, .61, -.14, .044], [.12, .72, -.165, .05]]) {
+        blob(cream, x, y, z, size, .019, size);
+      }
+      for (const side of [-1, 1]) blob(cream, side * .13, .075, .095, .09, .075, .11);
+      face(.34, .204, .08);
+    } else if (kind === 'risu') {
+      blob(fur, .17, .45, -.24, .145, .31, .15).rotation.z = -.36;
+      blob(fur, .22, .66, -.28, .17, .18, .15);
+      blob(fur, 0, .27, 0, .22, .22, .18);
+      blob(cream, 0, .28, .14, .146, .156, .062);
+      blob(fur, 0, .54, .045, .243, .198, .205);
+      blob(cream, 0, .482, .192, .159, .105, .07);
+      for (const side of [-1, 1]) {
+        blob(fur, side * .149, .715, .02, .083, .105, .067);
+        blob(pink, side * .149, .737, .073, .043, .061, .02);
+        blob(fur, side * .103, .069, .09, .08, .069, .093);
+      }
+      const acorn = std(T, '#895438');
+      blob(acorn, 0, .251, .219, .065, .08, .057);
+      blob(dark, 0, .301, .219, .069, .026, .06);
+      face(.546, .238, .093);
+    } else {
+      const wool = std(T, '#e7bd8a'), horn = std(T, '#fff0b5');
+      blob(wool, 0, .43, -.05, .38, .38, .31);
+      for (const side of [-1, 1]) {
+        blob(wool, side * .265, .53, -.04, .16, .22, .23);
+        blob(wool, side * .178, .71, .012, .175, .19, .205);
+        blob(horn, side * .259, .856, .112, .077, .166, .078).rotation.z = -side * .32;
+        blob(fur, side * .169, .09, .1, .12, .09, .14);
+      }
+      blob(wool, 0, .767, .104, .174, .153, .177);
+      blob(cream, 0, .467, .21, .273, .225, .145);
+      face(.522, .345, .106);
+    }
+
+    return {root, body, eyes: [], legs: [], kind, h: DEFS[kind].h};
+  }
+
   // 森の あいての モデルから つくる子。モデルが まだ ない時は まるい かりの すがた(あとで つくりなおす)
   function buildMon(T, kind) {
     const D = DEFS[kind], root = new T.Group(), body = new T.Group(); root.add(body);
@@ -108,9 +173,28 @@
   }
   // 1ぴきぶん。update(dt, t, moving) で ぴょこぴょこ うごく。hop() で よろこぶ
   function make(T, kind, kira) {
-    const B = kind === 'drop' ? buildDrop(T) : kind === 'sheep' ? buildSheep(T) : buildMon(T, kind);
+    const plush = kind === 'kinoko' || kind === 'risu' || kind === 'mokodon';
+    const B = kind === 'drop' ? buildDrop(T) : kind === 'sheep' ? buildSheep(T) : plush ? buildPlush(T, kind) : buildMon(T, kind);
     if (kira) kiraize(T, B);
     B.hit = []; B.root.traverse(o => { if (o.isMesh) B.hit.push(o); });
+    if (kind === 'risu' && g.Scenery) {
+      const fallback = B.body.children.filter(child => child.isMesh);
+      g.Scenery.place(T, 'low-poly-squirrel', B.body, {height: B.h}).then(model => {
+        if (!model) return;
+        B.body.remove(...fallback);
+        B.hit.length = 0;
+        B.root.traverse(o => { if (o.isMesh) B.hit.push(o); });
+        if (kira) model.traverse(o => {
+          if (!o.isMesh) return;
+          const highlight = material => {
+            const copy = material.clone();
+            if (copy.emissive) { copy.emissive.set('#ffcf4a'); copy.emissiveIntensity = .35; }
+            return copy;
+          };
+          o.material = Array.isArray(o.material) ? o.material.map(highlight) : highlight(o.material);
+        });
+      });
+    }
     let hopT = 0, blinkT = 2;
     B.hop = () => { hopT = .7; };
     B.update = (dt, t, moving) => {
