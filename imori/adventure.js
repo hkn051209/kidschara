@@ -377,7 +377,7 @@
 
   // ---- ぼうけんの森(半分ひらけた世界) ----
   // 場所(まる)と道(はば付きの線)をつないだ形。歩けるのは この中だけ。
-  // 大きな場所と道は いつも同じ(地図で おぼえられる)。side の小さな広場は 行くたびに 2つだけ ひらく
+  // 大きな場所はいつも同じ。小さな広場は歩けて、そのうち2つにお宝が出る。
   const AREAS = [
     {id: 'camp',   name: 'キャンプ',         x: 0,   z: 32,  r: 8,    col: '#ecca93'},
     {id: 'field',  name: 'はらっぱ',         x: 0,   z: 12,  r: 12,   col: '#a8d46c'},
@@ -388,6 +388,9 @@
     {id: 'lake',   name: 'みずうみのほとり', x: 41,  z: -6,  r: 9.5,  col: '#a8d36e'},
     {id: 'spring', name: 'ひみつのいずみ',   x: -38, z: -13, r: 7,    col: '#94c76a'},
     {id: 'hill',   name: 'おかのひろば',     x: -22, z: 27,  r: 8,    col: '#b2d872'},
+    // 道を外れても歩ける原っぱ。二つの入口があり、ボスの門とは独立。
+    {id:'windmeadow', name:'かぜの のはら', x:-11, z:18, r:7.4, col:'#c5d987'},
+    {id:'sunnybank', name:'ひだまりの おか', x:12, z:24, r:6.7, col:'#d5db8a'},
     // 大ボスの ひろば(ひらくまで はいれない)
     {id: 'kamearena', name: 'こけの だいち', x: 0, z: -56, r: 13, col: '#8fbd62', arena: 'kame', closed: true},
     {id: 'suirenarena', name: 'すいれんの いけ', x: 64, z: 14, r: 12, col: '#9fd07a', arena: 'suiren', closed: true},
@@ -402,12 +405,17 @@
     {id: 'nook5', name: 'ちいさな あきち', x: 41,  z: -22, r: 4, col: '#a8d36e', side: true}
   ];
   // [ax, az, bx, bz, はば, (小さな広場の id)]
-  const PATHS = [[0, 24.5, 0, 22.5, 2.6], [-9, 8, -14, 3, 2.6], [9, 8, 13, 2, 2.6], [0, 0.5, 0, -16.5, 2.4],
-    [6, 31, 14.5, 27.5, 2.4], [20.5, 18, 19.6, 6.5, 2.2], [28, -3.6, 33, -5, 2.2], [-28, -7, -33, -10.5, 1.8], [-6.5, 30.5, -14.5, 28, 2.4],
+  const PATHS = [[0, 26.4, 0, 20.0, 3.75], [-9, 8, -14, 3, 2.6], [9, 8, 13, 2, 2.6], [0, 0.5, 0, -16.5, 2.4],
+    [5.0, 31, 15.7, 27.5, 3.5], [20.5, 18, 19.6, 6.5, 2.2], [28, -3.6, 33, -5, 2.2], [-28, -7, -33, -10.5, 1.8], [-5.4, 30.5, -15.7, 28, 3.45],
+    // ボスを倒さなくてもぐるっと探索できる、草むら側の道と花畑の外周。
+    [-21.5, 21.5, -20, 6.2, 3.25], [28, 22, 35, 15, 3.0], [35, 15, 39, 1, 3.1],
+    [-5.2,28.1,-9.4,23.4,2.9],[-16.3,22.3,-19,23.5,3.0],[-15.5,14,-17,10,2.8],
+    [7.3,19,5.2,16.6,3.0],[10,28,8.3,30.2,2.7],[16.8,22.2,18.9,22.6,2.4],
     [21.5, 11.5, 25.5, 11.2, 1.6, 'nook1'], [-10.5, -25.5, -13.5, -25, 1.6, 'nook2'], [3.5, 39.2, 5.2, 41.6, 1.6, 'nook3'],
     [-23.2, -11.8, -25, -16.4, 1.6, 'nook4'], [40.8, -14.9, 41, -18.5, 1.6, 'nook5'],
     [0, -36.5, 0, -44, 2.6, 'kamearena'], [47, -.5, 55.5, 6.5, 2.4, 'suirenarena'], [28, 30.8, 32, 33.8, 2.4, 'hanabiraarena'], [-28, 30.8, -36.5, 36, 2.4, 'kumofuwaarena'], [-40, -19.4, -42.1, -26, 2.4, 'honooarena']];
   const SIDES = AREAS.filter(a => a.side), ARENAS = AREAS.filter(a => a.arena);
+  const ROUTE_MARKS = ['camp','hill','windmeadow','sunnybank','hana','shroom','lake'];
   const WATER = [{x: 55, z: -6, r: 6.5}];   // みずうみ(はいれない、木も生えない)
   const SPRING = {x: -38, z: -13};
   const GATE = {x: 0, z: -11, w: 2.4};   // おくのもりへの いばらの とびら(モコドンに かつと ひらく)
@@ -438,7 +446,8 @@
     ['flower', 'hana'], ['flower', 'hana'], ['flower', 'hana'], ['flower', 'hana'], ['berry', 'hana'],
     ['stone', 'lake'], ['stone', 'lake'], ['flower', 'lake'],
     ['stone', 'spring'], ['stone', 'spring'], ['mushroom', 'spring'],
-    ['flower', 'hill'], ['flower', 'hill'], ['berry', 'hill']
+    ['flower', 'hill'], ['flower', 'hill'], ['berry', 'hill'],
+    ['flower','windmeadow',-12,15],['berry','sunnybank',12,20]
   ];
   const WEATHER = [{id: 'sun', name: 'はれ', w: 55}, {id: 'cloud', name: 'くもり', w: 20}, {id: 'rain', name: 'あめ', w: 15}, {id: 'mist', name: 'きり', w: 10}];
   function segInfo(px, pz, s) {
@@ -622,15 +631,71 @@
       komorebi = [mk(sh, '#7a5432', .13, .014), mk(li, '#fff4c4', .22, .016)];
     }
     // ---- キャンプ: テント・たき火・ベンチ・ランタン・さく・花 ----
-    // クリーム色の まるい テント 2つ(中に ピンクの しきもの)
-    [[-4, 35.2, -.5], [-7, 31.2, .55]].forEach(([x, z, ry]) => {
-      const tg = new T.Group(); tg.position.set(x, 0, z); tg.rotation.y = ry; grp.add(tg);
-      const dome = add(new T.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), std('#f4e7c9', .85), 0, 0, 0, tg); dome.scale.set(1.35, 1.55, 1.9);
-      add(new T.CircleGeometry(.62, 16, 0, Math.PI), std('#9a7653', .95), 0, .02, -1.86, tg).rotation.y = Math.PI;
-      add(new T.BoxGeometry(1, .12, 1.1), std('#f0a3a3', .9), 0, .06, -1.45, tg);
-      [-1.2, 0, 1.2].forEach(zz => { const r = add(new T.TorusGeometry(1, .035, 5, 20, Math.PI), std('#b98a55'), 0, 0, zz, tg); r.scale.set(1.37, 1.57, 1); });
-      [-1, 1].forEach(sx => { const b = add(new T.TorusGeometry(.09, .03, 5, 10), std('#d08a5a'), sx * .5, .9, -1.75, tg); b.rotation.y = .3; });
+    // 絵本のキャンプ。開いた帆布、木製の骨組み、縫い目のついた入口マット。
+    const cloth = (col) => new T.MeshStandardMaterial({color:col, roughness:1, side:T.DoubleSide});
+    const oak = std('#73503c'), honey = std('#c79658');
+    const meshFaces = (pts,idx) => {
+      const g0=new T.BufferGeometry();
+      g0.setAttribute('position',new T.Float32BufferAttribute(pts,3));
+      g0.setIndex(idx);g0.computeVertexNormals();return g0;
+    };
+    [[-4.1,35,.09,'#e8a36f','#b4544b'],[-6.8,31.8,.62,'#91b997','#538b75']].forEach(([x,z,ry,c,seam])=>{
+      const t=new T.Group();t.position.set(x,0,z);t.rotation.y=ry;grp.add(t);
+      const h=1.94,L=1.67,W=1.25;
+      for(const q of [-1,1]){
+        add(meshFaces([q*W,.13,-L, 0,h,-L, 0,h,L, q*W,.13,L],[0,1,2,0,2,3]),cloth(c),0,0,0,t);
+        add(meshFaces([q*W,.13,-L, 0,h,-L, q*.46,.13,-L],[0,1,2]),cloth(seam),0,0,-.009,t);
+      }
+      add(meshFaces([-W,.13,L,0,h,L,W,.13,L],[0,1,2]),cloth(seam),0,0,0,t);
+      const beam=add(new T.CylinderGeometry(.062,.062,3.7,8),oak,0,h,-.02,t);beam.rotation.x=Math.PI/2;
+      for(const b of [-1,1])for(const q of [-1,1]){
+        const pole=add(new T.CylinderGeometry(.043,.048,2.18,7),honey,q*.62,1,b*L,t);pole.rotation.z=q*.59;
+      }
+      const rug=add(new T.BoxGeometry(.84,.06,1.12),std('#eac481'),0,.048,-1.57,t);
+      rug.userData.noLine=true;
+      for(const zi of [-1.92,-1.74,-1.48,-1.3])
+        add(new T.BoxGeometry(.8,.014,.025),std(seam),0,.086,zi,t).userData.noLine=true;
     });
+    // 見晴らしの目印：風車と野の花。道の外でも向きが分かる。
+    const trailCloth=std('#f9d988'), trailMint=std('#76b8a0');
+    const trailBloom=new T.SphereGeometry(.14,7,5);
+    [[-11,16.8,trailCloth], [12,22,trailMint]].forEach(([x,z,blade],i)=>{
+      const v=new T.Group();v.position.set(x,0,z);grp.add(v);
+      add(new T.CylinderGeometry(.055,.11,2.2,7),oak,0,1.1,0,v);
+      const hub=new T.Group();hub.position.set(0,2.05,-.1);v.add(hub);
+      for(let j=0;j<4;j++){
+        const wing=add(new T.BoxGeometry(.19,.44,.065),blade,.29*Math.sin(j*Math.PI/2),.29*Math.cos(j*Math.PI/2),0,hub);
+        wing.rotation.z=-j*Math.PI/2+.3;
+      }
+      add(new T.SphereGeometry(.10,8,6),honey,0,0,-.045,hub);
+      for(let j=0;j<7;j++){
+        const a=j*2.4,b=.46+(j%3)*.36;
+        const flower=add(trailBloom,std(j%3===0?'#f1ad97':j%3===1?'#f7e5a5':'#fff0d5'),Math.cos(a)*b,.15,Math.sin(a)*b,v);
+        flower.scale.y=.82;
+      }
+    });
+    // テント前の短いガーランド。カメラと歩く道をふさがない。
+    { const v=new T.Group();v.position.set(-4.17,0,33.3);grp.add(v);
+      const curve=new T.QuadraticBezierCurve3(new T.Vector3(-1.4,1.43,0),new T.Vector3(0,.78,.04),new T.Vector3(1.4,1.43,0));
+      add(new T.TubeGeometry(curve,10,.018,5,false),oak,0,0,0,v);
+      for(let j=1;j<8;j++){
+        const p=curve.getPoint(j/8);
+        add(meshFaces([-.13,0,0,.13,0,0,.04,-.25,.03],[0,1,2]),cloth(['#f4cf7e','#e4a293','#83b99a'][j%3]),p.x,p.y,p.z,v);
+      }
+    }
+    // 出発すると最初に見える、林の入口を示すあたたかい色の旗。
+    { const v=new T.Group();v.position.set(0,0,23.2);grp.add(v);
+      const curve=new T.QuadraticBezierCurve3(new T.Vector3(-3.15,2.68,0),new T.Vector3(0,1.93,-.08),new T.Vector3(3.15,2.68,0));
+      add(new T.TubeGeometry(curve,16,.018,5,false),oak,0,0,0,v);
+      for(const side of [-1,1]){
+        add(new T.CylinderGeometry(.065,.11,2.75,8),oak,3.15*side,1.375,0,v);
+        add(new T.SphereGeometry(.10,9,7),honey,3.15*side,2.75,0,v);
+      }
+      for(let j=1;j<11;j++){
+        const f=curve.getPoint(j/11);
+        add(meshFaces([-.16,0,0,.16,0,0,0,-.37,.035],[0,1,2]),cloth(['#f3c779','#e6a48f','#c9ded0','#99bba0'][j%4]),f.x,f.y,f.z,v);
+      }
+    }
     // どんぐりの かご
     { const bk = new T.Group(); bk.position.set(-1.6, 0, 35.6); grp.add(bk); add(new T.CylinderGeometry(.42, .32, .4, 14), std('#c99a5c', .9), 0, .2, 0, bk);
       const h = add(new T.TorusGeometry(.38, .035, 5, 16, Math.PI), std('#b98a55'), 0, .38, 0, bk); h.rotation.y = .4;
@@ -698,6 +763,24 @@
     const plank=add(new T.BoxGeometry(1.05,.525,.1),std('#673a20'),0,1.23,.06,sign);
     const mark=add(new T.PlaneGeometry(1.05,.525),new T.MeshBasicMaterial({map:panelTex,toneMapped:false}),0,0,.056,plank);
     mark.userData.noLine=true;sign.rotation.y=-.21;sign.rotation.z=-.041;
+    const trailBoards = [[-5.2,32.4,'← おか','#386a53'],[5.9,30.2,'はな →','#a45066'],[.05,25,'↑ はらっぱ','#245b73'],[-8.5,19.75,'← かぜのはら','#386a53'],[9.8,25.9,'ひだまり →','#7b572f']];
+    for (const [x,z,label,col] of trailBoards){
+      const g0=new T.Group();g0.position.set(x,0,z);grp.add(g0);
+      add(new T.CylinderGeometry(.055,.08,1.16,7),std('#755032'),0,.58,0,g0);
+      const t=document.createElement('canvas');t.width=256;t.height=96;
+      const c=t.getContext('2d'); c.fillStyle='#ffe6b6';c.fillRect(0,0,256,96);
+      c.strokeStyle=col;c.lineWidth=12;c.strokeRect(6,6,244,84);c.fillStyle=col;
+      c.textAlign='center';c.textBaseline='middle';c.font='bold 35px sans-serif';c.fillText(label,128,49);
+      const tx=new T.CanvasTexture(t);tx.encoding=T.sRGBEncoding;
+      add(new T.BoxGeometry(1.31,.53,.096),std('#856047'),0,1.28,0,g0);
+      const inkMat=new T.MeshBasicMaterial({map:tx,toneMapped:false});
+      const front=add(new T.PlaneGeometry(1.24,.47),inkMat,0,1.28,.05,g0);
+      front.userData.noLine=true;
+      // 裏は文字を左右反転させず、小さな木目の札として残す。
+      if(z>23&&label.includes('↑')){
+        front.position.z=.052; // キャンプ側(+z)から読む
+      }
+    }
     // いばらの とびら
     const gate = new T.Group(); gate.position.set(GATE.x, 0, GATE.z); grp.add(gate);
     for (let i = 0; i < 7; i++) { const v = add(new T.TorusGeometry(.5, .08, 6, 14), std('#5b7d3a'), (i - 3) * .7, .6 + (i % 2) * .4, 0, gate); v.rotation.y = i; const th = add(new T.ConeGeometry(.08, .3, 5), std('#c96b6b'), (i - 3) * .7, 1.1 + (i % 2) * .4, .1, gate); th.rotation.x = 1; }
@@ -891,7 +974,7 @@
 
     const camRay = new T.Raycaster(), camDir = new T.Vector3(), framing = new T.Vector3(); let camD = 7, camHit = 0, camN = 0, combatLift = 0;
     const A = {active: false, lock: true, yaw: 0, pitch: .42, input: {x: 0, y: 0, cam: 0, camY: 0}, holdAtk: false, STYLES, ROLES, MONS, AREAS, style: styleId, target: null, speaker: null};
-    let P = null, mons = [], roleId = 'power', trip = null, area = null, downT = 0, ending = false;
+    let P = null, mons = [], roleId = 'power', trip = null, area = null, downT = 0, ending = false, routeMark = null;
     const size = () => Care.SIZE[X.s().stage];
     const gear = () => Care.gear ? Care.gear(X.s()) : {atk: 1, hp: 0, spd: 1, on: {}};
     let cheerT = 0;   // ちびもこの おうえん
@@ -1268,12 +1351,13 @@
     function shuffleTrip() {
       const ad = advData(), now = Date.now();
       rng = seeded(now ^ 0x5bd1e995);
-      // 小さな広場は 2つだけ ひらく
+      // 小さな広場は全部ひらく。宝箱があるのは二つまで。
       const open = SIDES.slice().sort(() => rng() - .5).slice(0, 2).map(a => a.id);
-      SIDES.forEach(a => { a.closed = open.indexOf(a.id) < 0; });
+      SIDES.forEach(a => { a.closed = false; });
       Object.values(world.nooks).forEach(n => {
         n.bush.visible = !!n.a.closed; n.bush.scale.setScalar(1);
-        n.ready = !n.a.closed && (ad.chests[n.a.id] || 0) <= now; n.opening = n.ready ? 0 : -1;
+        n.chest.visible = open.includes(n.a.id);
+        n.ready = n.chest.visible && (ad.chests[n.a.id] || 0) <= now; n.opening = n.ready ? 0 : -1;
         n.lid.rotation.x = n.ready ? 0 : -1.9; if (n.shine) n.shine.visible = n.ready;
       });
       // さがしもの
@@ -1353,7 +1437,7 @@
     A.sky = () => ({phase: sky ? sky.name : null, weather: weather.name});
 
     A.enter = function (role) {
-      linkHearts=perfectT=counterT=hitCd=0;cueM=null;
+      linkHearts=perfectT=counterT=hitCd=0;cueM=null;routeMark=null;renderRouteMark();
       roleId = hasRole(role) ? role : 'power'; const ad = advData(); ad.role = roleId;
       ad.seen = ad.seen || {}; ad.chests = ad.chests || {}; ad.seen.camp = 1;
       if (!mons.length) makeMons();
@@ -1381,10 +1465,14 @@
       ui(true); mapOpen(false);
     };
     A.exit = function () {
-      if(bud&&trip.newPlaces.length+trip.wins.length+Object.keys(trip.items).length>0)Journal.bond(X.s(),bud.kind);
+      A.active = false; A.paused = false; A.holdAtk = false;
+      world.group.visible = false; monLayer.visible = false; W.grp.visible = false;
+      if(bud&&trip.newPlaces.length+trip.wins.length+Object.keys(trip.items).length>0 && g.Journal) {
+        try { g.Journal.bond(X.s(),bud.kind); } catch (e) { console.warn('おともの きろく', e); }
+      }
       effects.clear();grove.root.visible=false;feedWild=null;feedM=null;feedUi(null);
       bud = null;
-      if($('forestCue'))$('forestCue').hidden=true;cueM=null;
+      if($('forestCue'))$('forestCue').hidden=true;cueM=null;routeMark=null;renderRouteMark();
       A.active = false; A.paused = false; A.holdAtk = false; world.group.visible = false; monLayer.visible = false; W.grp.visible = false;
       swoosh.material.opacity = 0; swG.visible=false; aura.material.opacity = 0; shield.visible = false; bigRing.visible = false; ringT = -1;
       [drops, bolts, acorns, pops, waves].forEach(L => { L.forEach(d => { if (d.m) scene.remove(d.m); if (d.ring) d.ring.visible = false; }); L.length = 0; });
@@ -1396,7 +1484,7 @@
     A.state = () => {
       const t = A.target;
       return {pPos: [me.root.position.x, me.root.position.z], yaw: A.yaw, pHp: P.hp, pMax: P.max, lock: A.lock, role: roleId, style: styleId, skillCd: P.skillCd, guardT: P.guardT, met: trip.met.slice(), used: Object.assign({}, trip.used), omaUsed: trip.omaUsed, waza: WAZA.filter(w => knows(w.id)).map(w => w.id),
-        area: area && area.id, gateOpen: gateOpen(), items: trip.items, wins: trip.wins.slice(), newPlaces: trip.newPlaces.slice(), chests: trip.chests, rare: trip.rare,
+        area: area && area.id, routeMark: routeMark?.id || null, gateOpen: gateOpen(), items: trip.items, wins: trip.wins.slice(), newPlaces: trip.newPlaces.slice(), chests: trip.chests, rare: trip.rare,
         bigs: ARENAS.map(a => ({id: a.arena, open: !a.closed, stand: !g.Woodland && !MONS[a.arena].proto && !kitOk(MONS[a.arena])})),
         gear: gear(), hunt: Care.hunt ? Care.hunt(X.s()) : null, strongs: mons.filter(q => q.strong).map(q => q.kind),
         weather: weather.id, phase: sky && sky.name, open: SIDES.filter(a => !a.closed).map(a => a.id), paused: !!A.paused,
@@ -1794,6 +1882,7 @@
         const first = !area, ad0 = advData(); area = ar;
         if (!ad0.seen[ar.id] && !ar.side) { ad0.seen[ar.id] = 1; trip.newPlaces.push(ar.id); X.firstVisit(); Sound.catch_(); if (me.boing) me.boing(3); }
         else if (!first) X.banner(ar.name, 1.8);
+        if (routeMark === ar) { routeMark = null; renderRouteMark(); }
         hud();if(ar.id==='field')memory('walk');
       }
       if (Math.hypot(p.x - world.fire.position.x, p.z - world.fire.position.z) < 3.2 && P.hp < P.max && P.hp > 0) { P.fireT = (P.fireT || 0) + dt; if (P.fireT > 1.2) { P.fireT = 0; P.hp++; effects.pop(p,'heal',lite,.74); Sound.pop(); ui(true); } }
@@ -2233,7 +2322,7 @@
         if(!m.parts.root.visible)return;
         // 遠い子は軽い形。境界を行き来しても何度も切り替わらないようにする。
         const low=lite||(!m.aggro&&dist>(m.parts.low?13:17));
-        if(m.parts.waiting || low!==m.parts.low){
+        if(m.parts.waiting || low!==m.parts.low || (m.kind==='kinoko'&&!m.parts.kinokoGLB&&g.ForestKinoko?.ready())){
           const old=m.parts;
           m.parts=g.Woodland.make(T,m.kind,D,low);
           m.parts.low=low;
@@ -2255,6 +2344,10 @@
         const want = m.st === 'down' ? 'death' : /throw|stomp/.test(m.st) ? 'cast_fireball' : walk || m.st === 'charge' ? 'fly_forward' : 'hover_idle';
         if (mo.kitAnim !== want) { mo.kitAnim = want; mo.kit.setAnimation(want); }
         mo.kit.update(dt);
+      }
+      if (mo.kinokoGLB) {
+        const clip=m.st==='friend'?'cheer':m.aggro&&!walk?'guard':walk?'walk':'idle';
+        mo.animate(clip,dt);
       }
       if (mo.mix) {   // モデルの うごき: あるく / はしる / たちどまる
         const want = sleep || dizzy || hide ? 'idle' : walk > 1 || m.st === 'charge' ? 'run' : walk ? 'walk' : 'idle', a = mo.acts[want] || mo.acts.idle;
@@ -2335,11 +2428,21 @@
     }
     A.ui = ui;
     // ちず: ふだんは 左上の小さなボタン。さわると 大きく ひらいて、そのあいだ ぼうけんは 止まる
+    function renderRouteMark() {
+      const goal = $('routeGoal');
+      if (goal) {
+        goal.hidden = !A.active || !routeMark;
+        goal.textContent = routeMark ? '⚑ ' + routeMark.name : '';
+      }
+      const box=$('mapRouteChoices'); if(!box)return;
+      for(const b of box.querySelectorAll('button[data-mark]'))b.setAttribute('aria-pressed',String(b.dataset.mark===routeMark?.id));
+      const clear=$('mapRouteClear'); if(clear)clear.hidden=!routeMark;
+    }
     function mapOpen(v) {
       const box = $('mapBig'); if (!box) return;
       if (v && !A.active) return;
       box.hidden = !v; A.paused = !!v; const b = $('mapBtn'); if (b) b.setAttribute('aria-expanded', String(!!v));
-      if (v) { stickEnd(); cam.id = null; A.holdAtk = false; A.input.cam = 0; A.input.camY = 0; drawMap(); }
+      if (v) { stickEnd(); cam.id = null; A.holdAtk = false; A.input.cam = 0; A.input.camY = 0; renderRouteMark(); drawMap(); }
     }
     A.openMap = mapOpen;
     function drawMap(){
@@ -2351,7 +2454,7 @@
       const p=me.root.position,here=areaAt(p.x,p.z),name=here?.name||'もりの みち';
       $('mapNow').textContent='いまここ　'+name;
       $('mapInfo').textContent=all.filter(a=>seen[a.id]).length+' / '+all.length+' かしょ　'+weather.name;
-      $('mapAdvice').textContent=!gateOpen()?'モコドンに かつと あくよ':nodes.some(a=>!a.side&&!seen[a.id])?'？ の ばしょを さがしてみよう':nodes.length<AREAS.length&&nodes.some(a=>a.arena&&!advData().wins[a.arena])?'ボスに かつと みちが ひらくよ':'★ は たからばこの しるし';
+      $('mapAdvice').textContent=routeMark?'しるし：'+routeMark.name:'みちを はずれても あそべるよ。★ は たからばこ';
       cv.setAttribute('aria-label','いまここ '+name+'。いった ばしょ '+all.filter(a=>seen[a.id]).map(a=>a.name).join('、'));
       const left=Math.min(...nodes.map(a=>a.x-a.r)),right=Math.max(62,...nodes.map(a=>a.x+a.r));
       const top=Math.min(...nodes.map(a=>a.z-a.r)),bottom=Math.max(...nodes.map(a=>a.z+a.r));
@@ -2379,7 +2482,7 @@
       const reserved=[],block=(x,y,r)=>reserved.push([x-r,y-r,x+r,y+r]);
       for(const a of nodes){
         const x=X(a.x),y=Y(a.z),r=a.r*S,visited=seen[a.id]||a.side||here===a;
-        const hue=({field:'#e6f398',camp:'#ffe4a1',river:'#b5eddd',lake:'#b5eddd',shroom:'#f0c9ea',hana:'#ffd0cc',spring:'#cbebff',deep:'#a6e1ab'})[a.id]||'#ffdaae';
+        const hue=({field:'#e6f398',camp:'#ffe4a1',river:'#b5eddd',lake:'#b5eddd',shroom:'#f0c9ea',hana:'#ffd0cc',spring:'#cbebff',deep:'#a6e1ab',windmeadow:'#cee9ab',sunnybank:'#f3df9e'})[a.id]||'#ffdaae';
         dot(x,y+2,r,'#759960',null,0,r*stretch);
         dot(x,y,r,visited?hue:'#a1ce94',visited?'#fff9dc':'#618f64',2,r*stretch);
         if(!visited){text('?',x,y+1,Math.min(25,r*1.55),ink);block(x,y,9)}
@@ -2445,6 +2548,10 @@
         c.beginPath();c.roundRect(u-r,v-b,2*r,2*b,b);fill(selected?'#ae3047':paper,selected?'#fff':'#81734f');
         text(t,u,v+1,fs,selected?'white':ink);
       }
+      if(routeMark){
+        const x=X(routeMark.x),y=Y(routeMark.z);
+        dot(x,y,12,'#fff3bc','#915b29',2.4);text('⚑',x,y+1,16,'#654016');
+      }
       dot(px,py,15,'#fff','#c7324b',2.5);c.save();c.translate(px,py);c.rotate(Math.atan2(Math.sin(me.root.rotation.y)*sx,-Math.cos(me.root.rotation.y)*S*stretch));
       c.beginPath();c.moveTo(0,-12);c.lineTo(10,9);c.lineTo(0,5);c.lineTo(-10,9);c.closePath();fill('#db2747');c.restore();
     }
@@ -2468,6 +2575,19 @@
       const local = (e) => { const r = pad.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top, w: r.width}; };
       const cf=$('forestCue');
       if(cf){cf.addEventListener('pointerdown',e=>e.stopPropagation());cf.addEventListener('click',helpForest)}
+      const goalBtn=$('routeGoal'), routeBox=$('mapRouteChoices');
+      if(goalBtn){goalBtn.addEventListener('pointerdown',e=>e.stopPropagation());goalBtn.addEventListener('click',()=>mapOpen(true))}
+      if(routeBox){
+        for(const id of ROUTE_MARKS){
+          const here=AREAS.find(a=>a.id===id);
+          const b=document.createElement('button');b.type='button';b.dataset.mark=id;b.textContent=here.name;
+          b.setAttribute('aria-pressed','false');
+          b.addEventListener('click',e=>{e.stopPropagation();routeMark=area===here?null:here;renderRouteMark();Sound.pop();mapOpen(false)});
+          routeBox.append(b);
+        }
+        const clear=document.createElement('button');clear.type='button';clear.id='mapRouteClear';clear.hidden=true;clear.textContent='しるしを けす';
+        clear.onclick=e=>{e.stopPropagation();routeMark=null;renderRouteMark();drawMap()};routeBox.append(clear);
+      }
       const mb = $('mapBtn'), mbig = $('mapBig');
       if (mb) { mb.addEventListener('pointerdown', (e) => { e.stopPropagation && e.stopPropagation(); }); mb.addEventListener('click', () => { Sound.pop(); mapOpen(true); }); }
       if (mbig) { mbig.addEventListener('pointerdown', (e) => { e.stopPropagation && e.stopPropagation(); }); mbig.addEventListener('click', () => { Sound.pop(); mapOpen(false); }); }

@@ -395,9 +395,42 @@ nav#homeNav #advBtn,#pickGo,#homeBtn{background:linear-gradient(#96ead3,#6bcbb9)
 @media(max-height:330px) and (orientation:landscape){#atlas #mapAdvice{display:none}#atlas footer{flex-direction:row;gap:4px}}
 @media(orientation:landscape) and (max-height:505px){#atlas{width:min(100%,202vh);grid-template-columns:minmax(0,1fr) clamp(154px,27vw,206px)}}
 </style>
-<link rel="stylesheet" href="nature.css"></head>
+<link rel="stylesheet" href="nature.css"><style id="roomUiUpdate">
+#stage:not([data-scene="adv"]) #advUI,#stage[data-scene="adv"] #topBar,
+#stage[data-scene="adv"] + #homeNav{display:none!important}
+#stage.is-changing #fade{pointer-events:auto}
+#stage.is-changing ~ nav{pointer-events:none}
+#panel{top:auto;bottom:0;left:0;right:0;width:100%;max-width:560px;margin:auto;max-height:min(50%,370px);padding:8px 12px 8px;display:flex;flex-direction:column;overflow:hidden;background:#fffaf1;border-radius:24px 24px 0 0}
+#menu{max-height:calc(100% - 78px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+#panel .careHandle{width:36px;height:4px;background:#dac5ac;border-radius:9px;margin:0 auto 3px;flex:none}
+#panel .careHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#panel h2{margin:0;font-size:17px;white-space:normal}
+#pClose{min-width:44px;min-height:44px;padding:0;font-size:24px}
+.careTabs{display:grid;grid-template-columns:.95fr 1.25fr .9fr;gap:5px;margin:3px 0 6px;flex:none}
+.careTabs button{padding:4px 2px;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:clamp(11px,3.4vw,15px);white-space:nowrap;line-height:1}
+.careTabs button[aria-selected="true"]{background:#fff0c7;border-color:#d69c30;box-shadow:none}
+.careTabs img{width:17px;height:17px;flex:none}
+.careScroll{min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.careMeters{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#panel .careMeters .meter{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:0;border:1px solid #e7d8c4;border-radius:12px;margin:0;padding:5px 8px;background:#fffdf7;font-size:14px}
+#panel .careMeters .meter .bar{height:7px;width:100%;min-width:0}
+#panel .careMeters .meter .hearts{display:flex;gap:4px;flex-wrap:nowrap}
+#panel .careMeters .hearts svg{width:14px;height:14px}
+#panel .careMeters .mico{width:18px;height:18px}
+#panel #pWish{margin:6px 0 0;padding:6px 9px;font-size:13px}
+#panel .pBtns{position:static;bottom:auto;padding:5px 0 0;margin-top:4px;flex:none}
+#panel .pBtns button{min-height:44px;white-space:nowrap;font-size:clamp(11px,3.4vw,14px)}
+nav#homeNav button{white-space:nowrap;font-size:clamp(11px,3.15vw,15px);letter-spacing:0;min-height:66px;line-height:1.15;padding-inline:1px}
+nav#homeNav button img.ico{width:32px;height:32px}
+@media(max-width:360px){nav#homeNav{gap:4px}nav#homeNav button{font-size:12px}}
+@media(max-height:450px){#panel{max-height:92%;max-width:485px}.careHandle{display:none}}
+</style>
+<link rel="stylesheet" href="drawer.css?v=ehon-20261215">
+<link rel="stylesheet" href="adventure-hud.css?v=ehon-20261215">
+<link rel="stylesheet" href="forest-book.css?v=ehon-20261215">
+</head>
 <body>
-<div id="stage">
+<div id="stage" data-scene="home">
   <canvas id="c" tabindex="0" aria-label="キャラのいる3Dの画面。タップで歩く、キャラをなでるとよろこぶ"></canvas>
   <div id="fx"></div>
   <div id="load">よみこみちゅう…</div>
@@ -408,17 +441,26 @@ nav#homeNav #advBtn,#pickGo,#homeBtn{background:linear-gradient(#96ead3,#6bcbb9)
   <div id="banner" style="opacity:0"></div>
   <div id="storyNews" role="status" hidden></div>
   <div id="hint"></div>
+  <button id="drawerHandle" type="button" aria-controls="panel" aria-expanded="false"><img src="icons/adventure.svg" alt=""><span>もちもの</span><span class="drawerChevron" aria-hidden="true"></span></button>
   <div id="panel" hidden>
-    <h2 id="pName"></h2>
+    <div class="careHandle" aria-hidden="true"></div>
+    <header class="careHead"><h2 id="pName"></h2><button id="pClose" aria-label="ひきだしを とじる">×</button></header>
+    <div class="careTabs" role="tablist" aria-label="ようす">
+      <button id="tabCare" role="tab" aria-controls="careStats" aria-selected="true" data-care-tab="careStats"><img src="icons/status-mood.svg" alt="">ようす</button>
+      <button id="tabBag" role="tab" aria-controls="careBag" aria-selected="false" tabindex="-1" data-care-tab="careBag"><img src="icons/adventure.svg" alt="">もちもの</button>
+      <button id="tabBuddy" role="tab" aria-controls="careBuddy" aria-selected="false" tabindex="-1" data-care-tab="careBuddy"><img src="icons/status-bond.svg" alt="">おとも</button>
+    </div>
+    <div class="careScroll">
+    <section id="careStats" role="tabpanel" aria-labelledby="tabCare"><div class="careMeters">
     <div class="meter"><span><img class="mico" src="icons/status-hunger.svg" alt="" aria-hidden="true">おなか</span><div class="bar"><i id="mFull"></i></div></div>
     <div class="meter"><span><img class="mico" src="icons/status-mood.svg" alt="" aria-hidden="true">きげん</span><div class="bar"><i id="mMood"></i></div></div>
     <div class="meter"><span><img class="mico" src="icons/status-sleep.svg" alt="" aria-hidden="true">ねむけ</span><div class="bar"><i id="mSleepy"></i></div></div>
     <div class="meter"><span><img class="mico" src="icons/status-bond.svg" alt="" aria-hidden="true">なかよし</span><div class="hearts" id="mBond"></div></div>
-    <div class="bag" id="pBag"></div>
-    <div class="bag otomo" id="pOtomo"></div>
-    <div class="wish" id="pWish"></div>
-    <div class="wish hunt" id="pHunt"></div>
-    <div class="pBtns"><button id="craftBtn"><img class="ico" src="icons/craft.svg" alt="" aria-hidden="true"><span>もちもの作り</span></button><button id="huntBtn"><img class="ico" src="icons/quest.svg" alt="" aria-hidden="true"><span>いらい</span></button><button id="dexBtn"><img class="ico" src="icons/book.svg" alt="" aria-hidden="true"><span>ずかん</span></button></div>
+    </div><div class="wish" id="pWish"></div></section>
+    <section id="careBag" role="tabpanel" aria-labelledby="tabBag" hidden><div class="bag" id="pBag" role="list"></div><div class="wish hunt" id="pHunt"></div></section>
+    <section id="careBuddy" role="tabpanel" aria-labelledby="tabBuddy" hidden><div class="bag otomo" id="pOtomo"></div></section>
+    </div>
+    <div class="pBtns"><button id="craftBtn"><img class="ico" src="icons/craft.svg" alt="" aria-hidden="true"><span>つくる</span></button><button id="huntBtn"><img class="ico" src="icons/quest.svg" alt="" aria-hidden="true"><span>いらい</span></button><button id="dexBtn"><img class="ico" src="icons/book.svg" alt="" aria-hidden="true"><span>ずかん</span></button></div>
   </div>
   <div id="book" hidden role="dialog" aria-labelledby="bookTitle">
     <div class="bookHead"><h3 id="bookTitle"></h3><button id="bookClose">とじる</button></div>
@@ -426,6 +468,7 @@ nav#homeNav #advBtn,#pickGo,#homeBtn{background:linear-gradient(#96ead3,#6bcbb9)
     <div id="bookList"></div>
   </div>
   <div id="menu" hidden>
+    <button id="roomEditMenu"><img class="ico" src="icons/craft.svg" alt="">もようがえ</button>
     <button id="aquaBtn"><img class="ico" src="icons/trail0.svg" alt="">すいそう・しいくケース</button>
     <button id="natureBook"><img class="ico" src="icons/trail1.svg" alt="">いきものずかん</button>
     <button id="storyBtn"><img class="ico" src="icons/memory.svg" alt="">ぼうけんアルバム</button>
@@ -472,7 +515,7 @@ nav#homeNav #advBtn,#pickGo,#homeBtn{background:linear-gradient(#96ead3,#6bcbb9)
   </div>
   <div id="advUI" hidden>
     <div class="hud">
-      <div class="hudL"><div id="advHearts" role="img" aria-label="のこり ハート"></div><button id="useBtn" hidden></button><div class="hudRow"><button id="mapBtn" aria-label="ちずを ひらく" aria-expanded="false"><img class="ico" src="icons/map.svg" alt="" aria-hidden="true"></button><div id="advArea"></div></div><div id="advVisit" role="status" aria-live="polite"></div></div>
+      <div class="hudL"><div id="advHearts" role="img" aria-label="のこり ハート"></div><button id="useBtn" hidden></button><div class="hudRow"><button id="mapBtn" aria-label="ちずを ひらく" aria-expanded="false"><img class="ico" src="icons/map.svg" alt="" aria-hidden="true"></button><div id="advArea"></div></div><div id="advVisit" role="status" aria-live="polite"></div><button id="routeGoal" type="button" aria-label="しるしを ちずで みる" hidden></button></div>
       <div class="monbar" id="advMon" hidden><span id="advMonName"></span><div class="bar"><i id="advMonHp"></i></div></div>
       <div class="hudR"><button id="runBtn"><img class="ico" src="icons/home.svg" alt="" aria-hidden="true"><span>かえる</span></button><button id="shotBtn2" aria-label="しゃしんを とる"><img class="ico" src="icons/camera.svg" alt="" aria-hidden="true"></button><button id="dbgBtn" hidden aria-expanded="false">しらべる</button></div>
     </div>
@@ -486,7 +529,7 @@ nav#homeNav #advBtn,#pickGo,#homeBtn{background:linear-gradient(#96ead3,#6bcbb9)
       <label>カメラの きょり <output id="dbgDistO"></output><input type="range" id="dbgDist" min="-3" max="6" step="0.5"></label>
       <div class="dbgRow"><button data-d="reset">もとに もどす</button><button data-d="close">とじる</button></div>
     </div>
-    <button id="forestCue" hidden></button><div id="mapBig" hidden role="dialog" aria-label="ぼうけんの ちず"><section id="atlas"><header><strong>ぼうけんの ちず</strong><p id="mapInfo"></p><b id="mapNow"></b><small id="mapAdvice"></small></header><canvas id="advMapBig" role="img"></canvas><footer><b>？ まだの ばしょ</b><b><em>★</em> たから</b><b>！ ボス</b><button type="button">とじる</button></footer></section></div>
+    <button id="forestCue" hidden></button><div id="mapBig" hidden role="dialog" aria-label="ぼうけんの ちず"><section id="atlas"><header><strong>ぼうけんの ちず</strong><p id="mapInfo"></p><b id="mapNow"></b><small id="mapAdvice"></small><div id="mapRouteChoices" aria-label="ちずに しるしを つける"></div></header><canvas id="advMapBig" role="img"></canvas><footer><b>？ まだの ばしょ</b><b><em>★</em> たから</b><b>！ ボス</b><button type="button">とじる</button></footer></section></div>
     <div id="advBanner" aria-live="polite"></div>
     <div id="stickBase" aria-hidden="true"><div id="stickKnob"></div></div>
     <div id="fingerDemo" aria-hidden="true"><svg viewBox="0 0 48 48" width="56" height="56"><path d="M18 6c2.2 0 4 1.8 4 4v13l2-.4c1.4-.3 2.8.4 3.4 1.7l.3.6 1.8-.3c1.6-.3 3.1.6 3.6 2.1l.2.6 1-.1c2.2-.2 4.1 1.6 4.1 3.8V36c0 5-4 9-9 9h-5.6c-3 0-5.8-1.6-7.4-4.2L8.3 32c-1-1.7-.6-3.9 1-5 1.6-1.2 3.9-.9 5.1.7l-.4.1V10c0-2.2 1.8-4 4-4z" fill="#fff7ea" stroke="#684632" stroke-width="2.6" stroke-linejoin="round"/></svg></div>
@@ -523,20 +566,21 @@ nav#homeNav #advBtn,#pickGo,#homeBtn{background:linear-gradient(#96ead3,#6bcbb9)
 <script src="vendor/model_loader.js"></script>
 <script src="chara.js"></script>
 <script src="store.js"></script>
-<script src="care.js"></script>
-<script src="furniture.js"></script>
+<script src="care.js?v=room-20261214"></script>
+<script src="furniture.js?v=ehon-20261215"></script>
 <script src="critter.js"></script>
-<script src="wonders.js"></script>
+<script src="wonders.js?v=ehon-20261215"></script>
 <script src="journal.js"></script>
 <script src="effects.js"></script>
-<script src="home.js"></script>
+<script src="home.js?v=ehon-20261215"></script>
 <script src="scenery.js"></script>
-<script src="storybook.js"></script>
-<script src="field.js"></script>
+<script src="storybook.js?v=ehon-20261215"></script>
+<script src="field.js?v=ehon-20261215"></script>
 <script src="sound.js"></script>
 <script src="look.js"></script>
 <script src="net.js"></script>
-<script src="otomo.js"></script>
+<script src="kinoko-model.js?v=ehon-20261215"></script>
+<script src="otomo.js?v=ehon-20261215"></script>
 <script src="visit.js"></script>
 <script src="forest/round-tree.js"></script>
 <script src="forest/pine-tree.js"></script>
@@ -546,13 +590,13 @@ nav#homeNav #advBtn,#pickGo,#homeBtn{background:linear-gradient(#96ead3,#6bcbb9)
 <script src="forest/wooden-fence.js"></script>
 <script src="forestglue.js"></script>
 <script src="boss/fire-dragon.js"></script>
-<script src="woodland.js"></script>
-<script src="adventure.js"></script>
+<script src="woodland.js?v=ehon-20261215"></script>
+<script src="adventure.js?v=ehon-20261215"></script>
 <script src="aquatic-shapes.js"></script>
 <script src="aquarium.js"></script>
-<script src="nature.js"></script>
-<script src="main.js"></script>
-<script src="savetransfer.js"></script>
+<script src="nature.js?v=room-20261214"></script>
+<script src="main.js?v=ehon-20261215"></script>
+<script src="savetransfer.js?v=room-20261214"></script>
 <script src="pwa.js"></script>
 </body>
 </html>

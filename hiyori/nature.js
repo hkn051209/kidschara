@@ -222,7 +222,7 @@ function flower(c,x,y,h,k){
   for(let i=0;i<6;i++)oval(c,x+10*k*Math.cos(i*tau/6),y+10*k*Math.sin(i*tau/6),8*k,8*k,h);
   oval(c,x,y,7*k,7*k,'#ffc443','#b9792e')
 }
-function create({T,renderer,state,save,won,leave,lite,inRoom,put,editRoom}){
+function create({T,renderer,state,save,won,leave,lite,inRoom,editRoom}){
   const data=()=>state().nature||(state().nature={records:{},fish:[],bugs:[]});
   const root=document.createElement('div');root.id='nature';root.hidden=true;root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','いきもの てちょう');document.body.append(root);
   const find=q=>root.querySelector(q);
@@ -257,12 +257,16 @@ function create({T,renderer,state,save,won,leave,lite,inRoom,put,editRoom}){
   const label=d=>(d.fish?'すいそう ':'しいくケース ')+d.no;
   function cases(){
     const n=data();
-    if(n!==previous){aqua.clear();previous=n}
+    if(n!==previous){
+      aqua.clear();previous=n;
+      // 旧セーブで未処理の設置予約は解除。既存の配置・ケース・生き物は保持する。
+      for(const d of n.cases||[])delete d.pending;
+    }
     if(!n.cases){
       n.cases=[];
       for(const fish of [true,false]){
         const ids=n[fish?'fish':'bugs'];
-        if(ids?.length)n.cases.push({key:fish?'aqua1':'terra1',fish,no:1,ids:ids.slice(),pending:true})
+        if(ids?.length)n.cases.push({key:fish?'aqua1':'terra1',fish,no:1,ids:ids.slice()})
       }
     }
     return n.cases
@@ -277,15 +281,10 @@ function create({T,renderer,state,save,won,leave,lite,inRoom,put,editRoom}){
     const d={key:(fish?'aqua':'terra')+no,fish,ids:[],no};
     cases().push(d);return d
   }
-  function autoPlace(){
-    for(const d of cases())if(d.pending){
-      delete d.pending;put(d.key,true)
-    }
-  }
   function autoCatch(a){
     const group=matching(a.fish);
-    let d=group.find(d=>d.ids.length<3);
-    if(!group.length){d=add(a.fish);d.pending=true}
+    let d=group.find(d=>!placed(d)&&d.ids.length<3); // すでに飾ったケースの中身も勝手に変えない
+    if(!group.length)d=add(a.fish); // 入れ物は作るが、おへやには出さない
     if(d){d.ids.push(a.id);if(placed(d))aqua.build(d).set(d.ids)}
   }
   function transfer(id,d){
@@ -310,7 +309,6 @@ function create({T,renderer,state,save,won,leave,lite,inRoom,put,editRoom}){
       }else{
         card.append(button('みる',()=>observe(d),'yes'),button('いれかえ',()=>stock(d)));
         if(inRoom())card.append(button(placed(d)?'うごかす':'へやに おく',()=>{
-          if(!placed(d)&&!put(d.key,true)){title.textContent='おく ばしょが ないよ';return}
           close();editRoom(d.key)
         }))
       }
@@ -335,7 +333,6 @@ function create({T,renderer,state,save,won,leave,lite,inRoom,put,editRoom}){
     if(!main.children.length)main.textContent='おでかけで なかまを みつけよう！';
     footer(button('みる',()=>observe(d),'yes'),button('いちらん',()=>manager(d.fish)));
     if(inRoom())footer(button(placed(d)?'うごかす':'へやに おく',()=>{
-      if(!placed(d)&&!put(d.key,true)){find('header small').textContent='おく ばしょが ないよ';return}
       close();editRoom(d.key)
     }))
   }
@@ -539,7 +536,7 @@ function create({T,renderer,state,save,won,leave,lite,inRoom,put,editRoom}){
     }
     return false
   }
-  return {art,book,play,manager,autoPlace,lookup,tick,open:()=>!root.hidden,
+  return {art,book,play,manager,cases,lookup,tick,open:()=>!root.hidden,
     name:k=>label(lookup(k)),build:k=>aqua.build(lookup(k)),show:k=>observe(lookup(k)),
     look(){
       const v=cases().filter(d=>placed(d)&&d.ids.length);

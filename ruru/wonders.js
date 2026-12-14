@@ -437,7 +437,7 @@ function room(T,grp,win,pane,folds){
   const wall=groupAt(0,0,-4.02);
   // 壁ぎわの絵本とぬいぐるみ。もともとの棚と家具のおける床を空ける。
   const shelf=groupAt(-1.14,0,.056,wall);
-  const wood='#bb774a', maple='#edb877';
+  const wood='#a66240', maple='#d69059';
   function softBoard(w,h,d,round,y,col){
     const l=-w/2,b=-h/2,r=w/2,u=h/2,a=round;
     const edge=new T.Shape();edge.moveTo(l+a,b);edge.lineTo(r-a,b);edge.quadraticCurveTo(r,b,r,b+a);
@@ -448,15 +448,27 @@ function room(T,grp,win,pane,folds){
   softBoard(2.36,.88,.37,.1,.49,wood);
   softBoard(2.55,.125,.53,.057,.966,maple);
   softBoard(2.44,.096,.45,.044,.118,maple);
-  box('#71452d',0,.49,.189,2.17,.69,.032,shelf);
+  box('#79402c',0,.49,.189,2.17,.69,.032,shelf);
 
   for(const x of [-1.12,1.12])orb(maple,x,.5,.163,.071,.45,.093,shelf);
-  for(let i=0;i<10;i++){
-    const col=['#fb9e56','#77b9aa','#bc5742','#7a99be','#efd783'][i%5],h=.4+.081*(i%4);
-    const book=groupAt(-.953+i*.166,.169+h/2,.253,shelf);
-    box(col,0,0,0,.154,h,.21,book);box('#ffedb7',0,.12,.108,.138,.038,.013,book);
-    if(i===9)book.rotation.z=-.33;
+  // 絵本のとなりは工房の小引き出し。
+  for(let i=0;i<5;i++){
+    const col=['#f19c69','#69b29d','#ffd47d','#5794a4','#f38462'][i],h=.47+.064*(i%3);
+    const book=groupAt(-.926+i*.174,.17+h/2,.253,shelf);
+    box(col,0,0,0,.157,h,.211,book);box('#ffedb7',0,.12,.108,.116,.052,.016,book);
+    if(i===4)book.rotation.z=-.21;
   }
+  box(wood,.049,.494,.241,.061,.691,.263,shelf);
+  for(let i=0;i<2;i++){
+    const drawer=groupAt(.578,.328+i*.331,.264,shelf);
+    box(i?'#86c6aa':'#41877b',0,0,0,.94,.31,.196,drawer);
+    orb('#ffeead',0,0,.108,.071,.062,.056,drawer);
+  }
+  const vase=groupAt(-.33,1.03,.17,wall);
+  orb('#f48b62',0,.119,0,.16,.135,.142,vase);
+  mesh(new T.CylinderGeometry(.088,.056,.128,12),'#ffeabd',0,.236,0,vase);
+  for(const j of [-1,1])orb('#539363',j*.06,.337,0,.099,.044,.064,vase).rotation.z=j*.62;
+  orb('#ffd15c',0,.433,0,.079,.086,.072,vase);
   function teddy(x,y,z,k){
     const q=groupAt(x,y,z,wall); q.scale.setScalar(k);
     orb('#bb6e39',0,.27,0,.24,.27,.15,q);
@@ -470,9 +482,13 @@ function room(T,grp,win,pane,folds){
   }
   teddy(-2.02,1.019,.15,.72);
   const light=groupAt(.91,0,.122,wall);
-  box('#a56230',0,.66,0,.087,1.32,.084,light);
-  orb(wood,0,.09,0,.32,.1,.253,light);
-  mesh(new T.CylinderGeometry(.254,.41,.36,16),'!#ffcd7c',0,1.015,0,light);
+  // どんぐりのランプ。光源とシェーダーの中心は従来の位置。
+  mesh(new T.CylinderGeometry(.049,.087,.824,10),'#945434',0,.437,0,light);
+  orb(wood,0,.087,0,.299,.091,.241,light);
+  orb('!#ffdd8e',0,.919,0,.282,.317,.277,light);
+  orb('#8b4e34',0,1.122,0,.321,.169,.31,light);
+  mesh(new T.TorusGeometry(.297,.031,8,22),'#d58342',0,1.082,0,light).rotation.x=Math.PI/2;
+  for(const j of [-1,1])orb('#61ab79',j*.091,1.304,0,.118,.049,.062,light).rotation.z=j*.47;
   const halo=g.Look.glow(T,'#ffae42',2.33,.52);halo.position.set(0,.97,-.13);light.add(halo);
   // 既存のランプ・窓の位置で光を床と壁に投影。家具・タップの当たり判定には加えない。
   const daylight={value:1},clock={value:0};
@@ -503,10 +519,10 @@ function room(T,grp,win,pane,folds){
   }
   const bounce=[spill(.91,1.14,-4.188,3.64,2.5,true,false),spill(.91,.009,-3.69,3.71,3.21,false,false),
     spill(win.position.x+.37,.0105,-1.75,3.3,2.44,false,true)];
-  const trim=groupAt(0,.25,-.116,wall);
-  box('#d79e69',0,0,0,11,.42,.06,trim);
-  box('#f7cf8f',0,.226,0,11,.058,.095,trim);
-  box('#bc7447',0,-.21,0,11,.072,.09,trim);
+  const trim=groupAt(0,.25,-.15,wall);
+  box('#93c6ac',0,.111,0,11,.644,.06,trim);
+  box('#f6dc9a',0,.43,0,11,.067,.095,trim);
+  box('#46917e',0,-.21,0,11,.072,.09,trim);
   const dots=[];
   for(let j=0;j<15;j++){
     const a=j/14; dots.push([j%2?'#ffd780':'#8ddac8',-4.9+a*2,2.42-.43*Math.sin(a*3.14),.06,.049,.076,.04]);

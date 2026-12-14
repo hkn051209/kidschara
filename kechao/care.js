@@ -296,11 +296,10 @@
     bath(s, now) { s.mood = clamp(s.mood + .12); s.bond += 1; Care.ev(s, 'bath'); return Care.grow(s, 1, now); },
     sleep(s) { s.asleep = true; },
     wake(s) { s.asleep = false; s.mood = clamp(s.mood - (s.sleepy > .5 ? .05 : 0)); },
-    // おでかけで見つけたものを入れる。decor はおうちのかざりにも並ぶ
+    // 見つけたものはまず持ち物へ。部屋に飾るときだけ decor を変更する。
     take(s, item) {
       s.bag[item] = (s.bag[item] || 0) + 1;
       s.dex[item] = (s.dex[item] || 0) + 1;
-      if (ITEMS[item] && ITEMS[item].kind === 'decor' && s.decor.length < MAX_DECOR) s.decor.push(item);
       if (item === 'fluff') s.caught++;
       Care.ev(s, 'take:' + item);
     },

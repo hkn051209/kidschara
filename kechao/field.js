@@ -142,6 +142,34 @@
     [[8, -4], [10.2, -6], [9.3, -3.4]].forEach(([x, z]) => flat(add(new T.CircleGeometry(.32, 14, .4, 5.6), std('#6fbf73'), x, .03, z)));
     colliders.push({x: 9, z: -5, r: 3.1});
     if (V2) for (let i = 0; i < 22; i++) { const a = i / 22 * 6.28 + rnd() * .2; if (rnd() < .35) continue; tuftAt(9 + Math.cos(a) * 3.35, -5 + Math.sin(a) * 3.35, 3, 0, .35); }
+    if (V2) {
+      // 絵本の池。岸の砂利と低い花は既存の当たり判定の内側に置く。
+      const rockG=new T.SphereGeometry(.30,8,5), colors=['#b7b7a7','#d8c6a7','#a1b3a6'].map(c=>std(c));
+      for(let j=0;j<14;j++){
+        const a=j*2.389+1.1, r=2.87+(j%4)*.038;
+        const pebble=add(rockG,colors[j%3],9+Math.cos(a)*r,.04,-5+Math.sin(a)*r);
+        pebble.scale.set(1.2,.42,.76);pebble.rotation.y=-a;
+      }
+      const cream=std('#ffe6a6'), blush=std('#ec9eae'), leaf=std('#819e63');
+      for(const [x,z,k] of [[8,-4,1],[10.2,-6,1.25],[9.3,-3.4,.8]]){
+        const pad=add(new T.SphereGeometry(.27,10,6),leaf,x,.043,z);pad.scale.set(1.18,.18,1);
+        for(let j=0;j<5;j++){
+          const a=j*1.256;
+          const f=add(new T.SphereGeometry(.09,8,6),blush,x+Math.cos(a)*.093*k,.122,z+Math.sin(a)*.093*k);
+          f.scale.set(.80,1.16,.73);f.rotation.z=Math.cos(a)*.36;
+        }
+        add(new T.SphereGeometry(.062,8,6),cream,x,.16,z);
+      }
+      // 遊び場への帰り道を示す、丸太と木の板のちいさな目印。
+      const ore=std('#987153'), mark=std('#efcf92'), deep=std('#7b5441');
+      [[-2.15,11.85,1.12,1.05],[2.4,11.55,.91,-.3]].forEach(([x,z,h,yaw])=>{
+        const base=new T.Group();base.position.set(x,0,z);base.rotation.y=yaw;grp.add(base);
+        add(new T.CylinderGeometry(.068,.092,h,8),ore,0,h/2,0,base);
+        const board=add(new T.BoxGeometry(.52,.29,.085),mark,0,h,.02,base);board.rotation.z=.1;
+        add(new T.SphereGeometry(.039,8,5),deep,-.17,h+.016,.072,base);
+        const deco=add(new T.SphereGeometry(.08,8,6),std('#779965'),.08,h,.072,base);deco.scale.set(.65,1.35,.25);deco.rotation.z=.83;
+      });
+    }
     // Labels and props sit beside the paths, outside the walking line.
     const scenery = new T.Group(); grp.add(scenery);
     let sceneryLoaded = false;
@@ -338,6 +366,16 @@
     for (let i = 0; i < 3; i++) {
       const c = new T.Group(); grp.add(c);
       const body = add(new T.SphereGeometry(.26, 18, 14), std(fcols[i], 1), 0, .28, 0, c);
+      if(V2){
+        body.scale.set(1.15,.84,.99);
+        const puff=new T.SphereGeometry(.13,10,7), coat=std(fcols[i],1);
+        for(const q of [-1,1]){
+          const toe=add(puff,coat,q*.145,.12,.10,c);toe.scale.set(.83,.58,1.03);
+          const ear=add(puff,coat,q*.17,.42,-.034,c);ear.scale.set(.82,.95,.65);
+          const cheek=add(puff,std('#efb8b3'),q*.17,.27,.192,c);cheek.scale.set(.39,.22,.19);
+        }
+        add(new T.SphereGeometry(.055,8,6),coat,0,.236,-.23,c);
+      }
       [-1, 1].forEach(s => { add(new T.SphereGeometry(.035, 8, 6), std('#2a1d18', .3), s * .09, .33, .23, c); });
       [-1, 1].forEach(s => { const a = add(new T.CylinderGeometry(.012, .012, .22, 5), std('#c9a77e'), s * .1, .58, 0, c); a.rotation.z = -s * .4; add(new T.SphereGeometry(.04, 8, 6), std('#ffd166'), s * .16, .69, 0, c); });
       const a0 = i * 2.1;

@@ -97,10 +97,18 @@
 
   function init() {
     if (!window.CHARA || document.getElementById('st-open')) return;
-    var b = el('button', 'position:fixed;top:8px;right:8px;z-index:99998;font-size:13px;padding:7px 10px;border-radius:999px;border:2px solid #f2b64f;background:rgba(255,255,255,.92);color:#4a3226;font-weight:bold;', 'きろく');
+    var menu = document.getElementById('menu');
+    if (!menu) return;
+    var b = el('button', '', 'きろくの うつしかえ');
     b.id = 'st-open';
-    b.onclick = openPanel;
-    document.body.appendChild(b);
+    b.type = 'button';
+    b.onclick = function () {
+      menu.hidden = true;
+      var more = document.getElementById('moreBtn');
+      if (more) more.setAttribute('aria-expanded', 'false');
+      openPanel();
+    };
+    menu.insertBefore(b, document.getElementById('creditBtn') || document.getElementById('resetBtn'));
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

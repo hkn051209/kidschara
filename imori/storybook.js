@@ -40,7 +40,7 @@
       grad.addColorStop(.58,'rgb(0,216,'+tint+')'); grad.addColorStop(1,'rgba(0,76,70,0)');
       ctx.fillStyle=grad;ctx.fillRect(x-r,z-r,r*2,r*2);
     }
-    for (const a of areas) pool(a.x,a.z,a.r*1.25,({deep:6,spring:15,honooarena:251,hill:186,hana:210,shroom:62,river:50})[a.id]||120);
+    for (const a of areas) pool(a.x,a.z,a.r*1.25,({deep:6,spring:15,honooarena:251,hill:186,hana:210,shroom:62,river:50,windmeadow:189,sunnybank:201})[a.id]||120);
     ctx.lineCap='round';ctx.lineJoin='round';
     function trail(ax,az,bx,bz,w,sway=0) {
       const dx=bx-ax,dz=bz-az,L=Math.hypot(dx,dz)||1;
@@ -64,7 +64,7 @@
         for (const [a,b] of [[x,z],[u,v]]) {
           const h=closest(a,b);
           if(Math.hypot(h.x-a,h.z-b)>h.r+.85) continue;
-          const lawn=['hana','field','hill'].includes(h.id);
+          const lawn=['hana','field','hill','windmeadow','sunnybank'].includes(h.id);
           trail(a,b,h.x,h.z,lawn?width*.43:width,Math.min(h.r*.21,1.8));
         }
       }
@@ -310,6 +310,7 @@
       for(let i=0;i<n;i++){
         const t=6.283*(i+rnd()*.5)/n,d=a.r-.6-rnd()*1.2,x=a.x+Math.cos(t)*d,z=a.z+Math.sin(t)*d;
         if(o.paths.some(p=>o.dist(x,z,p).d < p[4]+.65)) continue;
+        if(!o.field&&o.areas.some(b=>b!==a&&!b.arena&&Math.hypot(x-b.x,z-b.z)<b.r-.1)) continue;
         if((a.id==='river' && x>26)||(a.id==='lake'&& x>47)||o.field&&Math.abs(x)<3&&z>12)continue;
         bush(x,z,.45+rnd()*.6,.83+rnd()*.26);
       }
@@ -340,6 +341,7 @@
           const ax=(x+u)*.5+nx*side*(w+1.02), az=(z+v)*.5+nz*side*(w+1.02);
           if(o.outside(ax,az)>.15)limb(ax,az,nx*side>0?-1:1,1.93+rnd()*.58,3.6+rnd()*.75);
         }
+        if((o.areas.some(a=>['windmeadow','sunnybank'].includes(a.id)&&Math.min(Math.hypot(a.x-x,a.z-z),Math.hypot(a.x-u,a.z-v))<=a.r)))continue;
         for(let j=0;j<L;j+=o.lite?2.4:1.3)for(const sign of [-1,1]){
           const f=sign*(w+.08+rnd()*.42);
           bush(x+(u-x)*j/L+nx*f,z+(v-z)*j/L+nz*f,.55+rnd()*.65,.77+rnd()*.3);

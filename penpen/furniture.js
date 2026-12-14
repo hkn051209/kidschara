@@ -26,27 +26,50 @@
     const root = new T.Group(), P = {};
     const std = (c, r = .8) => new T.MeshStandardMaterial({color: c, roughness: r, metalness: 0});
     const add = (geo, mat, x, y, z, p = root) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); p.add(m); return m; };
-    const wood = std('#d9a873'), woodD = std('#b98552');
-    const favC = fav ? new T.Color(fav) : new T.Color('#ff9fb6');
-    const pastel = (c) => std(new T.Color(c).lerp(new T.Color('#ffffff'), .25));
+    const wood = std('#d7925c'), woodD = std('#865039');
+    const favC = fav ? new T.Color(fav) : new T.Color('#f8a88f');
+    const pastel = (c) => std(new T.Color(c).lerp(new T.Color('#fff0cb'), .14));
+    // 木のおもちゃの面取り。着座・着地の位置、ぶつかる範囲は変えない。
+    const mint=std('#599d83'),milk=std('#fff0cb'),melon=std('#f59267'),gold=std('#ffbf50');
+    const K=g.Wonders.kit(T,root);
+    function toy(w,h,d){
+      const a=w/2,b=h/2,r=Math.min(a*.4,b*.5,.067),bevel=Math.min(.016,r*.37,d*.19);
+      const q=new T.Shape();
+      q.moveTo(-a+r,-b);q.lineTo(a-r,-b);q.quadraticCurveTo(a,-b,a,-b+r);
+      q.lineTo(a,b-r);q.quadraticCurveTo(a,b,a-r,b);q.lineTo(-a+r,b);q.quadraticCurveTo(-a,b,-a,b-r);
+      q.lineTo(-a,-b+r);q.quadraticCurveTo(-a,-b,-a+r,-b);
+      return new T.ExtrudeGeometry(q,{depth:d-2*bevel,bevelThickness:bevel,bevelSize:bevel,bevelSegments:2,curveSegments:3}).center().scale(w/(w+2*bevel),h/(h+2*bevel),1);
+    }
+    function bloom(x,y,z,r,par=root,c=milk){
+      for(let i=0;i<5;i++){const a=i*Math.PI*.4;
+        K.orb(c,x+r*.57*Math.sin(a),y+r*.57*Math.cos(a),z,r*.35,r*.51,r*.21,par).rotation.z=-a;
+      }
+      K.orb(gold,x,y,z+r*.113,r*.37,r*.37,r*.23,par);
+    }
+    function hoop(r,y,depth,col,zScale=1,par=root){
+      const q=add(new T.TorusGeometry(r,depth,7,28),col,0,y,0,par);
+      q.scale.y=zScale;q.rotation.x=Math.PI/2;return q;
+    }
     if (['caplamp','gemclock','meadowmat','pocketboss'].includes(id)){
       const {orb,box,gem,mesh,groupAt}=Wonders.kit(T,root);
       if(id==='caplamp'){
-        orb('#95634b',0,.09,0,.33,.096,.33);
-        orb('#ffe4b9',0,.43,0,.183,.402,.183);
-        P.cap=orb('#e14c4d',0,.768,0,.43,.281,.43);
-        for(let i=0;i<8;i++)orb('#fff3b1',.33*Math.cos(i*.785),.929,.33*Math.sin(i*.785),.066,.042,.066);
+        orb('#ad6746',0,.09,0,.33,.096,.33);hoop(.289,.116,.024,gold);
+        for(const i of [-1,1])orb(mint,i*.14,.221,.117,.161,.066,.079).rotation.z=i*.59;
+        orb('#fff0c5',0,.43,0,.183,.402,.183);
+        P.cap=orb('#dc5d4f',0,.768,0,.43,.281,.43);
+        hoop(.389,.65,.041,milk);
+        for(let i=0;i<8;i++)orb('#fff4dc',.33*Math.cos(i*.785),.929,.33*Math.sin(i*.785),.066,.042,.066);
         P.light=Look.glow(T,'#ffca4e',2.33,.51);P.light.position.y=.83;root.add(P.light);
         P.on=true;P.cap.material.emissive.set('#bc4f16');
       }else if(id==='meadowmat'){
-        for(let i=0;i<9;i++)orb(i%3?'#ec92a9':'#ffc1b1',Math.cos(i*.698)*.39,.106,Math.sin(i*.698)*.39,.235,.097,.235);
-        orb('#ffd274',0,.141,0,.371,.124,.369);
+        for(let i=0;i<9;i++)orb(i%3?'#fa9379':'#ffba89',Math.cos(i*.698)*.39,.106,Math.sin(i*.698)*.39,.235,.097,.235);
+        orb('#ffbf50',0,.141,0,.371,.124,.369);hoop(.332,.181,.024,milk);
         for(let i=0;i<12;i++)orb('#fff3bd',Math.cos(i*.524)*.264,.225,Math.sin(i*.524)*.264,.028,.021,.028);
       }else if(id==='gemclock'){
-        box('#605876',0,.107,0,.67,.214,.427);
-        gem('#60c3c6',0,.564,0,.478,.706,.279);
-        for(const i of [-1,1])gem('#b67ade',i*.234,.366,0,.179,.31,.179).rotation.z=-i*.4;
-        mesh(new T.TorusGeometry(.257,.027,7,24),'#d58c20',0,.63,.247);
+        add(toy(.67,.214,.427),woodD,0,.107,0);add(toy(.73,.067,.47),gold,0,.193,0);
+        gem('#379e92',0,.564,0,.478,.706,.279);
+        for(const i of [-1,1])gem('#a990d9',i*.234,.366,0,.179,.31,.179).rotation.z=-i*.4;
+        mesh(new T.TorusGeometry(.257,.027,7,24),'#ca8833',0,.63,.247);
         mesh(new T.CircleGeometry(.26,28),'#fff0d4',0,.63,.25);
         for(let i=0;i<12;i++)orb('#814e27',.217*Math.cos(i*.524),.63+.217*Math.sin(i*.524),.26,.014,.014,.014);
         P.hour=groupAt(0,.63,.27);P.minute=groupAt(0,.63,.281);
@@ -55,10 +78,10 @@
         orb('#d0802b',0,.63,.3,.038,.038,.021);
       }else{
         const q=P.doll=groupAt(0,0,0);
-        orb('#855037',0,.34,0,.328,.331,.241,q);orb('#358463',0,.686,0,.36,.291,.286,q);
+        orb('#995b42',0,.34,0,.328,.331,.241,q);orb('#f59061',0,.492,0,.327,.077,.247,q);orb('#358463',0,.686,0,.36,.291,.286,q);
         orb('#49303a',0,.653,.168,.269,.185,.154,q);
         for(let i=0;i<7;i++)gem('#7cc245',(i-3)*.085,.882+Math.cos(i)*.023,.139,.101,.163,.097,q).rotation.z=(3-i)*.25;
-        gem('#ffc04e',0,.867,.274,.064,.106,.04,q);gem('#ffcf56',0,.333,.245,.095,.119,.049,q);
+        gem('#ffc04e',0,.867,.274,.064,.106,.04,q);bloom(0,.333,.245,.106,q);
         for(const d of [-1,1]){
           orb('#9a653d',d*.261,.902,0,.074,.229,.072,q).rotation.z=-d*.55;
           orb('!#ffe175',d*.095,.668,.315,.036,.052,.023,q);
@@ -70,40 +93,48 @@
       // はしご(うしろ) → だい → すべる ところ(まえ)
       [-.32, .32].forEach(x => { const l = add(new T.CylinderGeometry(.05, .05, 1.35, 8), wood, x, .67, -1.0); l.rotation.x = .12; });
       for (let i = 0; i < 4; i++) { const r = add(new T.CylinderGeometry(.035, .035, .64, 6), woodD, 0, .25 + i * .28, -1.0 + Math.sin(.12) * (.25 + i * .28 - .67)); r.rotation.z = Math.PI / 2; }
-      add(new T.BoxGeometry(.8, .1, .5), wood, 0, 1.15, -.75);
+      add(toy(.8, .1, .5), wood, 0, 1.15, -.75);
       [-.36, .36].forEach(x => add(new T.CylinderGeometry(.045, .045, 1.15, 8), woodD, x, .58, -.55));
       const L = Math.hypot(1.85, 1.0), sl = new T.Group(); sl.position.set(0, .65, .37); sl.rotation.x = Math.atan2(1.0, 1.85); root.add(sl);
-      add(new T.BoxGeometry(.7, .06, L), pastel(favC), 0, 0, 0, sl);
-      [-.37, .37].forEach(x => add(new T.BoxGeometry(.06, .16, L), pastel('#ffd27a'), x, .06, 0, sl));
-      add(new T.BoxGeometry(.7, .06, .35), pastel(favC), 0, .03, 1.42);
+      add(toy(.7, .06, L), mint, 0, 0, 0, sl);
+      [-.37, .37].forEach(x => add(toy(.06, .16, L), melon, x, .06, 0, sl));
+      add(toy(.7,.06,.35),mint,0,.03,1.42);
+      for(const j of [-1,1]){K.orb(gold,j*.32,1.33,-.924,.101,.095,.101);K.orb(milk,j*.37,.065,.984,.049,.096,.087,sl);}
     } else if (id === 'swing') {
       [-1, 1].forEach(sx => { [-.35, .35].forEach(z => { const l = add(new T.CylinderGeometry(.06, .07, 2.05, 8), wood, sx * .95, 1.0, z * .9); l.rotation.x = -z * .45; }); });
       const top = add(new T.CylinderGeometry(.07, .07, 2.05, 10), woodD, 0, 1.95, 0); top.rotation.z = Math.PI / 2;
+      for(const j of [-1,1]){
+        K.orb(mint,j*.85,1.99,.048,.182,.071,.072).rotation.z=j*.55;bloom(j*.95,1.958,.102,.129);
+      }
       const piv = new T.Group(); piv.position.set(0, 1.92, 0); root.add(piv); P.piv = piv;
       [-.32, .32].forEach(x => add(new T.CylinderGeometry(.015, .015, 1.45, 5), std('#8a6a4e'), x, -.72, 0, piv));
-      add(new T.BoxGeometry(.75, .07, .35), pastel(favC), 0, -1.45, 0, piv);
+      add(toy(.75,.07,.35),mint,0,-1.45,0,piv);add(toy(.738,.035,.042),milk,0,-1.449,.17,piv);
     } else if (id === 'trampoline') {
-      add(new T.CylinderGeometry(.9, .9, .1, 32), pastel('#9ad0f5'), 0, .32, 0);
-      const bed = add(new T.CylinderGeometry(.72, .72, .03, 32), std('#5a6f8c', .9), 0, .38, 0); P.bed = bed;
+      add(new T.CylinderGeometry(.9, .9, .1, 32), mint, 0, .32, 0);
+      const bed = add(new T.CylinderGeometry(.72, .72, .03, 32), std('#346775',.9), 0, .38, 0); P.bed = bed;hoop(.566,.018,.014,milk,1,bed);
+      for(let j=0;j<10;j++)K.orb(gold,.853*Math.sin(j*.628),.425,.853*Math.cos(j*.628),.071,.041,.071);
       const rim = add(new T.TorusGeometry(.86, .07, 8, 32), pastel(favC), 0, .38, 0); rim.rotation.x = Math.PI / 2;
-      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(new T.CylinderGeometry(.05, .05, .34, 6), std('#c8c8d0'), Math.cos(a) * .8, .16, Math.sin(a) * .8); }
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(new T.CylinderGeometry(.05, .05, .34, 6), std('#ca9d6b'), Math.cos(a) * .8, .16, Math.sin(a) * .8); }
     } else if (id === 'blocks') {
-      const cols = ['#ff9fb6', '#ffd27a', '#9ad0f5', '#a8e08a', '#c9a4f2'];
+      const cols = ['#db6b4b','#ffc249','#34977c','#84bc64','#ac7ecb'];
       P.blocks = [];
       for (let i = 0; i < 5; i++) {
-        const b = add(new T.BoxGeometry(.24, .24, .24), pastel(cols[i]), 0, 0, 0);
+        const b = add(toy(.24, .24, .24), pastel(cols[i]), 0, 0, 0);
         const home = new T.Vector3((i % 3 - 1) * .3 + (i > 2 ? .15 : 0), .12, i > 2 ? .28 : 0), ry = i * .5;
+        K.orb(milk,0,0,.12,.071,.071,.009,b);K.orb(pastel(cols[i]),0,0,.129,.034,.034,.008,b);
         b.position.copy(home); b.rotation.y = ry; P.blocks.push({m: b, home, ry});
       }
       P.ball = add(new T.SphereGeometry(.13, 14, 10), pastel(favC), -.35, .13, .3);
     } else if (id === 'seesaw') {
       const base = add(new T.CylinderGeometry(.16, .22, .42, 3), wood, 0, .21, 0); base.rotation.y = Math.PI / 6; base.rotation.z = Math.PI / 2;
+      for(const j of [-1,1]){K.orb(mint,.17*j,.219,0,.079,.219,.222);bloom(.15*j,.212,.174,.092);}
       const piv = new T.Group(); piv.position.set(0, .44, 0); root.add(piv); P.piv = piv;
-      add(new T.BoxGeometry(.3, .06, 2.4), pastel(favC), 0, 0, 0, piv);
+      add(toy(.32,.06,2.4),wood,0,0,0,piv);
+      for(const j of [-1,1])K.orb(j===1?mint:melon,0,.043,j*1.016,.187,.047,.176,piv);
       [-1, 1].forEach(e => { const h = add(new T.CylinderGeometry(.03, .03, .26, 6), woodD, 0, .14, e * .95, piv); h.rotation.z = Math.PI / 2; add(new T.CylinderGeometry(.03, .03, .2, 6), woodD, 0, .07, e * .95, piv).position.x = 0; });
     } else if (id === 'bath') {
       const tub = new T.Group(); root.add(tub);
-      const wall = add(new T.CylinderGeometry(.85, .75, .6, 36, 1, true), std('#ffffff', .4), 0, .3, 0, tub); wall.material.side = T.DoubleSide; wall.scale.z = .7;
+      const wall = add(new T.CylinderGeometry(.85, .75, .6, 36, 1, true), std('#ffffff', .4), 0, .3, 0, tub); wall.material.side = T.DoubleSide; wall.scale.z = .7;wall.material.color.set('#7ab7af');hoop(.829,.441,.031,milk,.7);hoop(.771,.096,.033,wood,.7);bloom(0,.28,.573,.113);
       const lip = add(new T.TorusGeometry(.85, .06, 8, 36), std('#ffffff', .4), 0, .6, 0, tub); lip.rotation.x = Math.PI / 2; lip.scale.y = .7;
       add(new T.CylinderGeometry(.75, .75, .04, 36), std('#e8f4ff'), 0, .06, 0, tub).scale.z = .7;
       const water = add(new T.CylinderGeometry(.82, .82, .02, 36), new T.MeshStandardMaterial({color: '#9fdcff', roughness: .15, transparent: true, opacity: .82}), 0, .48, 0, tub); water.scale.z = .7; P.water = water;
@@ -114,27 +145,36 @@
       add(new T.SphereGeometry(.09, 12, 8), std('#ffd84a', .5), 0, .04, 0, duck); add(new T.SphereGeometry(.06, 12, 8), std('#ffd84a', .5), .05, .12, 0, duck); add(new T.ConeGeometry(.025, .06, 6), std('#ff9a3c'), .12, .12, 0, duck).rotation.z = -Math.PI / 2;
     } else if (id === 'toilet') {
       // ちいさな こや。ドアは まえ(+z)。なかは 見せない(ふさいだ 箱)
-      add(new T.BoxGeometry(1.05, 1.45, 1.0), std('#e7c08f'), 0, .73, 0);
-      const roof = add(new T.ConeGeometry(.92, .55, 4), std('#c96f5a'), 0, 1.72, 0); roof.rotation.y = Math.PI / 4;
-      add(new T.BoxGeometry(.62, 1.1, .03), std('#5a4030'), 0, .56, .505);   // ドアの おく(くらい)
+      add(toy(1.05, 1.45, 1.0), std('#e7c08f'), 0, .73, 0);
+      const roof = add(new T.ConeGeometry(.91,.55,4),mint, 0, 1.72, 0); roof.rotation.y = Math.PI / 4;
+      add(toy(.62, 1.1, .03), std('#5a4030'), 0, .56, .505);   // ドアの おく(くらい)
+      add(toy(1.265,.102,1.266),woodD,0,1.445,0);bloom(0,1.265,.52,.11);
       const hinge = new T.Group(); hinge.position.set(-.31, 0, .52); root.add(hinge); P.door = hinge;
-      add(new T.BoxGeometry(.62, 1.1, .05), pastel(favC), .31, .56, 0, hinge);
+      add(toy(.62, 1.1, .05), melon, .31, .56, 0, hinge);
       const moon = add(new T.TorusGeometry(.08, .025, 6, 12, Math.PI * 1.3), std('#fff4c8'), .31, .9, .03, hinge); moon.rotation.z = .6;
       add(new T.SphereGeometry(.035, 8, 6), std('#ffd27a'), .55, .55, .04, hinge);
     } else if (id === 'otomobed') {
-      add(new T.CylinderGeometry(.58, .62, .16, 28), pastel(favC), 0, .08, 0);
-      const rim = add(new T.TorusGeometry(.5, .12, 10, 28), pastel('#ffffff'), 0, .2, 0); rim.rotation.x = Math.PI / 2;
+      add(new T.CylinderGeometry(.58,.62,.16,28),wood,0,.08,0);hoop(.602,.066,.022,woodD);
+      for(const j of [-1,1])K.orb(melon,j*.172,.32,-.413,.084,.166,.086).rotation.z=-j*.31;
+      const rim = add(new T.TorusGeometry(.5, .12, 10, 28), pastel(favC), 0, .2, 0); rim.rotation.x = Math.PI / 2;
       add(new T.CylinderGeometry(.46, .46, .06, 28), std('#fff3e2'), 0, .18, 0);
     } else if (id === 'stool') {
-      add(new T.CylinderGeometry(.13, .17, .4, 12), std('#f3e4cc'), 0, .2, 0);
-      const cap = add(new T.SphereGeometry(.34, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), std('#e46a5e', .6), 0, .36, 0); cap.scale.y = .45;
+      add(new T.CylinderGeometry(.13, .17, .4, 12), std('#ffe7b9'), 0, .2, 0);
+      hoop(.157,.041,.032,mint);K.orb(mint,.122,.111,.135,.102,.046,.054).rotation.z=.42;
+      const piping=add(new T.TorusGeometry(.317,.022,7,26),std('#ffbd70'),0,.363,0);
+      piping.rotation.x=Math.PI/2;
+      const cap = add(new T.SphereGeometry(.34, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), std('#e45c51',.6), 0, .36, 0); cap.scale.y = .45;
       for (let i = 0; i < 5; i++) { const a = i * 1.26; add(new T.SphereGeometry(.05, 8, 6), std('#fff6ea'), Math.cos(a) * .2, .48, Math.sin(a) * .2).scale.y = .4; }
     } else if (id === 'bench') {
-      add(new T.BoxGeometry(1.5, .08, .45), wood, 0, .42, 0);
-      add(new T.BoxGeometry(1.5, .32, .06), wood, 0, .72, -.22).rotation.x = -.12;
+      add(toy(1.5, .08, .45), wood, 0, .42, 0);
+      add(toy(1.5,.32,.06),mint,0,.72,-.22).rotation.x = -.12;
       [-.62, .62].forEach(x => [-.16, .16].forEach(z => add(new T.CylinderGeometry(.04, .04, .42, 6), woodD, x, .21, z)));
-      const cols = ['#ff9fb6', '#ffd27a', '#c9a4f2', '#ffffff'];
-      for (let i = 0; i < 7; i++) add(new T.SphereGeometry(.06, 8, 6), std(cols[i % 4], .6), -.66 + i * .22, .9 + (i % 2) * .04, -.24);
+      const cols = ['#f8a88f', '#ffd27a', '#b6a3d9', '#ffffff'];
+      for(const x of [-.57,.57]){
+        const leaf=add(new T.SphereGeometry(.065,10,6),std('#7e9f52'),x,.75,-.18);
+        leaf.scale.set(1.45,.72,.38);leaf.rotation.z=x<0?.56:-.56;
+      }
+      for(let i=-1;i<=1;i++)bloom(i*.428,.797,-.174,.123,root,i?milk:melon);
     }
     root.userData.furn = id;
     return {id, root, P, r: DEFS[id].r};

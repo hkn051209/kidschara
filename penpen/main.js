@@ -9,11 +9,14 @@
   let {s, isNew, away, newDay} = Care.load(store, C.id, now0);
   s.field = s.field || {};
   const gotFav = !!newDay;
-  const save = () => Care.save(store, C.id, s, Date.now());
+  // 編集中の自動保存は開始前の部屋だけを使い、育成の進行は止めない。
+  let roomBeforeEdit = null;
+  const save = () => Care.save(store, C.id, roomBeforeEdit ? {...s,...roomBeforeEdit} : s, Date.now());
 
   // ---- 色と文字 ----
   const acc = new T.Color(C.color || '#7fcfb4');
   document.documentElement.style.setProperty('--acc', '#' + acc.getHexString());
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#' + acc.getHexString());
   const lum = .299 * acc.r + .587 * acc.g + .114 * acc.b;
   document.documentElement.style.setProperty('--accInk', lum > .55 ? '#2b2018' : '#ffffff');
   $('nameTxt').textContent = C.name;
@@ -80,16 +83,16 @@
     if ((buddy ? buddy.kind : null) !== kind) return true;
     if (!buddy) return false;
     const D = Otomo.DEFS[kind], kira = !!Otomo.data(s).kira[kind];
-    return !!buddy.kira !== kira || !!(buddy.placeholder && D && D.mon && Otomo.protos[D.mon]);
+    return !!buddy.kira !== kira || (kind==='kinoko'&&!buddy.kinokoGLB&&window.ForestKinoko?.ready()) || !!(buddy.placeholder && D && D.mon && Otomo.protos[D.mon]);
   }
   function buddyFor(kind) {
     if (!window.Otomo) return null;
     if (!buddyStale(kind)) return buddy;
     const old = buddy && buddy.root.position.clone();
-    if (buddy) { scene.remove(buddy.root); buddy = null; }
+    if (buddy) { scene.remove(buddy.root); if(buddy.release)buddy.release(); buddy = null; }
     if (!kind) return null;
     buddy = Otomo.make(T, kind, !!Otomo.data(s).kira[kind]); buddy.root.scale.setScalar(Otomo.DEFS[kind].h ? 1 : .8);
-    if (window.Look) { Look.toonify(T, buddy.root); if (!(typeof adv !== 'undefined' && adv.lite())) Look.outline(T, buddy.root, {thick: .02}); }
+    if (window.Look && !buddy.kinokoGLB && !buddy.sharedForest) { Look.toonify(T, buddy.root); if (!(typeof adv !== 'undefined' && adv.lite())) Look.outline(T, buddy.root, {thick: .02}); }
     if (old) buddy.root.position.copy(old); else buddy.root.position.copy(me.root.position).add(new T.Vector3(.9, 0, .3));
     scene.add(buddy.root);
     return buddy;
@@ -193,6 +196,14 @@
   }
 
   let mode = 'home';
+  function setRoomMode(next) {
+    mode = next;
+    stage.dataset.scene = next;
+    $('advUI').hidden = next !== 'adv';
+    $('topBar').hidden = next === 'adv';
+    if (next !== 'home') closePanels();
+    if (next !== 'field') $('outNav').hidden = true;
+  }
   const journal=Journal.create(C,()=>s,save,()=>mode,canvas);
   const fieldExtras=Wonders.outing(T,field);
   const stamps=ForestEffects.ink(T,scene);
@@ -777,9 +788,18 @@
 
   // ---- おでかけ ----
   let trip = {};
+  let changingScene = false;
   function fadeTo(fn) {
-    const f = $('fade'); f.style.opacity = 1; Sound.whoosh();
-    setTimeout(() => { fn(); f.style.opacity = 0; }, 380);
+    if (changingScene) return false;
+    changingScene = true;
+    const f = $('fade'); stage.classList.add('is-changing'); f.style.opacity = 1;
+    try { Sound.whoosh(); } catch (e) { oops('きりかえの おと', e); }
+    setTimeout(() => {
+      changingScene = false; // Enter may request a recovery transition.
+      try { fn(); } catch (e) { oops('がめんの きりかえ', e); }
+      finally { if (!changingScene) { f.style.opacity = 0; stage.classList.remove('is-changing'); } }
+    }, 380);
+    return true;
   }
   // おでかけ手帳。未完了の操作は保存せず、達成した結果だけをキャラに残す。
   const life=()=>s.life||(s.life={done:{},pals:{},beds:[],paths:[]});
@@ -807,7 +827,7 @@
   const goSpot=$('goSpot');
   let catchArt=null,lastCatch=null,showUntil=0;
   const tankId=k=>/^(aqua|terra)[1-9][0-9]*$/.test(k);
-  const nature=Nature.create({T,renderer,inRoom:()=>mode==='home',put:furnPut,editRoom:furnEditOn,state:()=>s,save,lite:()=>adv.lite(),
+  const nature=Nature.create({T,renderer,inRoom:()=>mode==='home',editRoom:furnEditOn,state:()=>s,save,lite:()=>adv.lite(),
     won(a){lastCatch=a;
       const i=a.fish?0:1,L=life();
       trip['nature'+a.id]=(trip['nature'+a.id]||0)+1;updateFound();
@@ -963,7 +983,7 @@
     if (s.full < .15) { faceCamera(); me.doAct('no'); say('おなか すいて うごけない…'); return; }
     stopAll();
     walkTo(home.doorPos, {then: () => fadeTo(() => {
-      stamps.clear();mode = 'field'; banner('',0); trip = {}; cleanupPlay(); field.showScenery(); field.chest.open = false;
+      stamps.clear();setRoomMode('field'); banner('',0); trip = {}; cleanupPlay(); field.showScenery(); field.chest.open = false;
       home.group.visible = false; field.group.visible = true;
       setFieldLook();
       me.root.position.copy(field.start); me.root.rotation.y = Math.PI;
@@ -979,12 +999,12 @@
     pendGain.splice(0).forEach(pg => { clearTimeout(pg.h); pg.fn(); });
     stopAll();
     fadeTo(() => {
-      stamps.clear();mode = 'home'; chase = null;
+      stamps.clear();setRoomMode('home'); chase = null;
       field.group.visible = false; home.group.visible = true;
       setHomeLook();
       me.root.position.set(home.doorPos.x, 0, home.doorPos.z + .4); me.root.rotation.y = 0; snapCam = true;
       $('homeNav').hidden = false; $('outNav').hidden = true; $('tripTitle').textContent = 'おかえり！ きょう みつけたもの';
-      nature.autoPlace();const g = Care.backHome(s, Date.now());
+      const g = Care.backHome(s, Date.now());
       placeDecor(); save(); refresh();
       const keys = Object.keys(trip);
       if (keys.length) {
@@ -1078,6 +1098,7 @@
   const decorObjs = [];
   function placeDecor() {
     decorObjs.forEach(o => home.decorGrp.remove(o)); decorObjs.length = 0;
+    s.decor = s.decor || [];
     s.decor.forEach((k, i) => {
       const o = Home.decorMesh(T, k, i + 1), p = home.slots[i]; if (!p) return;
       o.position.copy(p); home.decorGrp.add(o); decorObjs.push(o);
@@ -1092,8 +1113,10 @@
   const FURN_BLOCK = [[home.bedPos.x, home.bedPos.z, 1.35], [home.bowlPos.x, home.bowlPos.z, .65], [home.doorPos.x, home.doorPos.z + .3, 1.15], [-4.6, -.3, 1.0], [-4.6, 1.2, .8], [4.1, -2.0, .8], [4.0, -.2, .8]];
   const furnOwned = (id) => tankId(id)?!!nature.lookup(id):s.bag[id] > 0;
   const radius=id=>tankId(id)?.92:Furn.DEFS[id].r;
+  // 小物だけ、家具どうしの余白を小さくする。物の重なりと通路はそのまま守る。
+  const isSmallRoomItem = id => id === 'caplamp' || id === 'gemclock' || id === 'pocketboss';
   function furnFits(id, x, z, ry) {
-    const r = radius(id), B = home.bounds;
+    const r = radius(id), B = home.bounds, small = isSmallRoomItem(id);
     if (ry == null) ry = s.furn[id] ? s.furn[id][2] || 0 : 0;
     // つかう ときに たつ ところも へやの なかで、ほかの ものに かさならない
     const [ax, az] = Furn.approachXZ(id, x, z, ry);
@@ -1102,18 +1125,18 @@
     for (const k in s.furn) { if (k === id || !furnObjs[k]) continue; const q = s.furn[k]; if (Math.hypot(ax - q[0], az - q[1]) < radius(k) + .35) return false; }
     if (x - r < B.minX - .35 || x + r > B.maxX + .35 || z - r < B.minZ - .35 || z + r > B.maxZ + .2) return false;
     for (const b of FURN_BLOCK) if (Math.hypot(x - b[0], z - b[1]) < r + b[2]) return false;
-    for (const k in s.furn) { if (k === id || !furnObjs[k]) continue; const q = s.furn[k]; if (Math.hypot(x - q[0], z - q[1]) < r + radius(k) + (tankId(k)&&tankId(id)?.015:.85)) return false; }   // あいだを あるいて とおれる ぐらい
-    return true;
-  }
-  function furnSpot(id) {
-    if(tankId(id)){
-      for(const z of [-1.75,.23,2.17,-2.62,-.65,1.44])for(const x of [-1.12,.82,-3.06,2.76])if(furnFits(id,x,z,0))return [x,z,0];
+    for (const k in s.furn) {
+      if (k === id || !furnObjs[k]) continue;
+      const q = s.furn[k];
+      const margin = small ? .10 : tankId(k) && tankId(id) ? .015 : .85;
+      if (Math.hypot(x - q[0], z - q[1]) < r + radius(k) + margin) return false;
+      // 小物の横をつめても、すでに置いたかぐの前に立てるように空けておく。
+      if (small) {
+        const [kx, kz] = Furn.approachXZ(k, q[0], q[1], q[2] || 0);
+        if (Math.hypot(x - kx, z - kz) < r + .35) return false;
+      }
     }
-    const c = [];
-    for (let x = -3.8; x <= 3.6; x += .4) for (let z = -2.9; z <= 2.6; z += .4) c.push([x, z, Math.abs(z + 1.2) + .35 * Math.abs(Math.abs(x) - 2.3)]);
-    c.sort((a, b) => a[2] - b[2]);
-    const f = c.find(([x, z]) => furnFits(id, x, z, 0));
-    return f ? [+f[0].toFixed(2), +f[1].toFixed(2), 0] : null;
+    return true;
   }
   function placeFurn() {
     s.furn = s.furn || {};
@@ -1132,13 +1155,6 @@
       !Object.values(furnObjs).some(o=>Math.hypot(o.root.position.x-x,o.root.position.z-z)<o.r+.81));
     home.cushion.visible=!!pos&&!furnEdit;
     if(pos)home.cushion.position.set(pos[0],0,pos[1]);
-  }
-  function furnPut(id, silent=false) {        // つくった/だした: あいている ところへ
-    const sp = furnSpot(id);
-    if (!sp) { if(!silent)banner('へやが いっぱい。もようがえで どれかを しまってね', 3.5); return false; }
-    s.furn[id] = sp; placeFurn(); save();
-    if (!silent&&mode === 'home') stamps.pop(new T.Vector3(sp[0],.23,sp[1]),'treasure',adv.lite());
-    return true;
   }
   function furnHitId(x, y) {
     ray.setFromCamera(ndc(x, y), camera);
@@ -1220,61 +1236,263 @@
       if (d < m) { if (d < 1e-4) { p.x += m; continue; } p.x = fp.x + dx / d * m; p.z = fp.z + dz / d * m; }
     }
   }
-  // もようがえ: ゆびで うごかす
+  // もようがえ: 置ける位置だけに印。未配置の家具は選んだだけでは保存しない。
+  const roomTools = document.createElement('style');
+  roomTools.textContent = `
+    #stage.roomEditing #topBar {visibility:hidden;pointer-events:none}
+    #stage.roomEditing #topBar *{pointer-events:none}
+    #stage #furnBar{padding:9px;gap:6px;bottom:max(8px,env(safe-area-inset-bottom))}
+    #furnBar #furnTxt{font-size:14px;line-height:1.35}
+    #furnBar div{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+    #furnBar button{min-height:44px;font-size:14px;line-height:1.2;padding:3px 4px;border-radius:15px}
+    #furnBar #furnDone{background:#79e1bd;color:#154e43;border:2px solid #55bc9b}
+    #furnShelf{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;align-items:center}
+    #furnShelf button[data-place]{touch-action:pan-x;cursor:grab;user-select:none}
+    #furnShelf button{flex:none;padding:4px 11px;white-space:nowrap;font-size:13px;gap:4px;background:#fff3d7;color:#674327;border:2px solid #efd9b2}
+    #furnShelf button[data-active=true]{background:#d7faed;border-color:#369f86;color:#135444}
+    #furnShelf button:first-child{background:#f4e6ff;color:#664383;border-color:#d9bee9}
+    #furnMarks{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+    #furnMarks button{position:absolute;width:44px;height:44px;min-height:0;left:0;top:0;border:0;padding:0;background:none;pointer-events:auto}
+    #furnMarks button:before{content:"＋";display:block;background:#cbffe4e8;color:#0d684f;border:2px dashed #168768;border-radius:50%;width:29px;line-height:25px;box-sizing:border-box;box-shadow:0 0 0 2px #fff9ecda;font-size:19px;font-weight:bold}
+    #furnMarks button:active:before{background:#fff2a8}
+    #furnMarks.dragging button{pointer-events:none;opacity:.48}
+    @media(max-height:490px){
+      #stage #furnBar{padding:5px;gap:3px;bottom:3px;width:min(535px,96vw)}
+      #furnBar button{min-height:38px} #furnBar #furnTxt{font-size:12px}
+    }`;
+  document.head.append(roomTools);
+  const furnShelf = document.createElement('section'), furnMarks = document.createElement('section');
+  furnShelf.id='furnShelf'; furnMarks.id='furnMarks'; furnShelf.setAttribute('aria-label','おへやの もちもの');
+  $('furnTxt').setAttribute('role','status'); $('furnTxt').after(furnShelf); stage.append(furnMarks);
+  const furnUndo = document.createElement('button');
+  furnUndo.id='furnUndo'; furnUndo.textContent='もどす'; $('furnDone').before(furnUndo);
+  function furnRemember(){
+    const history=furnEdit.history;
+    history.push(JSON.stringify({furn:s.furn,decor:s.decor,storedDecor:s.storedDecor||[]}));
+    if(history.length>16)history.shift();
+  }
+  furnUndo.onclick=()=>{
+    if(!furnEdit?.history.length||furnEdit.drag)return;
+    Object.assign(s,JSON.parse(furnEdit.history.pop()));
+    furnEdit.sel=null; furnEdit.drag=null; placeDecor();placeFurn();furnRefresh(); Sound.pop();
+  };
+  function furnDecor(){
+    const list=Object.keys(Care.ITEMS).filter(k=>Care.ITEMS[k].kind==='decor'&&(s.bag[k]>0||s.decor.includes(k)));
+    const full=s.decor.length>=4;
+    if(s.decor.length)furnChip('ぜんぶ しまう',()=>{
+      furnRemember();s.storedDecor=s.decor.slice();s.decor=[];placeDecor();furnRefresh();
+    });
+    else if(s.storedDecor?.length)furnChip('まえの かざりを もどす',()=>{
+      // しまった後で材料に使った分は戻さない。個数・図鑑は触らない。
+      const stock={...s.bag};furnRemember();s.decor=s.storedDecor.filter(k=>stock[k]-- > 0);
+      s.storedDecor=[];placeDecor();furnRefresh();
+    });
+    for(const k of list){
+      const on=s.decor.includes(k);
+      const b=furnChip((on?'✓ ':'＋ ')+itemName(k),()=>{
+        furnRemember();
+        if(on)s.decor=s.decor.filter(id=>id!==k);else if(s.decor.length<4)s.decor.push(k);
+        placeDecor();furnRefresh(); Sound.pop();
+      },on);
+      b.disabled=!on&&full;
+    }
+    return !list.length?'おでかけで おはなや いしを ひろおう':full?'✓ を おすと しまえるよ':'たなに かざろう　'+s.decor.length+' / 4';
+  }
+  function furnChip(name,fn,active=false){
+    const b=document.createElement('button');b.textContent=name;b.dataset.active=String(active);b.onclick=fn;
+    furnShelf.append(b);return b;
+  }
+  const furnKeys=()=>Furn.IDS.filter(furnOwned).concat(nature.cases().map(d=>d.key));
+  function furnRefresh(){
+    const e=furnEdit;if(!e)return;
+    const scroll=furnShelf.scrollLeft;
+    furnShelf.replaceChildren();
+    furnChip(e.decor?'‹ かぐ':'おみやげ',()=>{furnDrop(true);e.decor=!e.decor;e.sel=null;furnShelf.scrollLeft=0;furnRefresh()});
+    const ids=furnKeys();
+    let hint;
+    const id=e.sel;
+    if(e.decor)hint=furnDecor();
+    else{
+      for(const k of ids){const chip=furnChip((s.furn[k]?'✓ ':'＋ ')+itemName(k),()=>{
+        furnDrop(true);e.sel=e.sel===k?null:k;e.angle=0;furnRefresh();Sound.pop();
+      }, k===id);chip.dataset.place=k;}
+      hint=id?'みどりの ＋ に おけるよ':ids.length?'かぐを うえに ひっぱるか、えらんでね':'「もちもの作り」で かぐを つくろう';
+    }
+    furnShelf.scrollLeft=scroll;
+    const chosen=furnShelf.querySelector('[data-active="true"]');
+    if(id&&chosen)chosen.scrollIntoView({block:'nearest',inline:'nearest'});
+    $('furnRot').disabled=!id;$('furnAway').disabled=!s.furn[id];furnUndo.disabled=!e.history.length;
+    furnRing(); furnCandidates();
+    if(id&&s.furn[id])hint='みどりの ＋ を おすか、ゆびで うごかそう';
+    if(id&&!e.spots.length)hint='ここは いっぱい。「くるっ」で むきを かえてね';
+    $('furnTxt').textContent=hint;
+  }
+  // 描画と確定で同じ家具サイズ・使用位置・向きのチェックを共有する。
+  function furnCandidates(){
+    furnMarks.replaceChildren();furnMarks.classList.remove('dragging');
+    const e=furnEdit,id=e?.sel;if(!e)return;
+    e.spots=[];e.layout=null;
+    if(!id)return;
+    const q=s.furn[id],ry=q?q[2]||0:e.angle;
+    const add=(x,z)=>{
+      x=+x.toFixed(2);z=+z.toFixed(2);
+      if(q&&Math.hypot(x-q[0],z-q[1])<radius(id)+.35)return;
+      if(!furnFits(id,x,z,ry))return;
+      if(e.spots.some(v=>Math.hypot(v.x-x,v.z-z)<.99))return;
+      e.spots.push(new T.Vector3(x,.04,z));
+    };
+    if(tankId(id))for(const z of [-1.75,.23,2.17])for(const x of [-1.12,.82,-3.06,2.76])add(x,z);
+    if(isSmallRoomItem(id)){
+      const B=home.bounds,r=radius(id);
+      // 床の広場だけでなく、壁と家具のすき間も候補にする。
+      const l=B.minX+r-.20, u=B.maxX-r+.20, back=B.minZ+r-.20;
+      for(let x=l;x<=u;x+=1.05)add(x,back);
+      for(let z=back+1;z<=B.maxZ-r;z+=1.05){add(l,z);add(u,z)}
+      for(const v of Object.keys(furnObjs)){
+        if(v===id)continue;
+        const at=s.furn[v],d=radius(v)+r+.15;
+        for(const [dx,dz] of [[-d,0],[d,0],[0,-d],[0,d]])add(at[0]+dx,at[1]+dz);
+      }
+    }
+    for(let zi=-7;zi<=7;zi++)for(let xi=-10;xi<=10;xi++)add(xi*.4,zi*.4);
+  }
+  function furnPaint(){
+    const e=furnEdit;if(!e?.spots.length)return;
+    const w=stage.clientWidth,h=stage.clientHeight,b=$('furnBar').offsetTop;
+    const key=[w,h,b,...camera.matrixWorld.elements.map(v=>Math.round(v*200))].join(',');
+    if(key===e.layout)return;e.layout=key;
+    const points=[], spacing=w<380?54:59, maxVisible=w<450?10:14;
+    for(const v of e.spots){
+      if(points.length>=maxVisible)break;
+      const p=screenOf(v);
+      if(p.x<22||p.x>w-22||p.y<22||p.y>b-24||points.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<spacing))continue;
+      let button=furnMarks.children[points.length];
+      if(!button){
+        button=document.createElement('button');button.setAttribute('aria-label','ここに おく '+(points.length+1));
+        button.onclick=()=>{if(furnEdit===e&&e.sel&&!e.drag)furnAt(button.spot)};
+        furnMarks.append(button);
+      }
+      button.spot=v;button.style.transform='translate('+Math.round(p.x-22)+'px,'+Math.round(p.y-22)+'px)';
+      points.push(p);
+    }
+    while(furnMarks.children.length>points.length)furnMarks.lastChild.remove();
+  }
+  function furnAt(p){
+    const e=furnEdit,id=e?.sel;if(!id||!p)return;
+    const q=s.furn[id],ry=q?q[2]||0:e.angle;
+    const x=+p.x.toFixed(2),z=+p.z.toFixed(2);
+    if(!furnFits(id,x,z,ry)){ $('furnTxt').textContent='そこは おけないよ。みどりの ＋ を おしてね';Sound.no();return; }
+    furnRemember();s.furn[id]=[x,z,ry];
+    if(q){const f=furnObjs[id].root;f.position.set(x,0,z);f.updateMatrixWorld(true)}
+    else placeFurn();
+    furnRefresh();Sound.pop();
+  }
   let furnRingM = null;
   function furnRing() {
-    if (furnRingM) { furnGrp.remove(furnRingM); furnRingM.geometry.dispose(); furnRingM = null; }
-    const id = furnEdit && furnEdit.sel; if (!id || !furnObjs[id]) return;
-    const r = radius(id);
-    furnRingM = new T.Mesh(new T.RingGeometry(r, r + .09, 48), new T.MeshBasicMaterial({color: '#5fd18a', transparent: true, opacity: .85, depthWrite: false}));
-    furnRingM.rotation.x = -Math.PI / 2; furnRingM.position.copy(furnObjs[id].root.position).setY(.02); furnGrp.add(furnRingM);
+    if(furnRingM){furnGrp.remove(furnRingM);furnRingM.geometry.dispose();furnRingM.material.dispose();furnRingM=null}
+    const id=furnEdit?.sel;if(!id||!furnObjs[id])return;
+    const r=radius(id);
+    furnRingM=new T.Mesh(new T.RingGeometry(r,r+.09,48),new T.MeshBasicMaterial({color:'#5fd18a',transparent:true,opacity:.85,depthWrite:false}));
+    furnRingM.rotation.x=-Math.PI/2;furnRingM.position.copy(furnObjs[id].root.position).setY(.04);furnGrp.add(furnRingM);
   }
   function furnEditOn(sel) {
-    if (mode !== 'home') return;
-    closePanels(); closeTray(); stopAll(); if (s.asleep) wakeUp(true);
-    furnEdit = {sel: sel && furnObjs[sel] ? sel : null, drag: null};
-    placeCushion();$('furnBar').hidden = false; $('homeNav').hidden = true; furnBarText(); furnRing(); Sound.pop();
+    if(mode!=='home'||furnEdit)return;
+    closePanels();closeTray();stopAll();if(s.asleep)wakeUp(true);
+    roomBeforeEdit=JSON.parse(JSON.stringify({furn:s.furn,decor:s.decor,storedDecor:s.storedDecor||[]}));
+    furnEdit={sel:sel&&furnKeys().includes(sel)?sel:null,drag:null,angle:0,history:[],cam:{...userCam}};
+    Object.assign(userCam,{yaw:0,pitch:.14,zoom:1.06});snapCam=true;stage.classList.add('roomEditing');
+    placeCushion();$('furnBar').hidden=false;$('homeNav').hidden=true;furnRefresh();Sound.pop();
   }
   function furnEditOff() {
-    if (!furnEdit) return; furnEdit = null; furnRing();placeCushion();
-    $('furnBar').hidden = true; $('homeNav').hidden = false; save(); Sound.happy(); faceCamera(); me.doAct('happy'); say('いい へやに なった！', 1.6);
+    if(!furnEdit)return;
+    shelfFinish(true);furnDrop(true);Object.assign(userCam,furnEdit.cam);furnEdit=null;furnRing();furnCandidates();placeCushion();
+    stage.classList.remove('roomEditing');roomBeforeEdit=null;
+    $('furnBar').hidden=true;$('homeNav').hidden=false;save();Sound.happy();faceCamera();me.doAct('happy');say('いい へやに なった！',1.6);
   }
-  function furnBarText() {
-    const id = furnEdit && furnEdit.sel;
-    $('furnTxt').textContent = id ? itemName(id) + ': ゆびで うごかしてね' : Object.keys(furnObjs).length ? 'うごかしたい ものを さわってね' : 'おいてある かぐが ないよ';
-    $('furnRot').disabled = !id; $('furnAway').disabled = !id;
+  function furnGrab(x,y) {
+    const id=furnHitId(x,y);if(!id)return false;
+    const p=groundAt(x,y),fp=furnObjs[id].root.position;
+    furnEdit.decor=false;furnEdit.sel=id;furnEdit.drag={id,off:p?fp.clone().sub(p).setY(0):new T.Vector3(),from:s.furn[id].slice(),ok:true};
+    furnRefresh();Sound.pop();return true;
   }
-  function furnGrab(x, y) {     // pointerdown
-    const id = furnHitId(x, y); if (!id) return false;
-    const p = groundAt(x, y), fp = furnObjs[id].root.position;
-    furnEdit.sel = id; furnEdit.drag = {id, off: p ? fp.clone().sub(p).setY(0) : new T.Vector3(), from: s.furn[id].slice(), ok: true};
-    furnRing(); furnBarText(); Sound.pop(); return true;
+  function furnDrag(x,y) {
+    const d=furnEdit?.drag;if(!d||ptr.moved<9)return;
+    const p=groundAt(x,y);if(!p)return;
+    p.add(d.off);p.x=+p.x.toFixed(2);p.z=+p.z.toFixed(2);
+    // 指が離れるまでは3D表示だけを動かす。途中の自動保存に無効な座標を残さない。
+    d.point=p;d.ok=furnFits(d.id,p.x,p.z,d.from[2]||0);
+    furnObjs[d.id].root.position.set(p.x,0,p.z);furnMarks.classList.add('dragging');
+    $('furnTxt').textContent=d.ok?'○ ここに おけるよ':'× ほかの ばしょを ためしてね';
+    if(furnRingM){furnRingM.position.set(p.x,.04,p.z);furnRingM.material.color.set(d.ok?'#5fd18a':'#ff6b6b')}
   }
-  function furnDrag(x, y) {
-    const d = furnEdit && furnEdit.drag; if (!d) return;
-    const p = groundAt(x, y); if (!p) return;
-    const F = furnObjs[d.id]; p.add(d.off);
-    F.root.position.set(p.x, 0, p.z); s.furn[d.id][0] = +p.x.toFixed(2); s.furn[d.id][1] = +p.z.toFixed(2);
-    d.ok = furnFits(d.id, p.x, p.z, s.furn[d.id][2] || 0);
-    if (furnRingM) { furnRingM.position.set(p.x, .02, p.z); furnRingM.material.color.set(d.ok ? '#5fd18a' : '#ff6b6b'); }
+  function furnDrop(cancel=false) {
+    const d=furnEdit?.drag;if(!d)return;
+    furnEdit.drag=null;furnMarks.classList.remove('dragging');
+    if(!d.point)return;
+    if(!cancel&&d.ok){furnAt(d.point);return}
+    const f=furnObjs[d.id].root;f.position.set(d.from[0],0,d.from[1]);f.updateMatrixWorld(true);furnRefresh();
+    if(!cancel){$('furnTxt').textContent='そこは おけないよ。みどりの ＋ を おしてね';Sound.no()}
   }
-  function furnDrop() {
-    const d = furnEdit && furnEdit.drag; if (!d) return; furnEdit.drag = null;
-    if (!d.ok) { s.furn[d.id] = d.from; const F = furnObjs[d.id]; F.root.position.set(d.from[0], 0, d.from[1]); say('そこは おけないよ', 1.4); Sound.no(); }
-    furnObjs[d.id].root.updateMatrixWorld(true); furnRing();
-  }
-  $('furnRot').addEventListener('click', () => {
-    const id = furnEdit && furnEdit.sel; if (!id || !furnObjs[id]) return;
-    const q = s.furn[id]; let ry = q[2] || 0, ok = false;
-    for (let i = 0; i < 8 && !ok; i++) { ry = +((ry + Math.PI / 4) % (Math.PI * 2)).toFixed(3); ok = furnFits(id, q[0], q[1], ry); }
-    if (!ok) { say('ここだと まわせないよ', 1.4); Sound.no(); return; }
-    q[2] = ry; furnObjs[id].root.rotation.y = ry; furnObjs[id].root.updateMatrixWorld(true); Sound.pop();
+  $('furnRot').addEventListener('click',()=>{
+    const e=furnEdit,id=e?.sel;if(!id||e.drag)return;
+    const q=s.furn[id];let ry=q?q[2]||0:e.angle,ok=false;
+    for(let i=0;i<8&&!ok;i++){ry=+((ry+Math.PI/4)%(Math.PI*2)).toFixed(3);ok=!q||furnFits(id,q[0],q[1],ry)}
+    if(!ok){$('furnTxt').textContent='ここだと まわせないよ';Sound.no();return}
+    if(q){furnRemember();q[2]=ry;furnObjs[id].root.rotation.y=ry;furnObjs[id].root.updateMatrixWorld(true)}
+    else e.angle=ry;
+    furnRefresh();Sound.pop();
   });
-  $('furnAway').addEventListener('click', () => {
-    const id = furnEdit && furnEdit.sel; if (!id) return;
-    delete s.furn[id]; furnEdit.sel = null; placeFurn(); furnBarText(); Sound.pop(); save();
+  $('furnAway').addEventListener('click',()=>{
+    const id=furnEdit?.sel;if(!id||furnEdit.drag||!s.furn[id])return;
+    furnRemember();delete s.furn[id];furnEdit.sel=null;placeFurn();furnRefresh();Sound.pop();
   });
-  $('furnDone').addEventListener('click', furnEditOff);
+  // 棚の家具を上に引っぱる。横方向は棚のスクロールのまま。
+  let shelfDrag=null, shelfClickUntil=0;
+  function shelfFinish(cancel,x,y){
+    const d=shelfDrag;if(!d)return;
+    shelfDrag=null;furnMarks.classList.remove('dragging');
+    if(!d.active)return;
+    shelfClickUntil=performance.now()+450;
+    if(d.ghost){
+      home.group.remove(d.ghost);
+      d.geo.dispose();d.mat.dispose();
+    }
+    if(!furnEdit)return;
+    const box=stage.getBoundingClientRect();
+    const p=!cancel&&x>=box.left&&x<box.right&&y>=box.top&&y<$('furnBar').getBoundingClientRect().top
+      ?groundAt(x,y):null;
+    if(p) furnAt(p); else furnRefresh();
+  }
+  furnShelf.addEventListener('pointerdown',e=>{
+    const b=e.target.closest('[data-place]');
+    if(!b||!furnEdit||!e.isPrimary||e.button!==0)return;
+    shelfDrag={id:b.dataset.place,pid:e.pointerId,x:e.clientX,y:e.clientY,active:false};
+  });
+  document.addEventListener('pointermove',e=>{
+    const d=shelfDrag;if(!d||d.pid!==e.pointerId||!furnEdit)return;
+    if(!d.active){
+      const dx=e.clientX-d.x,dy=d.y-e.clientY;
+      if(dy<12||dy<Math.abs(dx)*1.05)return;
+      d.active=true;furnDrop(true);furnEdit.sel=d.id;furnEdit.angle=0;furnEdit.decor=false;
+      const r=radius(d.id);d.geo=new T.RingGeometry(r*.78,r,40);
+      d.mat=new T.MeshBasicMaterial({color:'#81d5ac',transparent:true,opacity:.78,depthWrite:false});
+      d.ghost=new T.Mesh(d.geo,d.mat);d.ghost.rotation.x=-Math.PI/2;d.ghost.renderOrder=3;home.group.add(d.ghost);
+      furnMarks.classList.add('dragging');
+    }
+    const p=groundAt(e.clientX,e.clientY),on=!!p&&e.clientY<$('furnBar').getBoundingClientRect().top;
+    d.ghost.visible=on;
+    if(on){
+      const ok=furnFits(d.id,+p.x.toFixed(2),+p.z.toFixed(2),s.furn[d.id]?.[2]||0);
+      d.ghost.position.set(p.x,.055,p.z);d.mat.color.set(ok?'#65dba0':'#f38073');
+      $('furnTxt').textContent=ok?'○ ゆびを はなして おく':'× ここは おけないよ';
+    }
+  });
+  document.addEventListener('pointerup',e=>{if(shelfDrag?.pid===e.pointerId)shelfFinish(false,e.clientX,e.clientY)});
+  document.addEventListener('pointercancel',e=>{if(shelfDrag?.pid===e.pointerId)shelfFinish(true)});
+  window.addEventListener('blur',()=>shelfFinish(true));
+  furnShelf.addEventListener('click',e=>{if(performance.now()<shelfClickUntil){e.preventDefault();e.stopImmediatePropagation()}},true);
+  $('furnDone').addEventListener('click',furnEditOff);
+
   // ためし版: かぐの そざいを ぜんぶ もらう
   $('creditBtn').addEventListener('click', () => { $('menu').hidden = true; $('credit').hidden = false; });
   $('creditOk').addEventListener('click', () => { $('credit').hidden = true; });
@@ -1300,7 +1518,7 @@
   canvas.addEventListener('pointerdown', (e) => {
     if (mode === 'adv') return;
     touches.set(e.pointerId, {x: e.clientX, y: e.clientY});
-    if (touches.size === 2) { pinch = {d: tDist(), zoom: userCam.zoom}; ptr.down = false; return; }
+    if (touches.size === 2) { furnDrop(true); pinch = {d: tDist(), zoom: userCam.zoom}; ptr.down = false; return; }
     if (touches.size > 2) return;
     Sound.unlock(); closePanels();
     ptr.down = true; ptr.id = e.pointerId; ptr.x = ptr.sx = e.clientX; ptr.y = ptr.sy = e.clientY; ptr.t = performance.now(); ptr.moved = 0; ptr.kind = null;
@@ -1338,7 +1556,7 @@
   }
   const lift = (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
   canvas.addEventListener('pointerup', (e) => { lift(e); onUp(e); });
-  canvas.addEventListener('pointercancel', (e) => { lift(e); if (ptr.kind === 'furn') furnDrop(); ptr.down = false; });
+  canvas.addEventListener('pointercancel', (e) => { lift(e); if (ptr.kind === 'furn') furnDrop(true); ptr.down = false; });
   canvas.addEventListener('wheel', (e) => { if (mode === 'adv') return; e.preventDefault && e.preventDefault(); userCam.zoom *= Math.exp((e.deltaY || 0) * .0012); clampCam(); }, {passive: false});
   // ためし版: またずに ためせる
   $('watchCamBtn').addEventListener('click', () => { closePanels(); quietT = WAIT.cam + .1; });
@@ -1514,7 +1732,7 @@
 
   function tap(x, y) {
     if (performance.now() - foundAt < 700) return;   // よってきた子を みつけた タッチは それだけで おしまい
-    if (furnEdit) { if (!furnHitId(x, y)) { furnEdit.sel = null; furnRing(); furnBarText(); } return; }
+    if (furnEdit) { if (furnEdit.sel) furnAt(groundAt(x, y)); return; }
     if (furnUse && !me.root.visible) { say('はいってまーす！', 1.4); Sound.giggle(); return; }
     if (buddyTap(x, y)) return;
     if (hitMe(x, y)) {
@@ -1644,13 +1862,15 @@
       banner('もりが おもいので がめんを かるくしたよ（…から もどせる）', 4);
     }
   }
+  let adventureHintRun = 0;
   function goAdv() {
+    if (changingScene || mode !== "home") return;
     closeTray(); closePanels();
     if (s.asleep) { say('すやすや…'); return; }
     if (s.full < .15) { faceCamera(); me.doAct('no'); say('おなか すいて たたかえない…'); return; }
     stopAll(); $('homeNav').hidden = true;
     adv.openPick((role) => fadeTo(() => {
-      stamps.clear();mode = 'adv'; banner('',0); hint(''); cleanupPlay(); stopAll();
+      stamps.clear();setRoomMode('adv'); banner('',0); hint(''); cleanupPlay(); stopAll();
       home.group.visible = false; field.group.visible = false;
       $('topBar').hidden = true; $('advUI').hidden = false;
       s.full = Math.max(0, s.full - .06); s.sleepy = Math.min(1, s.sleepy + .06);
@@ -1660,17 +1880,33 @@
       if (!s._advHint2) {   // はじめての ぼうけん: まず あるきかた(ゆびの え つき)、つぎに よけかた
         s._advHint2 = 1; const fd = $('fingerDemo'); if (fd) fd.classList.add('on');
         hint('ひだりを なぞって あるこう', {band: 1, sec: 5});
-        setTimeout(() => { if (fd) fd.classList.remove('on'); if (mode === 'adv') hint('あかい しるしが でたら 「よける」！', {band: 1, sec: 4}); }, 5200);
+        const run = ++adventureHintRun;
+        setTimeout(() => { if (run !== adventureHintRun) return; if (fd) fd.classList.remove('on'); if (mode === 'adv') hint('あかい しるしが でたら 「よける」！', {band: 1, sec: 4}); }, 5200);
       }
     }), () => { $('homeNav').hidden = false; });
   }
+  function restoreHomeFromAdventure() {
+    const finger = $('fingerDemo'); if (finger) finger.classList.remove('on');
+    adventureHintRun++;
+    clearTimeout(visitTimer);
+    $('advVisit').textContent = '';
+    hint(''); banner('', 0); monSay('', 0); stamps.clear();
+    setRoomMode('home'); // hide combat input even if optional adventure cleanup throws
+    $('homeNav').hidden = false;
+    try { adv.exit(); } catch (e) { oops('ぼうけんを とじる', e); }
+    if (adv.openDbg) adv.openDbg(false);
+    field.group.visible = false;
+    home.group.visible = true; setHomeLook();
+    Object.assign(ptr, {down:false,id:null,kind:null,onMe:false,moved:0}); autoCam = null; peek = null; quietT = 0; camRoll = 0;
+    me.root.visible = true;
+    me.root.position.set(home.doorPos.x, 0, home.doorPos.z + .4); me.root.rotation.y = 0; snapCam = true; me.setState('idle');
+    if (buddy) buddy.root.position.set(home.doorPos.x + .9, 0, home.doorPos.z + .7);
+  }
   function leaveAdv(r) {
+    if (mode !== 'adv') return;
+    if (changingScene) { setTimeout(() => leaveAdv(r), 420); return; }
     fadeTo(() => {
-      adv.exit(); clearTimeout(visitTimer); $('advVisit').textContent = ''; mode = 'home'; monSay('', 0); if (adv.openDbg) adv.openDbg(false);
-      home.group.visible = true; setHomeLook();
-      $('advUI').hidden = true; $('topBar').hidden = false; $('homeNav').hidden = false;
-      me.root.position.set(home.doorPos.x, 0, home.doorPos.z + .4); me.root.rotation.y = 0; snapCam = true; me.setState('idle');
-      if (buddy) buddy.root.position.set(home.doorPos.x + .9, 0, home.doorPos.z + .7);
+      restoreHomeFromAdventure();
       if (Care.huntCheck) { r.hunts = r.hunts || []; let H; while ((H = Care.huntCheck(s))) r.hunts.push(H.id); if (r.hunts.length) r.ran = false; }   // まえに かっていた ぶんも ここで クリア
       let g = false; const nw = r.wins.length, big = r.wins.filter(k => k !== 'chibimoko');
       if (nw) { s.mood = Math.min(1, s.mood + .05 + .05 * big.length); s.bond += 1 + 2 * big.length; g = Care.grow(s, Math.min(6, 1 + nw + 2 * big.length), Date.now()); }
@@ -1735,7 +1971,7 @@
       if (furnObjs.bath) mk(ICON.bath, 'おふろ', null, () => { closeTray(); useFurn('bath'); });
       else mk(ICON.bath, 'おふろ', null, startBath);
       Object.keys(furnObjs).filter(k => k !== 'bath').forEach(k => mk(ICON.furn, itemName(k), null, () => { closeTray(); useFurn(k); }));
-      if (Object.keys(furnObjs).length) mk(ICON.edit, 'もようがえ', null, () => furnEditOn());
+      if (mode === 'home') mk(ICON.edit, 'もようがえ', null, () => furnEditOn());
       if (mode === 'home') mk(ICON.room, 'かべと ゆか', null, () => { closeTray(); openTray('room', $('playBtn')); });
     } else {
       // かべがみ・ゆかを えらぶ(さわると すぐ かわる)
@@ -1768,24 +2004,57 @@
   function closeTray() { tray.hidden = true; $('foodBtn').setAttribute('aria-pressed', 'false'); $('playBtn').setAttribute('aria-pressed', 'false'); }
   function closePanels() {
     $('panel').hidden = true; $('menu').hidden = true; $('book').hidden = true;
-    $('faceBtn').setAttribute('aria-expanded', 'false'); $('moreBtn').setAttribute('aria-expanded', 'false');
+    $('faceBtn').setAttribute('aria-expanded', 'false'); $('drawerHandle').setAttribute('aria-expanded','false'); $('moreBtn').setAttribute('aria-expanded', 'false');
   }
   $('foodBtn').addEventListener('click', () => { Sound.unlock(); openTray('food', $('foodBtn')); });
   $('playBtn').addEventListener('click', () => { Sound.unlock(); openTray('play', $('playBtn')); });
   $('outBtn').addEventListener('click', () => { Sound.unlock(); goOut(); });
   $('advBtn').addEventListener('click', () => { Sound.unlock(); goAdv(); });
-  $('sleepBtn').addEventListener('click', () => { Sound.unlock(); closeTray(); goSleep(); });
+  $('sleepBtn').addEventListener('click', () => { Sound.unlock(); closeTray(); closePanels(); goSleep(); });
   $('homeBtn').addEventListener('click', () => { Sound.unlock(); goHome(); });
   $('tripOk').addEventListener('click', () => { $('trip').hidden = true; faceCamera(); me.doAct('happy'); Sound.happy(); hearts(3); say('ただいま！'); });
-  $('faceBtn').addEventListener('click', () => {
-    Sound.unlock(); const p = $('panel'), open = p.hidden; closePanels(); closeTray();
-    p.hidden = !open; $('faceBtn').setAttribute('aria-expanded', String(open)); if (open) refresh();
-  });
+  const careTabs = [...$('panel').querySelectorAll('[data-care-tab]')];
+  function selectCareTab(tab) {
+    for (const button of careTabs) {
+      const on = button === tab;
+      button.tabIndex = on ? 0 : -1;
+      button.setAttribute('aria-selected', String(on));
+      $(button.dataset.careTab).hidden = !on;
+    }
+    $('panel').querySelector('.careScroll').scrollTop = 0;
+    $('panel').dataset.drawerTab = tab.dataset.careTab;
+  }
+  for (const [i, tab] of careTabs.entries()) {
+    tab.addEventListener('click', () => { selectCareTab(tab); refresh(); });
+    tab.addEventListener('keydown', e => {
+      const next = e.key === 'ArrowRight' ? (i + 1) % careTabs.length : e.key === 'ArrowLeft' ? (i + careTabs.length - 1) % careTabs.length : e.key === 'Home' ? 0 : e.key === 'End' ? careTabs.length - 1 : -1;
+      if (next < 0) return;
+      e.preventDefault(); selectCareTab(careTabs[next]); refresh(); careTabs[next].focus();
+    });
+  }
+  let drawerOrigin = null;
+  function activateDrawer(tab, source, keyboard=false) {
+    if (mode === 'adv' || furnEdit || changingScene) return;
+    Sound.unlock();
+    const p=$('panel'), toggle=!p.hidden && p.dataset.drawerTab===tab.dataset.careTab;
+    closePanels(); closeTray();
+    if (toggle) return;
+    drawerOrigin=source; p.hidden=false; selectCareTab(tab); refresh();
+    $('faceBtn').setAttribute('aria-expanded','true');
+    $('drawerHandle').setAttribute('aria-expanded','true');
+    if(keyboard)tab.focus();
+  }
+  $('pClose').addEventListener('click', () => { closePanels(); (drawerOrigin||$('faceBtn')).focus(); });
+  $('panel').addEventListener('keydown', e=>{if(e.key==='Escape'){e.preventDefault();$('pClose').click()}});
+  $('faceBtn').addEventListener('click', e=>activateDrawer(careTabs[0],$('faceBtn'),e.detail===0));
+  $('drawerHandle').addEventListener('click',e=>activateDrawer(careTabs[1],$('drawerHandle'),e.detail===0));
   $('moreBtn').addEventListener('click', () => {
     Sound.unlock(); const m = $('menu'), open = m.hidden; closePanels(); closeTray();
     m.hidden = !open; $('moreBtn').setAttribute('aria-expanded', String(open)); menuText();
   });
+  $('roomEditMenu').addEventListener('click', () => { if (mode === 'home') { closePanels(); closeTray(); furnEditOn(); } });
   function menuText() {
+    $('roomEditMenu').hidden = mode !== 'home';
     $('tuneBtn').textContent=life().quietMusic?'おんがくを つける':'おんがくを とめる';
     $('soundBtn').textContent = Sound.muted ? 'おと: なし → ありにする' : 'おと: あり → なしにする';
     if ($('kurabeBtn')) $('kurabeBtn').hidden = !C.trial;
@@ -1815,10 +2084,10 @@
   $('dlgYes').addEventListener('click', () => {
     $('dlg').hidden = true; s = Care.reset(store, C.id, Date.now()); s.field = {};journal.reset();
     if (mode === 'field') goHome();
-    if (mode === 'adv') { adv.exit(); mode = 'home'; home.group.visible = true; setHomeLook(); $('advUI').hidden = true; $('topBar').hidden = false; $('homeNav').hidden = false; }
+    if (mode === 'adv') restoreHomeFromAdventure();
     if (furnEdit) furnEditOff();
     cleanupPlay(); stopAll(); me.setState('idle'); me.root.position.set(0, 0, .6); me.setStage(0, Care.SIZE[0]);
-    applyRoom(); placeDecor(); placeFurn(); nature.autoPlace(); save(); refresh(); banner('はじめまして！\n' + C.name + 'だよ');
+    applyRoom(); placeDecor(); placeFurn(); save(); refresh(); banner('はじめまして！\n' + C.name + 'だよ');
   });
 
   function cleanupPlay() {
@@ -1829,6 +2098,48 @@
 
   // ---- ようす ----
   function bar(id, v, lowBad) { const e = $(id); e.style.width = Math.round(v * 100) + '%'; e.classList.toggle('low', lowBad ? v < .25 : v > .8); }
+  // The drawer uses silhouettes drawn in the game style; labels remain visible on every card.
+  const bagShapes = {
+    seed:'<path d="M12 24c0-9 7-14 12-14s12 5 12 14c0 10-7 17-12 17S12 34 12 24Z" fill="#ce8c55"/><path d="M10 24c0-10 6-15 14-15s14 5 14 15Z" fill="#824b32"/><path d="M24 9V4m-8 15 4-4m4 4 4-4m3 5 3-3" fill="none"/>',
+    flower:'<path d="M24 24v17m0-6c6-10 11-5 10-4-2 4-6 5-10 4Z" fill="#79ad71"/><path d="M24 14c-2-10 8-10 8-2 11-3 12 9 4 11 4 8-7 12-11 5-5 8-15 3-11-5-10-2-7-13 1-12 2-8 9-5 9 3" fill="#eb8da8"/><circle cx="24" cy="21" r="5" fill="#ffd47b"/>',
+    stone:'<path d="m6 28 10-16 17-4 9 20-9 10-20-1Z" fill="#82c8df"/><path d="m16 12 5 16 12-20m-12 20-8 9m8-9 21 0" fill="none"/><path d="M7 8v9m-4-5h8" stroke="#c47735"/>',
+    leaf:'<path d="M9 28C9 11 25 7 40 8c0 14-5 31-21 31-6 0-10-3-10-11Z" fill="#91bd6c"/><path d="M6 41 33 14m-10 9-2-7m-3 13 10-1" fill="none"/>',
+    fluff:'<path d="M10 32c-8-3-7-13 0-15-1-7 7-12 13-8 4-5 12-3 14 4 8 3 9 12 3 16 1 8-9 11-15 7-6 5-13 3-15-4Z" fill="#f6e9cf"/><path d="M16 24c2-4 5-4 7-1m6 2c2-3 4-3 6-1" fill="none"/>',
+    horn:'<path d="M12 35c0-6 11-12 15-17 3-4 5-8 6-13 8 11 4 22-1 29-6 9-18 9-20 1Z" fill="#f5d8a4"/><path d="m17 29 8 5m-1-12 7 4m-2-10 6 2" fill="none"/>',
+    wood:'<path d="M7 20 26 9l14 12-17 13Z" fill="#d7a05f"/><path d="M7 20v9l16 12v-7m0 7 17-13v-7" fill="#ae6c3e"/><path d="m14 22 14-8m-9 13 14-9" fill="none"/>',
+    rainbow:'<path d="M7 34a17 17 0 0 1 34 0h-7a10 10 0 0 0-20 0Z" fill="#f69caa"/><path d="M12 34a12 12 0 0 1 24 0m-19 0a7 7 0 0 1 14 0" fill="none" stroke="#ffdb7c" stroke-width="3"/><path d="M22 32h5m-3-3v6" stroke="#79bcb3"/>',
+    scale:'<path d="M24 6c14 7 17 12 17 19 0 10-8 16-17 17-9-1-17-7-17-17 0-7 3-12 17-19Z" fill="#b5a1d7"/><path d="M13 20c4 12 18 12 22 0M18 14c3 8 9 8 12 0" fill="none"/>',
+    stick:'<path d="M10 34 31 13l5 5-21 22Z" fill="#c69357"/><path d="m34 5 3 6 7 2-5 5 1 7-6-3-6 3 1-7-5-5 7-2Z" fill="#ffd47b"/>',
+    coat:'<path d="m11 13 8-5 5 7 5-7 8 5 4 23H7Z" fill="#98c9b0"/><path d="m24 15-3 21m-2-18 6 2" fill="none"/>',
+    shoe:'<path d="M11 8h14v15c6 4 12 4 14 8 5 9-22 10-30 3-3-3-2-8 0-13Z" fill="#d9a45f"/><path d="m13 17 8 2m-8 4 8 2m-12 6c10 6 21 7 30 1" fill="none"/>',
+    stool:'<path d="M10 24h28v6H10Zm3 6-3 11m25-11 3 11" fill="#d6a168"/><path d="M9 14c0-4 6-7 15-7s15 3 15 7v8H9Z" fill="#e98660"/><path d="m16 13 2-1m11 2 2-1" stroke="#fff0b3"/>',
+    bath:'<path d="M7 22h34c0 13-8 17-17 17S7 35 7 22Z" fill="#a7cce3"/><path d="M9 22c4-5 26-5 30 0M13 38l-2 4m24-4 2 4" fill="none"/><circle cx="16" cy="14" r="5" fill="#e7f1ef"/><circle cx="27" cy="10" r="5" fill="#e7f1ef"/>',
+    lamp:'<path d="M24 8v-4m14 9 3-3m-31 3-3-3" stroke="#b57a3c"/><path d="M15 35h18l4 5H11Z" fill="#bc8953"/><path d="M21 19h6v17h-6Z" fill="#ffcf87"/><path d="M5 25c1-11 9-16 19-16s18 5 19 16c-7 4-31 4-38 0Z" fill="#ed8e54"/><path d="m15 20 3-1m11-3 3 1" stroke="#fff5d6" stroke-width="4"/>',
+    doll:'<path d="M11 18h26l2 20c-6 5-23 5-30 0Z" fill="#c48d60"/><ellipse cx="24" cy="18" rx="13" ry="8" fill="#f0ce9b"/><path d="M24 13c-4-7-11-7-12-3 3 4 8 5 12 3 4-7 11-7 12-3-3 4-8 5-12 3Z" fill="#91b76b"/><path d="M18 29v2m12-2v2m-9 4q3 3 6 0" fill="none"/>',
+    charm:'<path d="M12 17c0-5 6-7 12-7s12 2 12 7l2 18c-4 7-24 7-28 0Z" fill="#83b3ba"/><path d="M20 10v-4h8v4m-9 16 4 4 7-8" fill="none"/>'
+  };
+  const bagNamed={flower:'flower',stone:'stone',fluff:'fluff',fur:'fluff',horn:'horn',kiba:'horn',goldleaf:'leaf',donguri:'seed',kiwood:'wood',moss:'leaf',lotus:'leaf',petal:'flower',cloud:'fluff',rainbow:'rainbow',uroko:'scale',ryuuroko:'scale',kora:'scale',omamori:'charm',bath:'bath',stool:'stool',bench:'stool',meadowmat:'flower',gemclock:'stone',pocketboss:'doll',caplamp:'lamp',dango:'seed',kindango:'seed'};
+  function drawInventory() {
+    const bag=$('pBag');
+    const list=[['fav',s.bag.fav||0],...Object.keys(Care.ITEMS).map(k=>[k,s.bag[k]||0])].filter(([,n])=>n>0);
+    const signature=JSON.stringify(list); if(bag.dataset.sig===signature)return;
+    bag.dataset.sig=signature;bag.replaceChildren();
+    if(!list.length){const e=document.createElement('p');e.className='drawerEmpty';e.textContent='まだ もちものが ないよ';bag.append(e);return;}
+    for(const [key,count] of list){
+      const card=document.createElement('div'); card.className='drawerItem';card.setAttribute('role','listitem');
+      const art=document.createElement('div');art.className='drawerItemArt';art.setAttribute('aria-hidden','true');
+      const def=Care.ITEMS[key],kind=def?.kind;
+      if(key==='fav' && C.food?.image){const im=document.createElement('img');im.src=C.food.image;im.alt='';im.loading='lazy';art.append(im)}
+      else if(ICON[key] && !['furn','room','edit'].includes(key)){art.innerHTML=ICON[key]}
+      else{
+        const shape=bagNamed[key] || (key==='kasa'?'stool':key.startsWith('buki')?'stick':key.startsWith('fuku')?'coat':key.startsWith('kutsu')?'shoe':kind==='furn'?'stool':kind==='mat'?'wood':'charm');
+        art.innerHTML='<svg viewBox="0 0 48 48" fill="none" stroke="#774b37" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">'+bagShapes[shape]+'</svg>';
+      }
+      const name=document.createElement('strong');name.textContent=itemName(key);
+      const amount=document.createElement('b');amount.className='drawerCount';amount.textContent='×'+count;
+      card.append(art,name,amount);bag.append(card);
+    }
+  }
   function refresh() {
     $('stageTxt').textContent = Care.STAGES[s.stage];
     $('faceBtn').classList.toggle('hungry', s.full < .25);
@@ -1838,10 +2149,7 @@
     bar('mFull', s.full, true); bar('mMood', s.mood, true); bar('mSleepy', s.sleepy, false);
     const lv = Care.bondLevel(s); $('mBond').innerHTML = '';
     for (let i = 0; i < 5; i++) { const sp = document.createElement('span'); sp.innerHTML = HEART; sp.style.opacity = i < lv ? 1 : .22; $('mBond').appendChild(sp); }
-    const bag = $('pBag'); bag.innerHTML = '';
-    const list = [['fav', s.bag.fav || 0]].concat(Object.keys(Care.ITEMS).map(k => [k, s.bag[k] || 0])).filter(([, n]) => n > 0);
-    if (!list.length) { const e = document.createElement('span'); e.textContent = 'もちもの なし'; bag.appendChild(e); }
-    list.forEach(([k, n]) => { const e = document.createElement('span'); e.textContent = itemName(k) + ' ' + n; bag.appendChild(e); });
+    if (!$('careBag').hidden) drawInventory();
     otomoUi(); wishUi(); huntUi();
   }
   // ---- かりの いらい(いまの 1つ) ----
@@ -1898,7 +2206,7 @@
           const manage=el('button','ok wide','すいそう・しいくケース');
           manage.onclick=()=>{closePanels();nature.manager(true)};
           el('h4', 'furnHeading', 'かぐ・あそびどうぐ（へやに おくと かってに あそぶよ）');
-          if (Object.keys(furnObjs).length && mode === 'home') { const b = el('button', 'ok wide', 'もようがえ（ゆびで うごかす）'); b.addEventListener('click', () => { $('book').hidden = true; furnEditOn(); }); }
+          if (mode === 'home') { const b = el('button', 'ok wide', 'もようがえ（ゆびで うごかす）'); b.addEventListener('click', () => { $('book').hidden = true; furnEditOn(); }); }
           return;
         }
         if (isF(id) && s.bag[id] > 0) {     // もっている かぐ: おく / しまう
@@ -1909,7 +2217,7 @@
           b.disabled = mode !== 'home';
           b.addEventListener('click', () => {
             if (on) { delete s.furn[id]; placeFurn(); save(); Sound.pop(); }
-            else if (furnPut(id)) { Sound.happy(); }
+            else { furnEditOn(id);return; }
             drawBook();
           });
           return;
@@ -1929,8 +2237,7 @@
           if (!Care.craft(s, id)) return;
           if(Journal.special.includes(id))journal.record('souvenir',itemName(id)+'を つくったよ');
           Sound.happy(); sparks(10); hearts(2); faceCamera(); me.doAct('happy');
-          const put = isF(id) && mode === 'home' && furnPut(id);
-          banner(itemName(id) + 'が できた！' + (id === 'kora' ? ' ぼうけんで「まもり」が えらべるよ' : isEq(id) ? ' つぎの ぼうけんから つかうよ' : put ? ' へやに おいたよ' : isF(id) ? ' ここから へやに おけるよ' : ''), 3.5);
+          banner(itemName(id) + 'が できた！' + (id === 'kora' ? ' ぼうけんで「まもり」が えらべるよ' : isEq(id) ? ' つぎの ぼうけんから つかうよ' : isF(id) ? ' もようがえで かざろう' : ''), 3.5);
           placeDecor(); save(); drawBook(); refresh();
         });
       });
@@ -2033,7 +2340,7 @@
       const p = me.root.position;
       // 手前まで歩いても画面に残るように近い所ほど追従する。
       const close = Math.min(1,Math.max(0,(p.z-.6)/2.4));
-      const follow = furnEdit ? .32 : (portrait ? .79 + close*.15 : .54 + close*.32);
+      const follow = furnEdit ? 0 : (portrait ? .79 + close*.15 : .54 + close*.32);
       tl.set(p.x*follow, portrait||furnEdit?.74:.99-close*.19, -.14 + p.z*follow);
       // ふつうの ながめ + 指で うごかした ぶん
       const off = furnEdit ? new T.Vector3(-tl.x*.4,(portrait ? 4.6:3.4)-tl.y,(portrait ? 7.6:5.6)-tl.z)
@@ -2180,6 +2487,7 @@
     if (dome) { dome.visible = mode !== 'home'; dome.position.copy(camera.position); }
     shadowMat.opacity = shadowsOn ? .32 : .53;
     renderer.render(scene, camera);
+    if (furnEdit) furnPaint();
     journal.capture(dt);
     speechStep(dt);
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').style.opacity = 0; }
@@ -2190,7 +2498,7 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(); });
   window.addEventListener('pagehide', save);
 
-  setHomeLook(); applyRoom(); placeDecor(); placeFurn(); nature.autoPlace(); refresh();
+  setHomeLook(); applyRoom(); placeDecor(); placeFurn(); nature.cases(); refresh();
   if (s.asleep) { me.root.position.set(home.bedPos.x, home.bedPos.y, home.bedPos.z); me.setState('sleep'); }
   me.ready.then(() => {
     $('load').hidden = true;

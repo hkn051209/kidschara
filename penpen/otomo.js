@@ -194,13 +194,48 @@
   }
   // キラの すがた: きんいろに ひかって、ほしが まわる
   function kiraize(T, B) {
-    B.root.traverse(o => { if (o.isMesh && o.material && o.material.emissive) { o.material = o.material.clone(); o.material.emissive.set('#ffcf4a'); o.material.emissiveIntensity = .35; } });
+    B.root.traverse(o => { if (o.isMesh && o.material && o.material.emissive) { if(!B.sharedForest&&!B.kinokoGLB)o.material = o.material.clone(); o.material.emissive.set('#ffcf4a'); o.material.emissiveIntensity = .35; } });
     const st = new T.Group(); st.position.y = B.h * 1.05; B.body.add(st);
     for (let i = 0; i < 4; i++) { const m = add(T, st, new T.OctahedronGeometry(.07, 0), new T.MeshBasicMaterial({color: '#ffe066'}), Math.cos(i * 1.57) * .3, 0, Math.sin(i * 1.57) * .3); m.userData.noLine = true; }
     B.kiraStars = st; B.kira = true;
   }
   // 1ぴきぶん。update(dt, t, moving) で ぴょこぴょこ うごく。hop() で よろこぶ
   function make(T, kind, kira) {
+    if(kind==='kinoko'&&g.ForestKinoko){
+      const glb=g.ForestKinoko.make(T,DEFS.kinoko.h);
+      if(glb){
+        let cheer=0;
+        if(kira)kiraize(T,glb);
+        glb.hop=()=>{cheer=.68};
+        glb.update=(dt,t,moving)=>{
+          cheer=Math.max(0,cheer-dt);
+          glb.animate(cheer>0?'cheer':moving?'walk':'idle',dt);
+          if(glb.kiraStars)glb.kiraStars.rotation.y=t*2.5;
+        };
+        return glb;
+      }
+    }
+    // Use the forest shapes at home for recruitable creatures, rather than giving each a second face.
+    // The rabbit is home-only; the mushroom keeps its original fallback while its GLB loads.
+    const def=DEFS[kind],forestDef=kind==='usagi'?{name:def.name}:def?.mon&&g.Adventure?.MONS[def.mon];
+    if(forestDef&&g.Woodland){
+      const h0=def.h||.85,V=g.Woodland.make(T,def.mon||kind,{...forestDef,height:h0,scale:1,big:false,companion:true,fallback:true},true);
+      V.kind=kind;V.h=h0;V.sharedForest=true;
+      if(kira)kiraize(T,V);
+      V.hit=[];V.root.traverse(o=>{if(o.isMesh&&!o.userData.noLine)V.hit.push(o)});
+      // Some shapes are lightweight custom meshes; retain clickable geometry in all cases.
+      if(!V.hit.length)V.root.traverse(o=>{if(o.isMesh&&o.visible)V.hit.push(o)});
+      let cheer=0;
+      V.hop=()=>{cheer=.72};
+      V.update=(dt,t,moving)=>{
+        cheer=Math.max(0,cheer-dt);
+        const wave=cheer ? Math.abs(Math.sin((.72-cheer)*12))*.19 : 0;
+        V.body.position.y=wave;
+        V.move(t,moving?1:0,false,false,cheer>0,0,false,Math.max(0,1-Math.abs((t%3.8)-.10)*12),false,0,t);
+        V.body.rotation.z=(moving?.091:.026)*Math.sin(t*(moving?9:2.3));if(V.kiraStars)V.kiraStars.rotation.y=t*2.5;
+      };
+      return V;
+    }
     const plush = kind==='usagi'||kind==='ookami'||kind === 'kinoko' || kind === 'risu' || kind === 'mokodon';
     const B = kind === 'drop' ? buildDrop(T) : kind === 'sheep' ? buildSheep(T) : plush ? buildPlush(T, kind) : buildMon(T, kind);
     if (kira) kiraize(T, B);
