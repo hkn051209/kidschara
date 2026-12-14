@@ -11,3 +11,26 @@
   };
   g.Store = Store;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+// 手動アルバムとセーブ領域を圧迫しないよう、初回の小さい画像だけを端末の別領域に置く。
+(function(g){
+  let db;
+  function open(){
+    if(!db)db=new Promise((ok,no)=>{
+      const r=g.indexedDB.open('kidschara.story',1);
+      r.onupgradeneeded=()=>r.result.createObjectStore('cards');
+      r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);r.onblocked=()=>no();
+    });
+    return db;
+  }
+  g.Store.card=async function(key,value){
+    try{
+      const c=await open();
+      return await new Promise((ok,no)=>{
+        const box=c.transaction('cards',value===undefined?'readonly':'readwrite').objectStore('cards');
+        const req=value===undefined?box.get(key):value===null?box.delete(key):box.put(value,key);
+        req.onsuccess=()=>ok(req.result);req.onerror=()=>no(req.error);
+      });
+    }catch(_){return null;}
+  };
+})(window);

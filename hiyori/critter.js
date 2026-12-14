@@ -423,7 +423,7 @@
     api.update = (dt) => {
       api.t += dt; const t = api.t;
       if (api.mixer) api.mixer.update(dt);
-      let y = 0, sx = 1, sy = 1, rz = 0, rx = 0, ry = 0, face = api.face, mouth = 0;
+      let y = 0, rollZ = 0, sx = 1, sy = 1, rz = 0, rx = 0, ry = 0, face = api.face, mouth = 0;
       const clip = api.usesClip(api.state);
       const st = api.state;
       if (st === 'idle') { sy = 1 + .025 * Math.sin(t * 2.2); sx = 1 - .012 * Math.sin(t * 2.2); rz = .03 * Math.sin(t * 1.3); }
@@ -447,7 +447,14 @@
         else if (k === 'spin') { ry += p * Math.PI * 2; y += .12 * Math.sin(p * Math.PI); face = 'happy'; }
         else if (k === 'attack') { const q = Math.sin(Math.min(1, p * 1.6) * Math.PI); rx += .28 * q; sy *= 1 - .08 * q; sx *= 1 + .06 * q; y += .05 * q; face = 'closed'; mouth = .6 * q; }
         else if (k === 'hurt') { rx -= .3 * Math.sin(p * Math.PI); rz += .12 * Math.sin(p * Math.PI * 6) * (1 - p); face = 'closed'; mouth = .7; }
-        else if (k === 'dodge') { rx += p * Math.PI * 2; y += .22 * Math.sin(p * Math.PI); sy *= 1 - .15 * Math.sin(p * Math.PI); face = 'closed'; }
+        else if (k === 'dodge') {
+          // 足元が回転の中心だと、半回転したときに体が床の下へ入る。
+          const turn=p*Math.PI*2,hop=Math.sin(p*Math.PI);
+          sy*=1-.15*hop;rx+=turn;
+          const pivot=.5*sy;
+          y+=.24*hop+pivot*(1-Math.cos(turn));rollZ=-pivot*Math.sin(turn);
+          face='closed';
+        }
         if (p >= 1) { api.act = null; play(api.state); }
       }
       if (spring.x || spring.v) {
@@ -460,7 +467,7 @@
       const lieGoal = st === 'sleep' ? 1 : 0; let lx = 0;
       api.lie += (lieGoal - api.lie) * Math.min(1, dt * (lieGoal ? 2.4 : 5));
       if (api.lie > .002) { const L = lieFit(), k = api.lie * api.lie * (3 - 2 * api.lie); rz += L.th * k; y += L.lift * k; lx = L.shift * k; }
-      motion.position.set(lx, y, 0); motion.scale.set(sx, sy, sx); motion.rotation.set(rx, ry, rz);
+      motion.position.set(lx, y, rollZ); motion.scale.set(sx, sy, sx); motion.rotation.set(rx, ry, rz);
       // まばたき(仮キャラも モデルも)
       api.blinkT -= dt;
       if (api.blinkT < 0) { api.blink = .14; api.blinkT = (face === 'half' ? 1.2 : 2) + Math.random() * 3.5; }

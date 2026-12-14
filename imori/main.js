@@ -34,15 +34,44 @@
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputEncoding = T.sRGBEncoding;
+  // 色の まとめ: 映画っぽい トーン(ACES)と 明るさ。太陽は Look.SUN ひとつを ぜんぶの 場面で つかう
+  const LK = window.Look || {}, SUN = LK.SUN || {color: '#ffffff', int: .62, dir: [.35, .8, .5], exposure: 1};
+  const DAY = LK.DAY || {}, ROOM = LK.ROOM || {hs: '#fff6ea', hg: '#b9a27f', hi: .62, sleep: .34};
+  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = SUN.exposure || 1.1;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(42, 1, .1, 120);
-  const hemi = new T.HemisphereLight(0xfff6ea, 0xb9a27f, .62); scene.add(hemi);
-  const sun = new T.DirectionalLight(0xffffff, .62); sun.position.set(3, 8, 5); scene.add(sun);
+  const hemi = new T.HemisphereLight(ROOM.hs, ROOM.hg, ROOM.hi); scene.add(hemi);
+  const sunDir = new T.Vector3(...SUN.dir).normalize();
+  const sun = new T.DirectionalLight(SUN.color, SUN.int); sun.position.copy(sunDir).multiplyScalar(30); scene.add(sun, sun.target);
+  // かげ: 太陽は キャラの まわり(はば 36)だけを うつす。かるくする時は かげなし
+  sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03;
+  Object.assign(sun.shadow.camera, {left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 70}); sun.shadow.camera.updateProjectionMatrix();
+  let shadowsOn = false, shadeT = 0;
+  const dome = window.Look && Look.skyDome ? Look.skyDome(T) : null; if (dome) { dome.visible = false; scene.add(dome); }
+  function setShadows(on) {
+    shadowsOn = !!on; sun.castShadow = shadowsOn;
+    if (shadowsOn && window.Look && Look.shade) Look.shade(scene);
+  }
+  // 太陽は いつも おなじ 向き。かげの はんいは キャラに ついていく(0.5 ずつ うごかして ちらつきを へらす)
+  function sunFollow(p) {
+    const fx = Math.round(p.x * 2) / 2, fz = Math.round(p.z * 2) / 2;
+    sun.target.position.set(fx, 0, fz); sun.position.set(fx, 0, fz).addScaledVector(sunDir, 30); sun.target.updateMatrixWorld();
+  }
+  // 原っぱの 空(上は 青、下は 白っぽい 水色)と とおくの うすい 霧。環境光は 空の 色
+  function setFieldLook() {
+    const oc = (c) => window.Look && Look.outCol ? Look.outCol(T, c) : new T.Color(c);
+    scene.background = oc(DAY.bot || '#bfe6ff'); scene.fog = new T.Fog(oc(DAY.fog || '#bfe6ff'), DAY.near || 22, DAY.far || 46);
+    if(field.book){scene.fog=new T.Fog(Look.outCol(T,'#b8e6dd'),13,42);field.book.light(scene.fog);}
+    if (window.Look && Look.setSky) Look.setSky(T, DAY.top, DAY.mid, DAY.bot);
+    hemi.color.set(DAY.hs || '#fff6ea'); hemi.groundColor.set(DAY.hg || '#b9a27f'); hemi.intensity = DAY.hi || .62;
+    sun.color.set(SUN.color); sun.intensity = SUN.int;
+  }
   const home = Home.build(T, C), field = Field.build(T, C);
   scene.add(home.group, field.group); field.group.visible = false;
   const me = Critter.make(T, C); scene.add(me.root);
-  const shadowMat = new T.MeshBasicMaterial({color: 0x3a2a1c, transparent: true, opacity: .18, depthWrite: false});
-  const shadow = new T.Mesh(new T.CircleGeometry(.48, 24), shadowMat); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .012; scene.add(shadow);
+  const shadowMat = new T.MeshBasicMaterial({map:Look.glowTex(T),color: 0x362016, transparent: true, opacity: .54, depthWrite: false});
+  const shadow = new T.Mesh(new T.PlaneGeometry(1.68,1.68), shadowMat); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .012; scene.add(shadow);
   const tmp = new T.Vector3(), ray = new T.Raycaster(), ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
   // おとも(なかまに なった子が 1ぴき そばにいる)
   let buddy = null;
@@ -65,6 +94,21 @@
     scene.add(buddy.root);
     return buddy;
   }
+  // おともは一人で探索してから戻ってくる。家具を横切る行き先は選ばない。
+  function playSpot(r,p){
+    const avoid=Object.values(furnObjs);
+    for(let i=0;i<9;i++){
+      const a=Math.random()*Math.PI*2,dist=1.25+Math.random()*1.56;
+      const point=new T.Vector3(p.x+dist*Math.sin(a),0,p.z+dist*Math.cos(a));
+      if(Math.abs(point.x)>3.16||point.z<-1.9||point.z>2.62)continue;
+      if(FURN_BLOCK.some(([x,z,rad])=>Math.hypot(x-point.x,z-point.z)<rad+.34))continue;
+      if(home.cushion.visible&&point.distanceTo(home.cushion.position)<.87)continue;
+      const path=new T.Line3(r.clone().setY(0),point);
+      const near=new T.Vector3();
+      if(!avoid.some(o=>path.closestPointToPoint(o.root.position,true,near).distanceTo(o.root.position)<o.r+.28))return point;
+    }
+    return null;
+  }
   function buddyStep(dt, t) {
     if (!window.Otomo) return;
     const want = Otomo.data(s).with || null;
@@ -72,6 +116,11 @@
     if (!buddy || mode === 'adv') return;
     if (furnUse && furnUse.holdsBuddy) { buddy.update(dt, t, false); return; }
     const r = buddy.root, p = me.root.position;
+    if(fieldSeat && mode==='field'){
+      r.position.copy(fieldSeat.seat);
+      r.position.x+=.42*Math.cos(fieldSeat.yaw);r.position.z-=.42*Math.sin(fieldSeat.yaw);
+      r.rotation.y=fieldSeat.yaw-.12;buddy.update(dt,t,false);return;
+    }
     if (buddyNapT > 0) buddyNapT -= dt;
     const bed = mode === 'home' && furnObjs.otomobed && !furnEdit ? furnObjs.otomobed : null, nap = bed && (s.asleep || buddyNapT > 0);
     if (nap) {
@@ -79,27 +128,68 @@
       if (dn < .35) { r.position.copy(n); buddy.update(dt, t, false); buddy._nap = true; (buddy.eyes || []).forEach(e => { if (e.userData.sy == null) e.userData.sy = e.scale.y; e.scale.y = e.userData.sy * .12; }); if (Math.random() < dt * .4) { const q = screenOf(r.position.clone().setY(.9)), z = document.createElement('div'); z.className = 'zzz'; z.textContent = 'z'; z.style.left = q.x + 'px'; z.style.top = q.y + 'px'; fx.appendChild(z); setTimeout(() => z.remove(), 2200); } return; }
     }
     if (buddy._nap && !nap) { buddy._nap = false; (buddy.eyes || []).forEach(e => { if (e.userData.sy != null) e.scale.y = e.userData.sy; }); }
-    const goalP = nap ? Furn.nest(T, bed).setY(0) : s.asleep && mode === 'home' ? tmp.set(home.bedPos.x + 1.1, 0, home.bedPos.z + .6) : tmp.set(p.x + .95, 0, p.z + .35);
-    const dv = goalP.clone().sub(r.position).setY(0), dd = dv.length(), moving = dd > .3;
-    if (dd > 6) r.position.copy(goalP);
-    else if (moving) { r.position.addScaledVector(dv.normalize(), Math.min(dd, (1.8 + dd * 1.6) * dt)); const fy = Math.atan2(dv.x, dv.z); let d = fy - r.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); r.rotation.y += d * Math.min(1, dt * 8); }
+    if(s.asleep && mode==='home'&&!bed){
+      r.position.copy(home.bedPos);r.position.x+=.72;r.position.z+=.21;r.position.y=.32;
+      r.rotation.y=.48;buddy.update(dt,t,false);buddy._nap=true;
+      for(const e of buddy.eyes||[]){if(e.userData.sy==null)e.userData.sy=e.scale.y;e.scale.y=e.userData.sy*.1;}
+      return;
+    }
+    const free=mode==='home'&&!furnEdit&&!goal&&!busy&&!nap&&!s.asleep&&!peek&&!ball&&!(buddy.dance>0);
+    if(!free){buddy._roam=null;buddy._wait=4;}
+    else if((buddy._wait=(buddy._wait??3)-dt)<=0){
+      if(buddy._roam){buddy._roam=null;buddy._wait=4+Math.random()*5;}
+      else{
+        buddy._roam=playSpot(r.position,p);
+        buddy._wait=4+Math.random()*2;buddy._played=false;
+      }
+    }
+    const goalP = buddy._roam || (nap ? Furn.nest(T, bed).setY(0) : s.asleep && mode === 'home' ? tmp.set(home.bedPos.x + 1.1, 0, home.bedPos.z + .6) : tmp.set(p.x + .95, 0, p.z + .35));
+    // あるく/とまるの きりかえに はばを もたせて、はやさも なめらかに(ちかくで 止まったり 動いたりを くりかえして カクカクしないように)
+    const dv = goalP.clone().sub(r.position).setY(0), dd = dv.length(), moving = buddy._walk ? dd > .12 : dd > .6;
+    buddy._walk = moving;
+    const aim = moving ? Math.min(3.6, .6 + dd * 1.5) : 0;
+    buddy._spd = (buddy._spd || 0) + (aim - (buddy._spd || 0)) * Math.min(1, dt * 5);
+    if (dd > 6) { r.position.copy(goalP); buddy._spd = 0; }
+    else if (moving) { r.position.addScaledVector(dv.normalize(), Math.min(dd, buddy._spd * dt)); const fy = Math.atan2(dv.x, dv.z); let d = fy - r.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); r.rotation.y += d * Math.min(1, dt * 6); }
     else { const fy = Math.atan2(camera.position.x - r.position.x, camera.position.z - r.position.z); let d = fy - r.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); r.rotation.y += d * Math.min(1, dt * 3); }
     r.position.y = 0;
+    if(buddy._roam&&!moving&&!buddy._played){
+      buddy._played=true;buddy.hop();
+      if(Journal.love(s,buddy.kind)>=5)buddy.dance=1.55;
+    }
     buddy.update(dt, t, moving);
+    if(buddy.dance>0){
+      buddy.dance=Math.max(0,buddy.dance-dt);
+      buddy.body.rotation.y=buddy.dance/1.55*Math.PI*2;
+      buddy.body.position.y+=.33*Math.abs(Math.sin(buddy.dance/1.55*Math.PI*3));
+    }
   }
   function buddyTap(x, y) {
     if (!buddy || mode === 'adv') return false;
     ray.setFromCamera(ndc(x, y), camera);
     if (!ray.intersectObjects(buddy.hit, false).length) return false;
+    buddy._roam=null;buddy._wait=6;
     if (buddyNapT > 0) buddyNapT = 0;
     buddy.hop(); Sound.happy();
     const at = buddy.root.position.clone().setY(1);
-    burst(HEART, 'heart', screenOf(at), 3, 1200);
-    plus(Otomo.DEFS[buddy.kind].name + ' うれしそう', at);
+    if(performance.now()-lastPetFx>370){lastPetFx=performance.now();stamps.pop(buddy.root.position,'pat',adv.lite(),.83);}
+    const now=performance.now()/1000;
+    if(now-lastPat>3){lastPat=now;befriend(buddy.kind);save();}
+    plus(Otomo.DEFS[buddy.kind].name+' ♥ '+Journal.love(s,buddy.kind)+'/5',at);
     return true;
   }
 
   let mode = 'home';
+  const journal=Journal.create(C,()=>s,save,()=>mode,canvas);
+  const fieldExtras=Wonders.outing(T,field);
+  const stamps=ForestEffects.ink(T,scene);
+  let lastPetFx=-400,lastPat=-10, restWait=18,bedTime=0;
+  function befriend(kind){
+    const n=Journal.bond(s,kind);
+    if(n===5&&buddy)buddy.dance=1.55;
+    return n;
+  }
+  $('storyBtn').addEventListener('click',()=>{openBook('story');$('book').scrollTop=0;});
   window.__dbg = () => ({adv: typeof adv !== 'undefined' && adv.active ? adv.state() : null, mode, goal: goal && goal.pos.toArray().map(n=>+n.toFixed(2)), best: goal && goal.best, stuck: goal && goal.stuck, busy, pos: me.root.position.toArray().map(n=>+n.toFixed(2)), st: me.state, asleep: s.asleep});
   me.root.position.set(0, 0, .6);
   me.setStage(s.stage, Care.SIZE[s.stage]);
@@ -118,10 +208,135 @@
   const fx = $('fx');
   function screenOf(v) { tmp.copy(v).project(camera); return {x: (tmp.x + 1) / 2 * stage.clientWidth, y: (1 - tmp.y) / 2 * stage.clientHeight}; }
   function headPos() { const z = Care.SIZE[s.stage], k = me.lie || 0; return me.root.position.clone().add(new T.Vector3(-.75 * z * k, (1.25 - .55 * k) * z + .15, 0)); }   // 横に なってる時は 頭が 左
+  // カメラと全身の動きが確定した後で、話し手の顔と頭頂を画面に投影する。
+  // 頭の真上を基本に、ゲージ・もう一人の顔と重なる時だけ左右に回り込む。
+  function balloon(enemy) {
+    const el = document.createElement('div');
+    el.className = enemy ? 'bubble mon' : 'bubble';
+    el.innerHTML = '<span></span><svg aria-hidden="true" width="1" height="1"><path/></svg>';
+    fx.appendChild(el);
+    return el;
+  }
+  const hatBox = new T.Box3(), aim = new T.Vector3();
+  function speechPoint(actor) {
+    const pos = (obj,x,y,z) => {
+      aim.set(x,y,z).applyMatrix4(obj.matrixWorld).project(camera);
+      return {x:(aim.x+1)*stage.clientWidth*.5,y:(1-aim.y)*stage.clientHeight*.5,z:aim.z};
+    };
+    let face, top, wide;
+    if (!actor) {
+      if (!me.root.visible && !furnUse) return null;
+      const h = C.model && me.model ? C.model.height||1 : 1.12;
+      face = pos(me.motion,0,h*.732,0);
+      top = pos(me.motion,0,h*1.014,0);
+      const base = pos(me.motion,0,h*.271,0);
+      wide = Math.max(9,Math.hypot(face.x-base.x,face.y-base.y)*.73);
+      if (me.hatObj && me.hatObj.visible) {
+        hatBox.setFromObject(me.hatObj);
+        const p = screenOf(hatBox.getCenter(aim).setY(hatBox.max.y));
+        top.y = Math.min(top.y,p.y);
+      }
+      if (me.lie>.2) top.y=Math.min(top.y,face.y-wide);
+    } else {
+      if (actor.gone || !actor.parts || !actor.parts.root.visible || actor.parts.waiting) return null;
+      const P=actor.parts;
+      if (P.voice && P.sockets) {
+        const h=P.voice, geom=h.geometry;
+        if (!geom.boundingBox) geom.computeBoundingBox();
+        const a=pos(P.sockets[0],0,0,0), b=pos(P.sockets[1],0,0,0);
+        const center=pos(h,0,0,0);
+        face={x:(a.x+b.x)*.5,y:(a.y+b.y)*.5,z:center.z};
+        top=pos(h,0,geom.boundingBox.max.y,0);
+        const brim=pos(h,0,geom.boundingBox.max.y,geom.boundingBox.max.z*.49);
+        top.y=Math.min(brim.y,top.y);
+        wide=Math.max(10,Math.abs(a.x-b.x)*1.04,Math.abs(top.y-center.y)*.47);
+      } else {
+        face=pos(P.root,0,actor.def.cy,0);
+        top=pos(P.root,0,actor.def.cy*2,0);
+        wide=Math.max(10,(face.y-top.y)*.72);
+      }
+    }
+    if (!(face.z>=-1 && face.z<=1 && face.x>=0 && face.x<=stage.clientWidth &&
+          face.y>=0 && face.y<=stage.clientHeight)) return null;
+    return {x:face.x,y:face.y,top:Math.min(top.y,face.y-6),r:wide};
+  }
+  function speechStep(dt) {
+    if (monBubbleT<=0 && bubbleT<=0) return;
+    const advMode=mode==='adv', actor=advMode && adv.speaker;
+    const hero=speechPoint(null), other=advMode && (monBubbleT>0?actor:adv.target);
+    const monster=other && speechPoint(other);
+    const W=stage.clientWidth,H=stage.clientHeight,stageBox=stage.getBoundingClientRect();
+    const avoid=[];
+    function block(node){
+      if (!node || node.hidden) return;
+      const b=node.getBoundingClientRect();
+      if(b.width&&b.height)avoid.push({l:b.left-stageBox.left-4,r:b.right-stageBox.left+4,t:b.top-stageBox.top-4,b:b.bottom-stageBox.top+4});
+    }
+    if(advMode){
+      block($('advMon'));block($('advHearts').parentElement);block($('runBtn').parentElement);
+      block($('lockBtn').parentElement);block($('feedBtn'));
+      if($('advBanner').classList.contains('on'))block($('advBanner'));
+    }else{
+      block($('faceBtn'));block($('camBtn').parentElement);
+      if($('banner').style.opacity==='1')block($('banner'));
+    }
+    block($('storyNews'));
+    function place(el,p,neighbor,ttl) {
+      if (!el) return;
+      if (!p || ttl<=0) {el.style.opacity=0;el.style.visibility='hidden';return;}
+      const w=el.offsetWidth,h=el.offsetHeight;
+      const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+      let pick=null;
+      function candidate(side,x,y,cost) {
+        const l=clamp(x-w/2,6,W-6-w),t=clamp(y-h/2,6,H-6-h),r=l+w,b=t+h;
+        const crosses=(a,d,c,e)=>l<c && r>a && t<e && b>d;
+        cost+=Math.abs(x-l-w/2)*.25+Math.abs(y-t-h/2)*2;
+        if (side===0 && b>p.top-3) cost+=350;
+        if (side!==0 && (side>0?l-p.x:p.x-r)<p.r*.73) cost+=310;
+        for (const o of avoid) if(crosses(o.l,o.t,o.r,o.b))cost+=650;
+        if(neighbor && crosses(neighbor.x-neighbor.r,neighbor.y-neighbor.r*.81,neighbor.x+neighbor.r,neighbor.y+neighbor.r))cost+=144;
+        if (crosses(p.x-p.r*.67,p.y-p.r*.61,p.x+p.r*.67,p.y+p.r*.55)) cost+=500;
+        if(!pick || cost<pick.cost)pick={l,t,r,b,side,cost};
+      }
+      candidate(0,p.x,p.top-15-h/2,0);
+      const dir=p.x>W/2?-1:1;
+      for (const side of [dir,-dir]) {
+        const x=p.x+side*(p.r+16+w/2);
+        candidate(side,x,p.y-8,16);
+        candidate(side,x,p.y-h*.75,25);
+        candidate(side,x,p.y+h*.53,29);
+        candidate(0,p.x+side*(w*.5-20),p.top-15-h*.5,11);
+      }
+      const {l,t,r,b,side}=pick;
+      avoid.push({l:l-5,r:r+5,t:t-5,b:b+7});
+      // 画面の端で本文が動いても、しっぽの先端は頭に向けたままにする。
+      let d;
+      if(side){
+        const x=side>0?0:w-4, y=clamp(p.y-t-2,15,h-19);
+        const dx=-side*14,dy=clamp(p.y-y-t-2,-18,18);
+        d='M'+x+' '+(y-7)+'l'+dx+' '+(7+dy)+'L'+x+' '+(y+7);
+      }else{
+        const x=clamp(p.x-l-2,17,w-21),y=h-4;
+        d='M'+(x-8)+' '+y+'l'+(8+clamp(p.x-x-l-2,-21,21))+' 12L'+(x+8)+' '+y;
+      }
+      el.lastChild.firstChild.setAttribute('d',d);
+      el.style.transform='translate3d('+Math.round(l)+'px,'+Math.round(t)+'px,0)';
+      el.style.visibility='visible';el.style.opacity=1;
+    }
+    if(monBubbleT>0){
+      monBubbleT-=dt;
+      place(monBubble,monster,hero,monBubbleT);
+    }
+    if(bubbleT>0){
+      bubbleT-=dt;
+      place(bubbleEl,hero,monster,bubbleT);
+    }
+  }
   let bubbleEl = null, bubbleT = 0;
   function say(text, dur = 2.2) {
-    if (!bubbleEl) { bubbleEl = document.createElement('div'); bubbleEl.className = 'bubble'; fx.appendChild(bubbleEl); }
-    bubbleEl.textContent = text; bubbleEl.style.opacity = 1; bubbleT = dur;
+    if (!bubbleEl) bubbleEl=balloon(false);
+    bubbleEl.firstChild.textContent = text; bubbleT = text ? dur : 0;
+    if(!bubbleT)bubbleEl.style.visibility='hidden';
   }
   const HEART = '<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" fill="#ff7a9c"/></svg>';
   const STAR = '<svg viewBox="0 0 20 20"><path d="M10 1l2.3 6.2L19 8l-5.2 4.1L15.6 19 10 15.3 4.4 19l1.8-6.9L1 8l6.7-.8z" fill="#f2c14e"/></svg>';
@@ -137,7 +352,7 @@
   const sparks = (n = 6, at) => burst(STAR, 'spark', screenOf(at || headPos()), n, 1300);
   function plus(text, at) { const p = screenOf(at || headPos()), e = document.createElement('div'); e.className = 'plus'; e.textContent = text; e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; fx.appendChild(e); setTimeout(() => e.remove(), 1500); }
   let bannerT = 0;
-  function banner(text, dur = 3) { const b = $('banner'); b.textContent = text; b.style.opacity = 1; bannerT = dur; }
+  function banner(text, dur = 3) { const b = $('banner'); b.classList.toggle('welcome',text.startsWith('はじめまして')); b.textContent = text; b.style.opacity = text ? 1 : 0; bannerT = dur; }
   let hintShown = false;
   let hintT = 0;
   function hint(text, o) { const h = $('hint'); h.textContent = text; h.classList.toggle('band', !!(o && o.band)); h.style.opacity = 1; clearTimeout(hintT); hintT = setTimeout(() => { h.style.opacity = 0; }, (o && o.sec || 5) * 1000); }
@@ -148,6 +363,7 @@
   let idleT = 3, chase = null, chaseT = 0, ball = null, bubbles = [], foodObj = null;
   function walkTo(pos, opt = {}) { goal = {pos: pos.clone(), run: !!opt.run, near: opt.near || .05, then: opt.then || null, follow: opt.follow || null, best: 1e9, stuck: 0}; }
   function stopAll() {
+    if(busyKind==='rest')me.root.position.y=0;
     if (fieldSeat) {
       me.root.position.copy(fieldSeat.pos);
       fieldSeat = null;
@@ -221,11 +437,26 @@
     if (found && was) { foundAt = performance.now(); goal = null; me.setState('idle'); faceCamera(); me.doAct('happy'); Sound.happy(); say('みつけた！', 1.4); hearts(2); }
   }
   // ひまな時の あそび(おうち)
+  function cushionRest() {
+    if(!home.cushion.visible||s.asleep||mode!=='home'||furnEdit)return;
+    stopAll();restWait=40;
+    const at=home.cushion.position.clone();
+    walkTo(at,{near:.075,then:()=>{
+      if(!home.cushion.visible||at.distanceTo(home.cushion.position)>.03||me.root.position.distanceTo(at)>.32)return;
+      me.root.position.copy(at);me.root.position.y=.234;
+      faceCamera();doFor(5,'rest','sit',()=>{me.root.position.y=0;});say('ふかふか〜',1.6);
+    }});
+  }
   function homePlay() {
+    if(restWait<=0&&!goal&&!busy&&!furnEdit){
+      restWait=38;
+      if(furnObjs.meadowmat){useFurn('meadowmat',true);return;}
+      if(home.cushion.visible){cushionRest();return;}
+    }
     const fk = Object.keys(furnObjs);
     if (fk.length && Math.random() < .4) {     // かぐ・あそびどうぐで あそぶ
       if (furnObjs.otomobed && buddy && buddyNapT <= 0 && Math.random() < .2) { buddyNapT = 10 + Math.random() * 6; return; }
-      const w = fk.filter(k => k !== 'otomobed').map(k => [k, k === 'toilet' ? .25 : k === 'bath' ? (s.mood < .6 ? 1 : .5) : (k === 'stool' || k === 'bench') && s.sleepy > .45 ? 1.6 : 1]);
+      const w = fk.filter(k=>k!=='otomobed'&&k!=='caplamp').map(k => [k, k === 'toilet' ? .25 : k === 'bath' ? (s.mood < .6 ? 1 : .5) : (k === 'stool' || k === 'bench') && s.sleepy > .45 ? 1.6 : 1]);
       let tot = w.reduce((a, b) => a + b[1], 0), q = Math.random() * tot;
       const pick = w.find(([, v]) => (q -= v) < 0);
       if (pick) { useFurn(pick[0], true); return; }
@@ -441,9 +672,9 @@
     if (s.full < .15) { faceCamera(); me.doAct('no'); say('おなか すいて うごけない…'); return; }
     stopAll();
     walkTo(home.doorPos, {then: () => fadeTo(() => {
-      mode = 'field'; trip = {}; cleanupPlay(); field.showScenery(); field.chest.open = false;
+      stamps.clear();mode = 'field'; banner('',0); trip = {}; cleanupPlay(); field.showScenery(); field.chest.open = false;
       home.group.visible = false; field.group.visible = true;
-      scene.background = new T.Color('#bfe6ff'); scene.fog = new T.Fog(0xbfe6ff, 22, 46);
+      setFieldLook();
       me.root.position.copy(field.start); me.root.rotation.y = Math.PI;
       camYaw = Math.PI; snapCam = true;   // まえから うつす(いえの やねに かくれない)
       $('homeNav').hidden = true; $('outNav').hidden = false; updateFound();
@@ -456,7 +687,7 @@
     pendGain.splice(0).forEach(pg => { clearTimeout(pg.h); pg.fn(); });
     stopAll();
     fadeTo(() => {
-      mode = 'home'; chase = null;
+      stamps.clear();mode = 'home'; chase = null;
       field.group.visible = false; home.group.visible = true;
       setHomeLook();
       me.root.position.set(home.doorPos.x, 0, home.doorPos.z + .4); me.root.rotation.y = 0; snapCam = true;
@@ -478,6 +709,7 @@
   function gain(item, n = 1, at) {
     for (let i = 0; i < n; i++) Care.take(s, item);
     trip[item] = (trip[item] || 0) + n;
+    if(mode==='field')stamps.pop(at||me.root.position,ForestEffects.loot(item),adv.lite());
     plus(itemName(item) + ' +' + n, at); Sound.pick(); updateFound(); save();
   }
   function updateFound() {
@@ -492,6 +724,10 @@
         if (me.root.position.distanceTo(hit.pos) > .35) { say('もうすこし ちかづこう'); return; }
         fieldSeat = hit;
         me.root.position.copy(hit.seat);
+        if(buddy){
+          me.root.position.x-=.35*Math.cos(hit.yaw);me.root.position.z+=.35*Math.sin(hit.yaw);
+          befriend(buddy.kind);journal.record('seat');save();
+        }
         me.root.rotation.y = hit.yaw;
         me.setState('sit');
         say('ベンチで ひとやすみ');
@@ -505,7 +741,7 @@
       walkTo(hit.pos, {near: .2, then: () => {
         face(hit.obj.position);
         if (!Care.chestReady(s, Date.now())) { say('あしたまた あくよ'); hit.open = false; return; }
-        hit.open = true; Care.openChest(s, Date.now()); Sound.catch_(); sparks(10, hit.obj.position.clone().setY(1));
+        hit.open = true; Care.openChest(s, Date.now()); Sound.catch_(); stamps.pop(hit.obj.position,'treasure',adv.lite());
         trip.fav = (trip.fav || 0) + 1; plus(foodName + ' +1');
         const bonus = ['flower', 'stone'][Math.floor(Math.random() * 2)];
         setTimeout(() => gain(bonus, 1), 700);
@@ -592,13 +828,20 @@
       F.root.position.set(q[0], 0, q[1]); F.root.rotation.y = q[2] || 0;
       F.root.updateMatrixWorld(true); furnGrp.add(F.root); furnObjs[id] = F;
     });
+    placeCushion();
     if (furnEdit) furnRing();
+  }
+  function placeCushion(){
+    const pos=[[-1.31,.55],[1.33,-.6],[-1.56,1.61],[.08,-1.7],[-2.52,.11]].find(([x,z])=>
+      !Object.values(furnObjs).some(o=>Math.hypot(o.root.position.x-x,o.root.position.z-z)<o.r+.81));
+    home.cushion.visible=!!pos&&!furnEdit;
+    if(pos)home.cushion.position.set(pos[0],0,pos[1]);
   }
   function furnPut(id) {        // つくった/だした: あいている ところへ
     const sp = furnSpot(id);
     if (!sp) { banner('へやが いっぱい。もようがえで どれかを しまってね', 3.5); return false; }
     s.furn[id] = sp; placeFurn(); save();
-    if (mode === 'home') sparks(8, new T.Vector3(sp[0], .6, sp[1]));
+    if (mode === 'home') stamps.pop(new T.Vector3(sp[0],.23,sp[1]),'treasure',adv.lite());
     return true;
   }
   function furnHitId(x, y) {
@@ -636,6 +879,7 @@
     walkTo(Furn.approach(T, F), {near: .12, then: () => {
       if (!furnObjs[id] || s.asleep || mode !== 'home') return;
       const bud = (id === 'seesaw' || id === 'bench') && buddy ? buddy : null;
+      if(id==='bench'&&bud){befriend(bud.kind);journal.record('seat');save();}
       const u = Furn.start(T, F, {me, buddy: bud, h: 1.25 * Care.SIZE[s.stage], fx: furnFx});
       u.p0 = me.root.position.clone(); furnUse = u; goal = null; furnLog.push(id);
       doFor(u.dur, 'furn', null, () => furnEnd(true));
@@ -692,10 +936,10 @@
     if (mode !== 'home') return;
     closePanels(); closeTray(); stopAll(); if (s.asleep) wakeUp(true);
     furnEdit = {sel: sel && furnObjs[sel] ? sel : null, drag: null};
-    $('furnBar').hidden = false; $('homeNav').hidden = true; furnBarText(); furnRing(); Sound.pop();
+    placeCushion();$('furnBar').hidden = false; $('homeNav').hidden = true; furnBarText(); furnRing(); Sound.pop();
   }
   function furnEditOff() {
-    if (!furnEdit) return; furnEdit = null; furnRing();
+    if (!furnEdit) return; furnEdit = null; furnRing();placeCushion();
     $('furnBar').hidden = true; $('homeNav').hidden = false; save(); Sound.happy(); faceCamera(); me.doAct('happy'); say('いい へやに なった！', 1.6);
   }
   function furnBarText() {
@@ -803,6 +1047,78 @@
   $('watchCamBtn').addEventListener('click', () => { closePanels(); quietT = WAIT.cam + .1; });
   $('watchPeekBtn').addEventListener('click', () => { closePanels(); quietT = WAIT.peek + .1; peekCool = 0; });
   $('camBtn').addEventListener('click', () => { userCam.yaw = 0; userCam.pitch = 0; userCam.zoom = 1; Sound.pop(); });
+  // ---- 見くらべ(ためし版): 森の入口・花の小道・家の前 を 前の 見た目 と 今の 見た目 で とって ならべる ----
+  let kurabeOn = false, oldField = null;
+  const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
+  const rawC = (c, hex) => c.setRGB((hex >> 16 & 255) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255);   // 前の 色の きまり(色コードを そのまま)
+  function grab() {
+    const src = renderer.domElement, k = Math.min(1, 720 / Math.max(src.width || 1, src.height || 1));
+    const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(src.width * k)); cv.height = Math.max(1, Math.round(src.height * k));
+    const x = cv.getContext && cv.getContext('2d'); if (!x || !cv.toDataURL) return null;
+    x.drawImage(src, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', .84);
+  }
+  async function kurabe() {
+    if (kurabeOn) return;
+    if (mode === 'adv') { banner('おうちか はらっぱで つかってね', 3); return; }
+    closePanels(); closeTray(); banner('くらべる しゃしんを とってるよ…', 8);
+    const keep = {homeV: home.group.visible, fieldV: field.group.visible, pos: me.root.position.clone(), ry: me.root.rotation.y, buddyV: buddy ? buddy.root.visible : null};
+    const shots = [];
+    try {
+      await field.showScenery();
+      if (!oldField) {
+        const CM = T.ColorManagement, o = CM ? CM.legacyMode : undefined;
+        try { if (CM) CM.legacyMode = true; oldField = Field.build(T, C, {v: 1}); } finally { if (CM) CM.legacyMode = o; }
+        oldField.group.visible = false; scene.add(oldField.group);
+      }
+      await oldField.showScenery();
+      kurabeOn = true;
+      await new Promise(r => setTimeout(r, 300));
+      const SPOTS = [{name: '森の入口', p: [-13.4, -6.4], yaw: Math.PI / 2 + .3}, {name: '花の小道', p: [-2.2, 7.4], yaw: Math.PI - .6}, {name: '家の前', p: [0, 14.6], yaw: Math.PI}];
+      home.group.visible = false; if (buddy) buddy.root.visible = false;
+      for (const sp of SPOTS) for (const v of [1, 2]) {
+        oldField.group.visible = v === 1; field.group.visible = v === 2;
+        me.root.position.set(sp.p[0], 0, sp.p[1]); me.root.rotation.y = sp.yaw;
+        if (v === 1) {   // 前: トーンなし・かげなし・白い 太陽・1色の 空
+          renderer.toneMapping = T.NoToneMapping; setShadows(false); if (dome) dome.visible = false;
+          rawC(hemi.color, 0xfff6ea); rawC(hemi.groundColor, 0xb9a27f); hemi.intensity = .62; rawC(sun.color, 0xffffff); sun.intensity = .62;
+          scene.background = rawC(new T.Color(), 0xbfe6ff); scene.fog = new T.Fog(rawC(new T.Color(), 0xbfe6ff), 22, 46); shadowMat.opacity = .18;
+        } else {
+          renderer.toneMapping = T.ACESFilmicToneMapping; setShadows(true); setFieldLook(); if (dome) dome.visible = true; shadowMat.opacity = .1;
+        }
+        const portrait = camera.aspect < 1, d = portrait ? 10.5 : 9, h = portrait ? 8 : 6.6;
+        camera.position.set(sp.p[0] + Math.sin(sp.yaw) * d, h, sp.p[1] + Math.cos(sp.yaw) * d); camera.lookAt(sp.p[0], .8, sp.p[1]);
+        sunFollow(me.root.position); if (v === 1) sun.position.copy(sun.target.position).add(new T.Vector3(3, 8, 5));
+        if (dome) dome.position.copy(camera.position);
+        shadow.position.set(sp.p[0], .012, sp.p[1]);
+        renderer.render(scene, camera); await nextFrame(); await nextFrame();   // 絵の じゅんびが できてから
+        renderer.render(scene, camera); shots.push({name: sp.name, v, url: grab()});
+      }
+    } catch (e) { oops('見くらべ', e); }
+    finally {
+      kurabeOn = false;
+      if (oldField) oldField.group.visible = false;
+      home.group.visible = keep.homeV; field.group.visible = keep.fieldV; if (buddy && keep.buddyV != null) buddy.root.visible = keep.buddyV;
+      me.root.position.copy(keep.pos); me.root.rotation.y = keep.ry; snapCam = true;
+      renderer.toneMapping = T.ACESFilmicToneMapping; setShadows(!adv.lite());
+      if (mode === 'home') setHomeLook(); else setFieldLook();
+    }
+    if (shots.length) showKurabe(shots);
+  }
+  function showKurabe(shots) {
+    let box = $('kurabe');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'kurabe';
+      box.style.cssText = 'position:fixed;inset:0;z-index:60;background:rgba(40,30,22,.86);overflow:auto;padding:14px 10px 30px;color:#fff8ee;font-weight:700;-webkit-overflow-scrolling:touch';
+      document.body.appendChild(box);
+    }
+    const rows = ['森の入口', '花の小道', '家の前'].map(n => {
+      const a = shots.find(q => q.name === n && q.v === 1), b = shots.find(q => q.name === n && q.v === 2);
+      const im = (q) => q && q.url ? '<img src="' + q.url + '" style="width:100%;border-radius:10px;display:block">' : '<div style="padding:30px;text-align:center">とれなかった</div>';
+      return '<div style="margin:10px 0 4px">' + n + '</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div>' + im(a) + '<div style="font-size:13px;margin-top:3px">まえ</div></div><div>' + im(b) + '<div style="font-size:13px;margin-top:3px">いま</div></div></div>';
+    }).join('');
+    box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center"><span>見くらべ(まえ / いま)</span><button id="kurabeX" style="font:inherit;padding:6px 14px;border-radius:14px;border:0">とじる</button></div>' + rows + '<p style="font-size:12px;opacity:.85">しゃしんは ながおしで ほぞん できるよ。キャラの いろは いまの まま。</p>';
+    box.hidden = false; $('kurabeX').addEventListener('click', () => { box.hidden = true; });
+  }
   // ---- しゃしん: いまの 3Dの がめんを とる(ボタンや 文字は うつらない)。アルバムに 8まい まで のこる ----
   const PHOTO_KEY = 'kidschara.' + C.id + '.photos', PHOTO_MAX = 8;
   let photoNow = null, photoIdx = -1, shotBusy = false;
@@ -920,6 +1236,7 @@
       if (s.asleep) { say('すやすや…'); return; }
       if (ray.intersectObjects(home.doorHit, false).length) { goOut(); return; }
       if (ray.intersectObjects(home.bedHit, false).length) { goSleep(); return; }
+      if(home.cushion.visible&&ray.intersectObject(home.cushion,true).length){cushionRest();Sound.pop();return;}
       const fid = furnHitId(x, y); if (fid) { useFurn(fid); return; }
       ray.setFromCamera(ndc(x, y), camera);
       if (ball && ray.intersectObject(ball.mesh, true).length) { ball.vel.add(new T.Vector3((Math.random() - .5) * 4, 0, -2)); Sound.kick(); return; }
@@ -950,15 +1267,23 @@
   // ---- ぼうけん ----
   let monBubble = null, monBubbleT = 0;
   function monSay(text, dur = 1.6) {
-    if (!monBubble) { monBubble = document.createElement('div'); monBubble.className = 'bubble mon'; fx.appendChild(monBubble); }
-    monBubble.textContent = text; monBubble.style.opacity = text ? 1 : 0; monBubbleT = text ? dur : 0;
+    if (!monBubble) monBubble=balloon(true);
+    monBubble.firstChild.textContent = text; monBubbleT = text ? dur : 0;
+    if(!monBubbleT)monBubble.style.visibility='hidden';
   }
   let shakeT = 0;
-  let advBannerT = 0;
-  const adv = Adventure.create({T, scene, camera, me, Care, Sound, C, store, hemi, sun, s: () => s, fight: C.trial ? store.getItem('kidschara.' + C.id + '.fight') : null, say, monSay, plus, sparks, hearts,
+  let advBannerT = 0, visitTimer = 0;
+  const adv = Adventure.create({journal, save, T, scene, camera, me, Care, Sound, C, store, hemi, sun, s: () => s, fight: C.trial ? store.getItem('kidschara.' + C.id + '.fight') : null, say, monSay, plus, sparks, hearts,
     itemName: (k) => itemName(k),
     flash() { const f = $('flash'); f.style.opacity = .35; setTimeout(() => { f.style.opacity = 0; }, 120); },
     shake() { shakeT = .35; },
+    firstVisit() {
+      // 地名の直下に表示。敵の顔と吹き出しが出る中央を空ける。
+      const tag = $('advVisit');
+      clearTimeout(visitTimer);
+      tag.textContent = 'はじめて きた！';
+      visitTimer = setTimeout(() => { tag.textContent = ''; }, 2600);
+    },
     banner(text, sec) { const b = $('advBanner'); b.textContent = text; b.classList.add('on'); clearTimeout(advBannerT); advBannerT = setTimeout(() => b.classList.remove('on'), (sec || 2) * 1000); },
     fade: (fn) => fadeTo(fn),
     buddy: (kind) => buddyFor(kind),
@@ -1025,7 +1350,7 @@
     if (s.full < .15) { faceCamera(); me.doAct('no'); say('おなか すいて たたかえない…'); return; }
     stopAll(); $('homeNav').hidden = true;
     adv.openPick((role) => fadeTo(() => {
-      mode = 'adv'; cleanupPlay(); stopAll();
+      stamps.clear();mode = 'adv'; banner('',0); hint(''); cleanupPlay(); stopAll();
       home.group.visible = false; field.group.visible = false;
       $('topBar').hidden = true; $('advUI').hidden = false;
       s.full = Math.max(0, s.full - .06); s.sleepy = Math.min(1, s.sleepy + .06);
@@ -1041,7 +1366,7 @@
   }
   function leaveAdv(r) {
     fadeTo(() => {
-      adv.exit(); mode = 'home'; monSay('', 0); if (adv.openDbg) adv.openDbg(false);
+      adv.exit(); clearTimeout(visitTimer); $('advVisit').textContent = ''; mode = 'home'; monSay('', 0); if (adv.openDbg) adv.openDbg(false);
       home.group.visible = true; setHomeLook();
       $('advUI').hidden = true; $('topBar').hidden = false; $('homeNav').hidden = false;
       me.root.position.set(home.doorPos.x, 0, home.doorPos.z + .4); me.root.rotation.y = 0; snapCam = true; me.setState('idle');
@@ -1162,6 +1487,7 @@
   });
   function menuText() {
     $('soundBtn').textContent = Sound.muted ? 'おと: なし → ありにする' : 'おと: あり → なしにする';
+    if ($('kurabeBtn')) $('kurabeBtn').hidden = !C.trial;
     $('paceBtn').hidden = !C.trial; $('fightBtn').hidden = !C.trial; $('watchCamBtn').hidden = !C.trial; $('watchPeekBtn').hidden = !C.trial; $('furnGiftBtn').hidden = !C.trial; $('visitBtn').hidden = !(window.Visit && Visit.online);
     $('hatBtn').hidden = !(C.model && C.model.hat); $('hatBtn').textContent = s.hat === false ? 'ぼうしを かぶる' : 'ぼうしを とる';
     $('liteBtn').textContent = adv.lite() ? 'がめん: かるい → ふつうにする' : 'がめん: ふつう → かるくする';
@@ -1169,6 +1495,7 @@
     $('paceBtn').textContent = Care.pace === 'fast' ? 'そだつはやさ: ためし(はやい)' : 'そだつはやさ: ほんばん(ゆっくり)';
     $('verTxt').textContent = C.trial ? 'ためし版。きろくは この たんまつ だけに のこるよ' : 'きろくは この たんまつ だけに のこるよ';
   }
+  if ($('kurabeBtn')) $('kurabeBtn').addEventListener('click', () => { kurabe(); });
   $('liteBtn').addEventListener('click', () => { liteAuto.done = true; store.setItem('kidschara.liteChecked', '1'); const v = !adv.lite(); adv.setLite(v); renderer.setPixelRatio(v ? 1 : Math.min(window.devicePixelRatio || 1, 2)); resize(); menuText(); Sound.pop(); });
   // ぼうしの つけはずし(ぼうしが ある キャラだけ)
   if (C.model && C.model.hat) {
@@ -1184,12 +1511,12 @@
   $('resetBtn').addEventListener('click', () => { closePanels(); $('dlgTxt').textContent = C.name + 'を あかちゃんから やりなおす？ いまの きろくは きえるよ'; $('dlg').hidden = false; });
   $('dlgNo').addEventListener('click', () => { $('dlg').hidden = true; });
   $('dlgYes').addEventListener('click', () => {
-    $('dlg').hidden = true; s = Care.reset(store, C.id, Date.now()); s.field = {};
+    $('dlg').hidden = true; s = Care.reset(store, C.id, Date.now()); s.field = {};journal.reset();
     if (mode === 'field') goHome();
     if (mode === 'adv') { adv.exit(); mode = 'home'; home.group.visible = true; setHomeLook(); $('advUI').hidden = true; $('topBar').hidden = false; $('homeNav').hidden = false; }
     if (furnEdit) furnEditOff();
     cleanupPlay(); stopAll(); me.setState('idle'); me.root.position.set(0, 0, .6); me.setStage(0, Care.SIZE[0]);
-    applyRoom(); placeDecor(); placeFurn(); save(); refresh(); banner('はじめまして！ ' + C.name + 'だよ');
+    applyRoom(); placeDecor(); placeFurn(); save(); refresh(); banner('はじめまして！\n' + C.name + 'だよ');
   });
 
   function cleanupPlay() {
@@ -1244,22 +1571,29 @@
   }
   function openBook(kind) {
     closePanels(); closeTray(); Sound.pop();
-    $('book').dataset.kind = kind; drawBook(); $('book').hidden = false;
+    $('book').dataset.kind = kind; drawBook(); $('book').hidden = false; $('book').scrollTop=0;
   }
   function drawBook() {
     const kind = $('book').dataset.kind, list = $('bookList'); list.innerHTML = '';
     const el = (tag, cls, text, parent) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; (parent || list).appendChild(e); return e; };
+    if(kind==='story'){journal.draw(el);return;}
     if (kind === 'craft') {
       $('bookTitle').textContent = 'もちもの作り';
       const G = Care.gear ? Care.gear(s) : {on: {}};
       $('bookSub').textContent = 'もりや はらっぱで みつけた ものや、あいてから もらった そざいで つくろう';
       const isEq = (id) => Care.ITEMS[id] && Care.ITEMS[id].kind === 'equip', isF = (id) => Care.ITEMS[id] && Care.ITEMS[id].kind === 'furn';
-      const RK = Object.keys(Care.RECIPES), ids = RK.filter(id => !isEq(id) && !isF(id)).concat(['-'], RK.filter(isEq), window.Furn ? ['='].concat(RK.filter(isF)) : []);
+      const RK = Object.keys(Care.RECIPES).sort((a,b)=>Number(Journal.special.includes(b))-Number(Journal.special.includes(a))), ids = RK.filter(id => !isEq(id) && !isF(id)).concat(['-'], RK.filter(isEq), window.Furn ? ['='].concat(RK.filter(isF)) : []);
+      const jump=el('button','furnJump','おへやの かぐを みる  ↓');
+      const book=$('book');
+      jump.addEventListener('click',()=>{
+        const head=list.querySelector('.furnHeading');
+        if(head)book.scrollTop+=head.getBoundingClientRect().top-book.getBoundingClientRect().top-65;
+      });
       el('h4', null, 'もちもの');
       ids.forEach(id => {
         if (id === '-') { el('h4', null, 'そうび（つくると じどうで つかうよ）'); el('p', 'gearNow', (Care.SLOTS || []).map(k => k + ': ' + (G.on[k] ? itemName(G.on[k]) : 'なし')).join('　')); return; }
         if (id === '=') {
-          el('h4', null, 'かぐ・あそびどうぐ（へやに おくと かってに あそぶよ）');
+          el('h4', 'furnHeading', 'かぐ・あそびどうぐ（へやに おくと かってに あそぶよ）');
           if (Object.keys(furnObjs).length && mode === 'home') { const b = el('button', 'ok wide', 'もようがえ（ゆびで うごかす）'); b.addEventListener('click', () => { $('book').hidden = true; furnEditOn(); }); }
           return;
         }
@@ -1276,7 +1610,7 @@
           });
           return;
         }
-        const R = Care.RECIPES[id], row = el('div', 'rcp');
+        const R = Care.RECIPES[id], row = el('div', Journal.special.includes(id)?'rcp souvenir':'rcp');
         el('b', null, itemName(id) + (isEq(id) && G.on[Care.ITEMS[id].slot] === id ? '（つかっている）' : s.bag[id] ? '（もっている ' + s.bag[id] + '）' : ''), row);
         el('small', null, R.desc, row);
         const need = el('span', 'need', null, row);
@@ -1289,6 +1623,7 @@
         const b = el('button', can ? 'ok' : '', done ? 'もっている' : 'つくる', row); b.disabled = !can;
         b.addEventListener('click', () => {
           if (!Care.craft(s, id)) return;
+          if(Journal.special.includes(id))journal.record('souvenir',itemName(id)+'を つくったよ');
           Sound.happy(); sparks(10); hearts(2); faceCamera(); me.doAct('happy');
           const put = isF(id) && mode === 'home' && furnPut(id);
           banner(itemName(id) + 'が できた！' + (id === 'kora' ? ' ぼうけんで「まもり」が えらべるよ' : isEq(id) ? ' つぎの ぼうけんから つかうよ' : put ? ' へやに おいたよ' : isF(id) ? ' ここから へやに おけるよ' : ''), 3.5);
@@ -1314,10 +1649,19 @@
       const card = (box, known, name, sub) => { const e = el('span', known ? '' : 'no', known ? name : '？？？', box); el('small', null, sub, e); };
       el('h4', null, 'もりの あいて');
       let box = el('div', 'dex');
-      MK.forEach(k => {
+      box.classList.add('forestDex');
+      const pose=['chibimoko','risu','kinoko','sheep','drop','ookami','shika','kiramoko','hidora','yamidora','kiradora','moyadora','mokodon','kirikabu','kame','suiren','hanabira','kumofuwa','honoo'];
+      MK.sort((a,b)=>pose.indexOf(a)-pose.indexOf(b)).forEach(k => {
         const D = Adventure.MONS[k], known = !!(met[k] || wins[k]);
         const sw = (ad.strong || {})[k] || 0, wk = D.weak && wins[k] ? '　じゃくてん: ' + (D.weak === 'back' ? 'うしろ' : 'まえ') : '';
         card(box, known, D.name, known ? (D.big ? (wins[k] ? 'なかよし ' + wins[k] + 'かい' : 'あった') : wins[k] ? 'かった ' + wins[k] : 'あった') + (sw ? '（つよい ' + sw + '）' : '') + wk : D.rare ? 'めずらしい こ…？' : D.big ? 'おおきな なにか…？' : 'まだ あっていない');
+        const tile=box.lastElementChild,art=document.createElement('div');
+        art.className='dexArt';tile.prepend(art);
+        if(known){
+          const photo=document.createElement('img');photo.alt='';
+          photo.src='portraits/'+k+'.webp';art.appendChild(photo);
+          if(D.recruit){const mark=el('b','', '♥',art);mark.title='おともに なれるよ';}
+        }else art.textContent='？';
       });
       el('h4', null, 'おとも');
       box = el('div', 'dex');
@@ -1352,6 +1696,11 @@
     const od = Otomo.data(s), fr = Otomo.friends(s);
     const head = document.createElement('div'); head.className = 'otHead';
     head.textContent = od.with ? 'おとも: ' + (od.kira[od.with] ? 'キラ' : '') + Otomo.DEFS[od.with].name + '（' + Otomo.DEFS[od.with].helpTxt + '）' : 'おとも: まだ いない（へとへとに なった あいてや もりの 小さな子に すきな たべものを あげてみよう）';
+    if(od.with) {
+      const label=document.createElement('small');
+      label.textContent=Journal.labels[od.with]+'　♥ '+Journal.love(s,od.with)+'/5　'+(Journal.love(s,od.with)>=5?'なでると おどるよ':'なでると なかよしに');
+      head.appendChild(label);
+    }else head.textContent+='　はなばたけか おかで うさぎに きのみを ３つ あげよう。';
     box.appendChild(head);
     Object.keys(Otomo.DEFS).forEach(k => {
       const n = od.fr[k] || 0; if (!n) return;
@@ -1368,15 +1717,23 @@
   let camYaw = 0, snapCam = true, shakeHome = 0;
   const camPos = new T.Vector3(), camLook = new T.Vector3();
   function applyRoom() { s.room = home.setLook(s.room); }
-  function setHomeLook() { scene.background = new T.Color('#f3e7d6'); scene.fog = null; }
+  function setHomeLook() {
+    scene.background = window.Look && Look.outCol ? Look.outCol(T, '#f3e7d6') : new T.Color('#f3e7d6'); scene.fog = null;
+    hemi.color.set(ROOM.hs); hemi.groundColor.set(ROOM.hg); hemi.intensity = s.asleep ? ROOM.sleep : ROOM.hi;
+    sun.color.set(SUN.color); sun.intensity = SUN.int;
+  }
   function camStep(dt) {
     const portrait = camera.aspect < 1, tp = new T.Vector3(), tl = new T.Vector3();
     let rate = 3.5;
     if (mode === 'home') {
       const p = me.root.position;
-      tl.set(p.x * .35, .6, -.6 + p.z * .15);
+      // 手前まで歩いても画面に残るように近い所ほど追従する。
+      const close = Math.min(1,Math.max(0,(p.z-.6)/2.4));
+      const follow = furnEdit ? .32 : (portrait ? .79 + close*.15 : .54 + close*.32);
+      tl.set(p.x*follow, portrait||furnEdit?.74:.99-close*.19, -.14 + p.z*follow);
       // ふつうの ながめ + 指で うごかした ぶん
-      const off = new T.Vector3(-tl.x * .4, (portrait ? 4.6 : 3.4) - .6, (portrait ? 7.6 : 5.6) - tl.z), r = off.length();
+      const off = furnEdit ? new T.Vector3(-tl.x*.4,(portrait ? 4.6:3.4)-tl.y,(portrait ? 7.6:5.6)-tl.z)
+          : new T.Vector3(-tl.x*.21,(portrait ? 3.65:2.18)-tl.y,(portrait?6.3:4.55)+close*.28), r = off.length();
       if (userCam.zoom < 1) {   // よるほど ねらいを キャラの からだへ(ゆかに よらない)
         const q = Math.min(1, (1 - userCam.zoom) / .45), sz = Care.SIZE[s.stage];
         tl.lerp(new T.Vector3(p.x, .5 * sz + .05, p.z), q * q * (3 - 2 * q));
@@ -1397,12 +1754,13 @@
       tl.set(seat.x, seat.y + .3, seat.z);
       tp.set(seat.x + Math.sin(angle) * 3.8, seat.y + 2.15, seat.z + Math.cos(angle) * 3.8);
     } else {
-      const d = (portrait ? 10.5 : 9) * userCam.zoom, h = (portrait ? 8 : 6.6) * userCam.zoom, p = me.root.position;
+      const d = (portrait ? 9.5 : 8.2) * userCam.zoom, h = (portrait ? 6.9 : 4.8) * userCam.zoom, p = me.root.position;
       tl.set(p.x, .8, p.z); tp.set(p.x + Math.sin(camYaw) * d, h, p.z + Math.cos(camYaw) * d);
     }
     const k = snapCam ? 1 : Math.min(1, dt * rate); snapCam = false;
     camPos.lerp(tp, k); camLook.lerp(tl, k);
     camera.position.copy(camPos); camera.lookAt(camLook);
+    if(mode==='field')field.sight(me.root.position,camera.position);
     if (!(peek && peek.phase === 'look')) camRoll *= Math.pow(.02, dt);
     if (Math.abs(camRoll) > 1e-4) camera.rotateZ(camRoll);
     if (shakeHome > 0) { shakeHome -= dt; camera.position.x += (Math.random() - .5) * shakeHome * .08; camera.position.y += (Math.random() - .5) * shakeHome * .08; }
@@ -1439,6 +1797,7 @@
     requestAnimationFrame(frame);
   }
   function frameBody(nowP) {
+    if (kurabeOn) { last = nowP; return; }   // 見くらべの しゃしんを とっている あいだは とめる
     const dt = Math.min(.05, Math.max(0, (nowP - last) / 1000)); last = nowP;
     Care.tick(s, dt);
     if (s.woke) { s.woke = false; wakeUp(false); }
@@ -1449,7 +1808,18 @@
     }
     else if (busy > 0) { busy -= dt; if (busyKind === 'furn') furnStep(dt); if (busyKind === 'eat') { if (Math.random() < dt * 6) Sound.munch(); if (foodObj) foodObj.scale.setScalar(Math.max(.15, busy / 2.4)); } if (busy <= 0) { busy = 0; const f = onBusyEnd; onBusyEnd = null; busyKind = null; me.setState('idle'); if (f) f(); } }
     else if (!s.asleep) { chaseStep(dt); moveStep(dt); }
-    if (mode === 'home') ballStep(dt);
+    if(mode==='home'){
+      restWait-=dt;
+      const clk=furnObjs.gemclock?.P;
+      if(clk){
+        const nt=new Date();
+        clk.minute.rotation.z=-nt.getMinutes()*Math.PI/30;
+        clk.hour.rotation.z=-(nt.getHours()+nt.getMinutes()/60)*Math.PI/6;
+      }
+      if(s.asleep&&buddy){bedTime+=dt;if(bedTime>6){bedTime=-99999;befriend(buddy.kind);save();}}
+      else bedTime=0;
+      ballStep(dt);
+    }
     buddyStep(dt, nowP / 1000);
     // ひまな時のしぐさ
     watchStep(dt);
@@ -1466,8 +1836,9 @@
       }
     }
     if (s.asleep) { zzzT -= dt; if (zzzT <= 0) { zzzT = 1.4; const p = screenOf(headPos()); const e = document.createElement('div'); e.className = 'zzz'; e.textContent = 'z'; e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; fx.appendChild(e); setTimeout(() => e.remove(), 2200); } }
-    home.lamp.intensity += ((s.asleep && mode === 'home' ? .9 : 0) - home.lamp.intensity) * Math.min(1, dt * 2);
-    if (mode !== 'adv') hemi.intensity += ((s.asleep && mode === 'home' ? .34 : .62) - hemi.intensity) * Math.min(1, dt * 2);
+    const darkWindow=mode==='home'&&home.animate(nowP/1000,s.asleep,adv.lite());
+    home.lamp.intensity += ((darkWindow ? .9 : .15) - home.lamp.intensity) * Math.min(1, dt * 2);
+    if (mode !== 'adv') hemi.intensity += ((mode === 'home' ? (s.asleep ? ROOM.sleep : darkWindow ? ROOM.hi*.71 : ROOM.hi) : (DAY.hi || .62)) - hemi.intensity) * Math.min(1, dt * 2);
     // 育つ時にふくらむ
     const size = Care.SIZE[s.stage];
     if (growFrom != null) { growT += dt; const q = Math.min(1, growT / 1.2); me.root.scale.setScalar(growFrom + (size - growFrom) * (q + Math.sin(q * Math.PI * 3) * .12 * (1 - q))); if (q >= 1) growFrom = null; }
@@ -1482,16 +1853,19 @@
     shadow.visible = me.root.visible;
     shadow.position.x = me.root.position.x; shadow.position.z = me.root.position.z; shadow.position.y = me.root.position.y + .012;
     shadow.scale.setScalar(me.root.scale.x * (s.asleep ? 1.25 : 1));
-    if (mode !== 'adv') camStep(dt);
+    if(mode==='field')fieldExtras(dt,nowP/1000,me.root.position,journal.record);
+    if(mode === 'field' && field.book)field.book.update(dt,me.root.position,adv.lite());
+    if (mode !== 'adv') {camStep(dt);stamps.update(dt,adv.lite());}
     else if (shakeT > 0) { shakeT -= dt; camera.position.x += (Math.random() - .5) * shakeT * .6; camera.position.y += (Math.random() - .5) * shakeT * .6; }
+    // かげ: かるい時は なし。あとから 来た もの(モデル・てき)にも ときどき かげの 設定を つける
+    if (shadowsOn === !!adv.lite()) setShadows(!adv.lite());
+    if (shadowsOn && (shadeT -= dt) <= 0) { shadeT = 1.5; Look.shade(scene); }
+    sunFollow(me.root.position);
+    if (dome) { dome.visible = mode !== 'home'; dome.position.copy(camera.position); }
+    shadowMat.opacity = shadowsOn ? .32 : .53;
     renderer.render(scene, camera);
-    if (monBubble && mode === 'adv') { const p = screenOf(adv.monHead()); monBubble.style.left = p.x + 'px'; monBubble.style.top = p.y + 'px'; if (monBubbleT > 0) { monBubbleT -= dt; if (monBubbleT <= 0) monBubble.style.opacity = 0; } }
-    // ふきだしの位置
-    if (bubbleEl) {
-      bubbleT -= dt; const p = screenOf(headPos());
-      bubbleEl.style.left = p.x + 'px'; bubbleEl.style.top = p.y + 'px';
-      if (bubbleT <= 0) bubbleEl.style.opacity = 0;
-    }
+    journal.capture(dt);
+    speechStep(dt);
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').style.opacity = 0; }
     if (s.wish && !s.wish.told) wishCheck();
     saveT += dt; if (saveT > 5) { saveT = 0; save(); if (!$('panel').hidden) refresh(); else { $('faceBtn').classList.toggle('hungry', s.full < .25); } }
@@ -1504,11 +1878,11 @@
   if (s.asleep) { me.root.position.set(home.bedPos.x, home.bedPos.y, home.bedPos.z); me.setState('sleep'); }
   me.ready.then(() => {
     $('load').hidden = true;
-    if (isNew) { banner('はじめまして！ ' + C.name + 'だよ', 4); setTimeout(() => { hint('なでたり、ごはんを あげたりしてね'); }, 1500); me.doAct('happy'); }
+    if (isNew) { banner('はじめまして！\n' + C.name + 'だよ', 4); setTimeout(() => { if(mode==='home')hint('なでたり、ごはんを あげたりしてね'); }, 1500); me.doAct('happy'); }
     else if (s.asleep) say('すやすや…');
     else if (away > 3600) { say('おかえり！'); me.doAct('happy'); }
-    if (gotFav) setTimeout(() => banner('きょうの ' + foodName + ' が とどいたよ', 3.5), isNew ? 4200 : 1200);
-    if (gotFav || isNew) { const D = Care.wishDef(s); if (D) setTimeout(() => banner('きょうの おねがい: ' + D.text, 4), isNew ? 8400 : 5000); }
+    if (gotFav) setTimeout(() => mode==='home' && banner('きょうの ' + foodName + ' が とどいたよ', 3.5), isNew ? 4200 : 1200);
+    if (gotFav || isNew) { const D = Care.wishDef(s); if (D) setTimeout(() => mode==='home' && banner('きょうの おねがい: ' + D.text, 4), isNew ? 8400 : 5000); }
     save();
     requestAnimationFrame((t) => { last = t; frame(t); });
   });

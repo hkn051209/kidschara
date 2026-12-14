@@ -3,6 +3,10 @@
 (function (g) {
   // つくるのに いる そざいは care.js の RECIPES。r = ぶつかる はんけい
   const DEFS = {
+    caplamp: {name:'きのこの ランプ',r:0.42,desc:'タッチで あかりを つけたり けしたり',kind:'decor'},
+    meadowmat: {name:'おはなの ラグ',r:0.64,desc:'ふかふかの おはなで ひとやすみ',kind:'sit'},
+    gemclock: {name:'すいしょうの とけい',r:0.43,desc:'いまの じかんを おしえてくれる',kind:'decor'},
+    pocketboss: {name:'キリカブンの ぬいぐるみ',r:0.41,desc:'だいすきな 森のボスと あそぶ',kind:'play'},
     slide:     {name: 'すべりだい',     r: 1.05, desc: 'のぼって しゅーっと すべる', kind: 'play'},
     swing:     {name: 'ブランコ',       r: 1.0,  desc: 'ゆらゆら こぐ', kind: 'play'},
     trampoline:{name: 'トランポリン',   r: .95,  desc: 'ぴょんぴょん はねる', kind: 'play'},
@@ -25,7 +29,44 @@
     const wood = std('#d9a873'), woodD = std('#b98552');
     const favC = fav ? new T.Color(fav) : new T.Color('#ff9fb6');
     const pastel = (c) => std(new T.Color(c).lerp(new T.Color('#ffffff'), .25));
-    if (id === 'slide') {
+    if (['caplamp','gemclock','meadowmat','pocketboss'].includes(id)){
+      const {orb,box,gem,mesh,groupAt}=Wonders.kit(T,root);
+      if(id==='caplamp'){
+        orb('#95634b',0,.09,0,.33,.096,.33);
+        orb('#ffe4b9',0,.43,0,.183,.402,.183);
+        P.cap=orb('#e14c4d',0,.768,0,.43,.281,.43);
+        for(let i=0;i<8;i++)orb('#fff3b1',.33*Math.cos(i*.785),.929,.33*Math.sin(i*.785),.066,.042,.066);
+        P.light=Look.glow(T,'#ffca4e',2.33,.51);P.light.position.y=.83;root.add(P.light);
+        P.on=true;P.cap.material.emissive.set('#bc4f16');
+      }else if(id==='meadowmat'){
+        for(let i=0;i<9;i++)orb(i%3?'#ec92a9':'#ffc1b1',Math.cos(i*.698)*.39,.106,Math.sin(i*.698)*.39,.235,.097,.235);
+        orb('#ffd274',0,.141,0,.371,.124,.369);
+        for(let i=0;i<12;i++)orb('#fff3bd',Math.cos(i*.524)*.264,.225,Math.sin(i*.524)*.264,.028,.021,.028);
+      }else if(id==='gemclock'){
+        box('#605876',0,.107,0,.67,.214,.427);
+        gem('#60c3c6',0,.564,0,.478,.706,.279);
+        for(const i of [-1,1])gem('#b67ade',i*.234,.366,0,.179,.31,.179).rotation.z=-i*.4;
+        mesh(new T.TorusGeometry(.257,.027,7,24),'#d58c20',0,.63,.247);
+        mesh(new T.CircleGeometry(.26,28),'#fff0d4',0,.63,.25);
+        for(let i=0;i<12;i++)orb('#814e27',.217*Math.cos(i*.524),.63+.217*Math.sin(i*.524),.26,.014,.014,.014);
+        P.hour=groupAt(0,.63,.27);P.minute=groupAt(0,.63,.281);
+        box('#65412d',0,.061,0,.034,.129,.016,P.hour);
+        box('#3b8070',0,.086,0,.021,.18,.016,P.minute);
+        orb('#d0802b',0,.63,.3,.038,.038,.021);
+      }else{
+        const q=P.doll=groupAt(0,0,0);
+        orb('#855037',0,.34,0,.328,.331,.241,q);orb('#358463',0,.686,0,.36,.291,.286,q);
+        orb('#49303a',0,.653,.168,.269,.185,.154,q);
+        for(let i=0;i<7;i++)gem('#7cc245',(i-3)*.085,.882+Math.cos(i)*.023,.139,.101,.163,.097,q).rotation.z=(3-i)*.25;
+        gem('#ffc04e',0,.867,.274,.064,.106,.04,q);gem('#ffcf56',0,.333,.245,.095,.119,.049,q);
+        for(const d of [-1,1]){
+          orb('#9a653d',d*.261,.902,0,.074,.229,.072,q).rotation.z=-d*.55;
+          orb('!#ffe175',d*.095,.668,.315,.036,.052,.023,q);
+          orb('#be7c43',d*.292,.332,.128,.135,.157,.125,q);
+          orb('#bf7847',d*.138,.123,.131,.141,.116,.141,q);
+        }
+      }
+    } else if (id === 'slide') {
       // はしご(うしろ) → だい → すべる ところ(まえ)
       [-.32, .32].forEach(x => { const l = add(new T.CylinderGeometry(.05, .05, 1.35, 8), wood, x, .67, -1.0); l.rotation.x = .12; });
       for (let i = 0; i < 4; i++) { const r = add(new T.CylinderGeometry(.035, .035, .64, 6), woodD, 0, .25 + i * .28, -1.0 + Math.sin(.12) * (.25 + i * .28 - .67)); r.rotation.z = Math.PI / 2; }
@@ -112,7 +153,30 @@
     const h = ctx.h || 1, fx = ctx.fx || (() => {});
     let said = 0;
     const once = (k, fn) => { if (!(said & k)) { said |= k; fn(); } };
-    if (F.id === 'slide') {
+    if(F.id==='meadowmat'){
+      u.dur=5.1;u.exit=W(0,0,.9);
+      u.step=t=>{
+        const w=Math.min(1,t/.48,(u.dur-t)/.48);face(0);
+        R.position.copy(W(0,.247*w+.19*Math.sin(w*Math.PI),.91*(1-w)));
+        ctx.me.setState(w===1?'sit':'idle');
+        if(w===1)once(1,()=>{fx('say','ふかふか〜');fx('hearts',2);});
+      };
+    }else if(F.id==='caplamp'||F.id==='gemclock'||F.id==='pocketboss'){
+      u.dur=2.2;u.exit=W(0,0,.92);
+      u.step=t=>{
+        face(Math.PI);
+        once(1,()=>{
+          if(F.id==='caplamp'){
+            F.P.on=!F.P.on;F.P.light.visible=F.P.on;F.P.cap.material.emissiveIntensity=F.P.on?1:0;
+            fx('say',F.P.on?'ぽっ！':'おやすみ');fx('sound','pop');
+          }else if(F.id==='gemclock'){
+            const time=new Date();fx('say',time.getHours()+'じ '+time.getMinutes()+'ふん！');fx('sound','happy');
+          }else{ctx.me.doAct('happy');fx('hearts',3);fx('say','ぎゅ〜っ！');}
+        });
+        if(F.P.doll){F.P.doll.position.y=Math.abs(Math.sin(t*5))*.165;F.P.doll.rotation.z=.24*Math.sin(t*7);}
+      };
+      u.end=()=>{if(F.P.doll){F.P.doll.position.y=0;F.P.doll.rotation.z=0;}};
+    }else if (F.id === 'slide') {
       u.dur = 3.4; u.exit = W(0, 0, 1.9);
       u.step = (t) => {
         if (t < 1.3) { const k = ease(t / 1.3); R.position.copy(W(0, lerp(0, 1.2, k), lerp(-1.25, -.82, k))); face(0); ctx.me.setState('walk'); }
@@ -197,7 +261,7 @@
       u.step = (t) => {
         face(0);
         if (t < .45) { const k = ease(t / .45); R.position.copy(W(sx, Math.sin(k * Math.PI) * .25 + sy * k, lerp(.45, .02, k))); }
-        else if (t < 5.5) { R.position.copy(W(sx, sy, .02)); ctx.me.setState('idle'); once(1, () => fx('say', bud ? 'いっしょに ひとやすみ' : 'ふぅ〜', 1.8)); if (t > 3) once(2, () => fx('hearts', 1)); }
+        else if (t < 5.5) { R.position.copy(W(sx, sy, .02)); ctx.me.setState('sit'); once(1, () => fx('say', bud ? 'いっしょに ひとやすみ' : 'ふぅ〜', 1.8)); if (t > 3) once(2, () => fx('hearts', 1)); }
         else { const k = ease((t - 5.5) / .5); R.position.copy(W(sx, sy * (1 - k) + Math.sin(k * Math.PI) * .2, lerp(.02, .6, k))); }
         if (bud) { bud.root.position.copy(W(.36, .44, 0)); bud.root.rotation.y = yaw0; }
       };

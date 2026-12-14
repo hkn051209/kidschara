@@ -5,6 +5,8 @@
 (function (g) {
   const NEED = 3;
   const DEFS = {
+    usagi:{name:'はなうさぎ',likes:'berry',areas:['hana','hill'],help:'flower',h:.96,col:'#fff5df',helpTxt:'おはなを みつけて ときどき はなびらも くれる'},
+    ookami:{name:'こもりオオカミ',likes:'bigberry',mon:'ookami',chance:.34,help:'alert',h:.9,col:'#829ab4',helpTxt:'あいてが ちかづくと おしらせする'},
     // ひつじの子(クリーム色の もこもこ、黄色い お花の かんむり、ねむそうな目)
     sheep: {name: 'もこひつじ', likes: 'flower', help: 'heal', mon: 'sheep', col: '#fff3d6', chance: .35,
             helpTxt: 'ときどき ハートを 1つ もどしてくれる'},
@@ -98,9 +100,10 @@
       mesh.scale.set(sx, sy, sz);
       return mesh;
     };
+    const eyes=[];
     function face(y, z, width) {
       for (const side of [-1, 1]) {
-        blob(dark, side * width, y, z, .028, .038, .018);
+        eyes.push(blob(dark, side * width, y, z, .028, .038, .018));
         blob(cream, side * width - .007, y + .013, z + .013, .009, .009, .006);
         blob(pink, side * (width + .064), y - .05, z - .018, .042, .025, .016);
       }
@@ -108,7 +111,32 @@
       add(T, body, smile, dark, 0, y - .03, z + .008).rotation.z = Math.PI;
     }
 
-    if (kind === 'kinoko') {
+    if(kind==='usagi'||kind==='ookami'){
+      const rabbit=kind==='usagi';
+      blob(fur,0,.29,-.032,.221,.241,.193);
+      blob(cream,0,.24,.102,.141,.15,.082);
+      blob(fur,0,.565,.022,.282,.235,.236);
+      for(const d of [-1,1]){
+        if(rabbit){
+          blob(fur,d*.134,.851,-.025,.08,.256,.076).rotation.z=-d*.24;
+          blob(pink,d*.134,.859,.009,.053,.197,.055).rotation.z=-d*.24;
+        }else{
+          add(T,body,new T.ConeGeometry(.139,.276,6),fur,d*.161,.784,-.01).rotation.z=-d*.26;
+          add(T,body,new T.ConeGeometry(.082,.158,6),pink,d*.163,.806,.072).rotation.z=-d*.26;
+          blob(fur,d*.233,.478,.02,.115,.096,.13);
+        }
+        blob(fur,d*.124,.082,.085,.093,.078,.12);
+        blob(fur,d*.2,.314,.104,.072,.112,.082);
+      }
+      blob(cream,0,.487,.21,.126,.085,.067);
+      blob(rabbit?pink:dark,0,.539,.273,.033,.024,.019);
+      blob(fur,.143,.23,-.207,.105,rabbit?.103:.211,.109).rotation.z=-.6;
+      face(.57,.252,.11);
+      if(rabbit){
+        for(let j=0;j<5;j++)blob(pink,.187+.064*Math.cos(j*1.257),.733+.064*Math.sin(j*1.257),.155,.045,.045,.037);
+        blob(std(T,'#ffc447'),.187,.733,.175,.049,.049,.032);
+      }else blob(std(T,'#ea6040'),0,.366,0,.239,.057,.206);
+    }else if (kind === 'kinoko') {
       blob(cream, 0, .31, 0, .24, .25, .21);
       const cap = new T.SphereGeometry(.35, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2);
       add(T, body, cap, fur, 0, .45, 0).scale.y = .93;
@@ -148,7 +176,7 @@
       face(.522, .345, .106);
     }
 
-    return {root, body, eyes: [], legs: [], kind, h: DEFS[kind].h};
+    return {root, body, eyes, legs: [], kind, h: DEFS[kind].h};
   }
 
   // 森の あいての モデルから つくる子。モデルが まだ ない時は まるい かりの すがた(あとで つくりなおす)
@@ -173,41 +201,30 @@
   }
   // 1ぴきぶん。update(dt, t, moving) で ぴょこぴょこ うごく。hop() で よろこぶ
   function make(T, kind, kira) {
-    const plush = kind === 'kinoko' || kind === 'risu' || kind === 'mokodon';
+    const plush = kind==='usagi'||kind==='ookami'||kind === 'kinoko' || kind === 'risu' || kind === 'mokodon';
     const B = kind === 'drop' ? buildDrop(T) : kind === 'sheep' ? buildSheep(T) : plush ? buildPlush(T, kind) : buildMon(T, kind);
     if (kira) kiraize(T, B);
     B.hit = []; B.root.traverse(o => { if (o.isMesh) B.hit.push(o); });
-    if (kind === 'risu' && g.Scenery) {
-      const fallback = B.body.children.filter(child => child.isMesh);
-      g.Scenery.place(T, 'low-poly-squirrel', B.body, {height: B.h}).then(model => {
-        if (!model) return;
-        B.body.remove(...fallback);
-        B.hit.length = 0;
-        B.root.traverse(o => { if (o.isMesh) B.hit.push(o); });
-        if (kira) model.traverse(o => {
-          if (!o.isMesh) return;
-          const highlight = material => {
-            const copy = material.clone();
-            if (copy.emissive) { copy.emissive.set('#ffcf4a'); copy.emissiveIntensity = .35; }
-            return copy;
-          };
-          o.material = Array.isArray(o.material) ? o.material.map(highlight) : highlight(o.material);
-        });
-      });
-    }
-    let hopT = 0, blinkT = 2;
+    // リスもおともになったらどんぐりを抱く姿のまま。後から姿が変わらないようにする。
+    let hopT = 0, blinkT = 2, mv = 0;
     B.hop = () => { hopT = .7; };
     B.update = (dt, t, moving) => {
       const b = B.body;
       if (hopT > 0) hopT -= dt;
       const hop = hopT > 0 ? Math.abs(Math.sin((.7 - hopT) / .7 * Math.PI * 2)) * .35 : 0;
-      const step = moving ? Math.abs(Math.sin(t * 9)) * .12 : 0;
+      // あるく うごきは すこしずつ まぜる(とまった しゅんかんに ぴょこっと もどらないように)
+      mv += ((moving ? 1 : 0) - mv) * Math.min(1, (dt || 0) * 7);
+      const step = Math.abs(Math.sin(t * 9)) * .12 * mv;
       b.position.y = hop + step;
-      const sq = kind === 'drop' ? .06 * Math.sin(t * (moving ? 9 : 3)) : .03 * Math.sin(t * 2.4);
+      const sq = kind === 'drop' ? .06 * Math.sin(t * (3 + 6 * mv)) : .03 * Math.sin(t * 2.4);
       b.scale.set(1 + sq, 1 - sq, 1 + sq);
-      b.rotation.z = moving ? .1 * Math.sin(t * 9) : .04 * Math.sin(t * 1.3);
-      B.legs.forEach((l, i) => { l.position.y = .1 + (moving ? .04 * Math.max(0, Math.sin(t * 9 + i * Math.PI)) : 0); });
+      b.rotation.z = .1 * Math.sin(t * 9) * mv + .04 * Math.sin(t * 1.3) * (1 - mv);
+      B.legs.forEach((l, i) => { l.position.y = .1 + .04 * Math.max(0, Math.sin(t * 9 + i * Math.PI)) * mv; });
       if (B.kiraStars) B.kiraStars.rotation.y = t * 2.5;
+      if(plush){
+        blinkT-=dt;if(blinkT<-.12)blinkT=2+Math.random()*3;
+        B.eyes.forEach(e=>e.scale.y=blinkT<0?.005:.038);
+      }
       if (kind === 'drop') { blinkT -= dt; const bl = blinkT < 0 ? .15 : 1; if (blinkT < -.12) blinkT = 2 + Math.random() * 3; B.eyes.forEach(e => { e.scale.y = bl; }); }
     };
     return B;

@@ -55,6 +55,10 @@
     buki6:    {name: 'ほのおの ぶき',    kind: 'equip', slot: 'ぶき', atk: 2},
     fuku4:    {name: 'ほのおの よろい',  kind: 'equip', slot: 'ふく', hp: 4},
     // かぐ・あそびどうぐ(へやに おける。かたちは furniture.js)
+    caplamp: {name:'きのこの ランプ',kind:'furn'},
+    meadowmat: {name:'おはなの ラグ',kind:'furn'},
+    gemclock: {name:'すいしょうの とけい',kind:'furn'},
+    pocketboss: {name:'キリカブンの ぬいぐるみ',kind:'furn'},
     slide:      {name: 'すべりだい',     kind: 'furn'},
     swing:      {name: 'ブランコ',       kind: 'furn'},
     trampoline: {name: 'トランポリン',   kind: 'furn'},
@@ -88,6 +92,10 @@
     buki6:    {need: {ryuuroko: 3, rainbow: 2, uroko: 2}, desc: 'こうげきが いちばん つよくなる', once: true},
     fuku4:    {need: {ryuuroko: 2, cloud: 2, kiba: 2},  desc: 'ハートが 4つ ふえる', once: true},
     // かぐ・あそびどうぐ(1つずつ)
+    caplamp: {need:{mushroom: 2, stone: 1},desc:'タッチで あかりを つけたり けしたり',once:true},
+    meadowmat: {need:{flower: 3, fluff: 1},desc:'ふかふかの おはなで ひとやすみ',once:true},
+    gemclock: {need:{stone: 3, donguri: 1},desc:'いまの じかんを おしえてくれる',once:true},
+    pocketboss: {need:{kiwood: 1, fur: 2},desc:'だいすきな 森のボスと あそぶ',once:true},
     slide:      {need: {kiwood: 2, donguri: 3}, desc: 'のぼって しゅーっと すべる', once: true},
     swing:      {need: {kiwood: 2, fur: 2},     desc: 'ゆらゆら こぐ', once: true},
     trampoline: {need: {fluff: 3, kasa: 2},     desc: 'ぴょんぴょん はねる', once: true},
@@ -220,7 +228,13 @@
       if (!s.wish || s.wish.day !== k) {
         let h = 0; for (const c of k + (s.born || 0)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
         const last = s.wish && s.wish.id, list = WISHES.filter(w => w.id !== last), w = list[h % list.length];
-        s.wish = {day: k, id: w.id, got: 0, done: false, gift: WISH_GIFTS[(h >> 4) % WISH_GIFTS.length], told: true};
+        s.wish = {day: k, id: w.id, got: 0, done: false, gift: WISH_GIFTS[(h >>> 4) % WISH_GIFTS.length], told: true};
+      }
+      // 古いセーブで符号付きのシフトによりごほうびが抜けたときも、達成回数は保つ。
+      if (!Array.isArray(s.wish.gift)) {
+        let h=0;
+        for (const c of k + (s.born || 0)) h=(h*31+c.charCodeAt(0))>>>0;
+        s.wish.gift=WISH_GIFTS[(h>>>4)%WISH_GIFTS.length];
       }
       return s.wish;
     },

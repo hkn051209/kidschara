@@ -41,7 +41,7 @@
   // 動かない部分を 色ごとに 1つに まとめる(タブレットで かるくするため)
   function mergeStatic(T, P) {
     const keep = new Set(), mark = o => o.traverse(c => keep.add(c));
-    [...P.legs, ...(P.arms || []), ...P.eyes, ...P.brows, ...P.dizzy].forEach(mark); if (P.stars) mark(P.stars);
+    [...P.legs, ...(P.arms || []), ...P.eyes, ...(P.cheeks||[]), ...P.brows, ...P.dizzy].forEach(mark); if (P.stars) mark(P.stars);
     P.body.updateMatrixWorld(true);
     const inv = new T.Matrix4().copy(P.body.matrixWorld).invert(), groups = new Map(), dead = [];
     P.body.traverse(o => {
@@ -63,6 +63,10 @@
   }
   function finishParts(T, P, face, eyeX, eyeY, eyeZ, eyeR, top) {
     P.dizzy = [-1, 1].map(s => { const r = P.add(new T.TorusGeometry(eyeR * .9, eyeR * .25, 6, 14), P.std('#1e1410'), s * eyeX, eyeY, eyeZ + .02, face); r.visible = false; return r; });
+    if(!P.cheeks)P.cheeks=[-1,1].map(side=>{
+      const c=P.add(new T.SphereGeometry(eyeR*1.3,10,7),P.std('#ff9585'),side*eyeX*1.35,eyeY-eyeR*1.51,eyeZ-.04,face);
+      c.scale.set(1.1,.75,.3);return c;
+    });
     P.stars = new T.Group(); P.stars.position.y = top; P.body.add(P.stars); P.stars.visible = false;
     for (let i = 0; i < 4; i++) P.add(new T.OctahedronGeometry(.1, 0), new T.MeshBasicMaterial({color: '#ffd84d'}), Math.cos(i * 1.57) * .55, 0, Math.sin(i * 1.57) * .55, P.stars);
     mergeStatic(T, P);
@@ -104,7 +108,7 @@
   }
 
   // ちびもこ(本人のデザイン): 茶色の もこもこ、クリーム色の かおと むね、小さな つの、たれ耳、葉っぱの かんむり、こげ茶の ひづめ
-  const CHIBI_COL = {fur: '#c8955f', cream: '#f6dcb6', horn: '#f5e3c4', hoof: '#7a4a2c', brow: '#5a3a24', cheek: '#f4a9a0', leaf: ['#7cc65a', '#62b04f']};
+  const CHIBI_COL = {fur: '#b75629', cream: '#ffe5bc', horn: '#ffc969', hoof: '#553439', brow: '#683122', cheek: '#ff807c', leaf: ['#148574', '#97c941']};
   function buildChibi(T, col = CHIBI_COL) {
     const P = monParts(T), {add, std} = P, fur = std(col.fur), cream = std(col.cream), hoof = std(col.hoof, .6);
     // からだ(あたまより すこし小さい たまご形、前に クリーム色の むね)
@@ -126,18 +130,31 @@
       add(new T.SphereGeometry(.25, 10, 8), cream, s * .27, -.05, .13, ear).scale.set(.95, .44, .25);
       const h = add(new T.ConeGeometry(.12, .3, 10), std(col.horn, .5), s * .3, .82, -.04, head); h.rotation.z = -s * .2; });
     leafRing(T, P, head, .5, .62, 15, .21, col.leaf);
+    // 双葉の耳飾り・木の実の首飾り。おとものモデルは別のまま。
+    const jewel=std('#e44b29'), sprout=std('#3b9553');
+    for(const x of [-1,1]){
+      const l=add(new T.SphereGeometry(.23,10,7),sprout,x*.14,.91,0,head);l.scale.set(1,.42,.47);l.rotation.z=x*.54;
+      add(new T.SphereGeometry(.095,9,7),jewel,x*.57,.4,.38,head);
+      add(new T.SphereGeometry(.065,9,7),std('#ffb640'),x*.47,.32,.41,head);
+      add(new T.SphereGeometry(.15,10,8),cream,x*.41,-.16,.42,head).scale.set(1.05,.8,.72);
+    }
+    add(new T.SphereGeometry(.14,12,9),std('#ffc33c'),0,.78,.61);
+    add(new T.SphereGeometry(.24,12,8),cream,0,1.25,-.95).scale.set(1,1.2,1);
     const face = new T.Group(); face.position.set(0, -.12, .42); head.add(face);
     add(new T.SphereGeometry(.5, 20, 14), cream, 0, -.02, -.08, face).scale.set(1.1, .92, .5);
-    P.eyes = [-1, 1].map(s => eye(T, P, face, s * .19, .07, .12, .09));
+    P.eyes = [-1, 1].map(s => eye(T, P, face, s * .209, .068, .15, .111));
     P.brows = [-1, 1].map(s => { const w = new T.Group(); w.position.set(s * .2, .27, .12); face.add(w); const b = add(new T.CapsuleGeometry(.026, .13, 3, 6), std(col.brow), 0, 0, 0, w); b.rotation.z = Math.PI / 2; return w; });
-    [-1, 1].forEach(s => add(new T.SphereGeometry(.085, 10, 8), std(col.cheek), s * .32, -.1, .1, face).scale.set(1.1, .75, .3));
+    P.cheeks=[-1,1].map(s=>{
+      const cheek=add(new T.SphereGeometry(.085,10,8),std(col.cheek),s*.32,-.1,.1,face);
+      cheek.scale.set(1.1,.75,.3);return cheek;
+    });
     const sm = add(new T.TorusGeometry(.065, .015, 4, 12, Math.PI), std(col.brow), 0, -.12, .15, face); sm.rotation.z = Math.PI;
     P.browBase = -.08;
     return finishParts(T, P, face, .19, .07, .12, .09, 2.8);
   }
   // モコドン(本人のデザイン): 大きな もこもこ、まがった 太い つの、葉っぱの かんむり、むすっと まゆ、茶色の はな、ふさの しっぽ
   function buildMoko(T) {
-    const P = monParts(T), {add, std} = P, fur = std('#c8955f'), cream = std('#f6dcb6'), hoof = std('#6e4228', .6), snout = std('#8a5634', .6), dark = std('#4a2c1c');
+    const P = monParts(T), {add, std} = P, fur = std('#764137'), cream = std('#ffd898'), hoof = std('#3a2831', .6), snout = std('#7b3930', .6), dark = std('#4a2c1c');
     fluff(T, P, fur, 0, 1.2, -.3, 1.1, .9, 1.2, 24, .4, undefined, true);
     [-1, 1].forEach(s => { for (let i = 0; i < 4; i++) add(new T.SphereGeometry(.36, 10, 8), fur, s * (.55 + i * .15), .6 + (i % 2) * .08, .7 - i * .5); });   // すその もこもこ
     add(new T.SphereGeometry(1, 16, 12), cream, 0, .62, -.2).scale.set(.75, .28, 1.05);   // おなか
@@ -154,53 +171,113 @@
       const pts = [[.34, .52, -.08], [.6, .66, -.08], [.78, .92, -.1], [.79, 1.18, -.1], [.66, 1.4, -.08]].map(([x, y, z]) => new T.Vector3(s * x, y, z)), rs = [.22, .21, .18, .14, .09, .03];
       for (let i = 0; i < pts.length - 1; i++) { seg(T, P, pts[i], pts[i + 1], rs[i], rs[i + 1], hornM, head); add(new T.SphereGeometry(rs[i + 1], 10, 8), hornM, pts[i + 1].x, pts[i + 1].y, pts[i + 1].z, head); }
       const ear = add(new T.SphereGeometry(.3, 12, 10), fur, s * .7, .12, .1, head); ear.scale.set(1, .62, .62); ear.rotation.z = s * -.2; });
-    leafRing(T, P, head, .52, .6, 15, .19, ['#7cc65a', '#62b04f']);
+    leafRing(T, P, head, .52, .6, 15, .19, ['#348763', '#91ba34']);
+    const pine=std('#12534b'), moss=std('#2d8863'), sun=std('#ffb126');
+    for(let i=0;i<13;i++){
+      const a=i*6.283/13;
+      const q=add(new T.OctahedronGeometry(1),i%2?pine:moss,Math.sin(a)*.92,
+        1.77+Math.cos(a)*.92,.78);
+      q.rotation.z=-a;q.scale.set(.36,.58,.26);
+    }
+    for(const side of [-1,1]){
+      const l=add(new T.TorusGeometry(.17,.036,6,16),sun,side*.76,.94,-.1,head);l.rotation.x=1.57;
+      for(let j=0;j<3;j++)add(new T.SphereGeometry(.07,9,6),j===2?sun:std('#e64529'),side*(.42+.09*j),.54+.05*(j%2),.39,head);
+    }
+    add(new T.OctahedronGeometry(.25),sun,0,.62,.63,head).scale.set(.75,1.3,.7);
+    add(new T.OctahedronGeometry(.15),pine,0,.62,.74,head).scale.set(.75,1.3,.7);
     const face = new T.Group(); face.position.set(0, -.04, .48); head.add(face);
     fluff(T, P, cream, 0, -.04, 0, .7, .66, .32, 16, .17, face, true);
     [-.34, -.12, .12, .34].forEach((x, i) => add(new T.SphereGeometry(.17, 9, 7), cream, x, -.64 - (i % 3 ? .06 : 0), .02, face));   // あごひげの もこもこ   // もこもこの クリーム色の かお
     add(new T.SphereGeometry(.17, 14, 10), snout, 0, -.1, .34, face).scale.set(1.4, 1, .8);
     [-1, 1].forEach(s => add(new T.SphereGeometry(.035, 8, 6), dark, s * .09, -.09, .47, face));
-    P.eyes = [-1, 1].map(s => eye(T, P, face, s * .25, .15, .31, .07));
+    P.eyes = [-1, 1].map(s => eye(T, P, face, s * .25, .15, .31, .103));
     P.brows = [-1, 1].map(s => { const w = new T.Group(); w.position.set(s * .26, .3, .31); face.add(w); add(new T.BoxGeometry(.2, .06, .05), dark, 0, 0, 0, w); return w; });
     const fr = add(new T.TorusGeometry(.06, .016, 4, 12, Math.PI), dark, 0, -.32, .32, face);   // へのじ口
     P.browBase = .3;
     return finishParts(T, P, face, .25, .15, .31, .07, 3.4);
   }
-  // キリカブン(本人のデザイン): 下が ひろい きりかぶ、たての 木のすじ、上に 年輪と 2まい葉の め、こげ茶の まるい かお、えだの うで、みじかい 足
+  // キリカブン。大樹のこぶし・鹿角のような枝・木の実をつけた葉のたてがみ。
+  // もとの手足・目・被弾の仕組みを残し、背中から見ても前後が分かる形に。
   function buildKiri(T) {
-    const P = monParts(T), {add, std} = P, bark = std('#9a5c36'), bark2 = std('#76432a'), leaf = std('#6fbf4a'), leaf2 = std('#8acb5c');
-    const H = 2.3, R1 = 1.0, R2 = 1.32, Y = 1.45, slope = Math.atan((R2 - R1) / H);
-    add(new T.CylinderGeometry(R1, R2, H, 28), bark, 0, Y, 0);
-    [[.75, .2], [1.25, .14], [1.75, .28], [2.3, .16], [2.75, .24], [3.2, .18], [3.6, .26], [4.05, .14], [4.5, .22], [5.0, .18], [5.45, .24]].forEach(([a, w]) => {
-      const gr = new T.Group(); gr.rotation.y = a; P.body.add(gr);
-      const st = add(new T.BoxGeometry(w, H * .98, .06), bark2, 0, Y, (R1 + R2) / 2 + .01, gr); st.rotation.x = -slope; });
-    add(new T.CylinderGeometry(R1 * .985, R1 * .985, .05, 28), std('#f2d4a4', .8), 0, Y + H / 2 + .01, 0);
-    [.3, .55, .8].forEach(r => { const t = add(new T.TorusGeometry(r, .02, 4, 28), std('#d8ad75'), 0, Y + H / 2 + .04, 0); t.rotation.x = Math.PI / 2; });
-    // 2まい葉の め
-    seg(T, P, new T.Vector3(0, Y + H / 2, 0), new T.Vector3(.02, Y + H / 2 + .75, 0), .1, .08, leaf);
-    [-1, 1].forEach(s => { const l = new T.Group(); l.position.set(0, Y + H / 2 + .74, 0); l.rotation.set(0, s * .3, s * .72); P.body.add(l);
-      const lg = new T.SphereGeometry(.5, 16, 10), lp = lg.attributes.position;   // さきが とがった 葉っぱ
-      for (let i = 0; i < lp.count; i++) { const x = lp.getX(i) / .5, k = 1 - Math.max(0, x) * .7 - Math.max(0, -x) * .15; lp.setY(i, lp.getY(i) * k); lp.setX(i, lp.getX(i) * (x > 0 ? 1 + x * .15 : 1)); }
-      lg.computeVertexNormals();
-      add(lg, s < 0 ? leaf : leaf2, s * .52, .04, 0, l).scale.set(s * 1.05, .66, .13); });
-    // かお: こげ茶の まるい ところに 白い目と にっこり口
-    const fy = 1.98, fr = R1 + (R2 - R1) * (1 - (fy - (Y - H / 2)) / H);
-    const face = new T.Group(); face.position.set(0, fy, fr - .02); face.rotation.x = -slope; P.body.add(face);
-    add(new T.SphereGeometry(.5, 20, 14), std('#5a3820', .7), 0, 0, 0, face).scale.set(1.42, 1.02, .16);
-    [-1, 1].forEach(s => add(new T.SphereGeometry(.2, 14, 10), std('#fff6e4', .4), s * .3, .1, .07, face).scale.set(.85, 1.05, .35));
-    P.eyes = [-1, 1].map(s => eye(T, P, face, s * .3, .08, .13, .1));
-    const sm = add(new T.TorusGeometry(.12, .026, 4, 14, Math.PI), std('#d9a46a'), 0, -.24, .09, face); sm.rotation.z = Math.PI;
-    P.brows = [];
-    // えだの うで(先が 3本に わかれる)
-    [-1, 1].forEach(s => { const a = new T.Group(); a.position.set(s * 1.12, 1.6, 0); P.body.add(a);
-      const v = (x, y) => new T.Vector3(s * x, y, 0), end = v(.58, -.62);
-      seg(T, P, v(-.12, .06), end, .25, .2, bark, a);
-      add(new T.SphereGeometry(.2, 10, 8), bark, end.x, end.y, 0, a);
-      [[.9, -.66, .12], [.68, -.98, .11], [.42, -.86, .1]].forEach(([x, y, r]) => { seg(T, P, end, v(x, y), .15, r, bark, a); add(new T.SphereGeometry(r, 9, 7), bark, s * x, y, 0, a); });   // まるい 3本ゆび
-      (P.arms = P.arms || []).push(a); });
-    // みじかい 足 2本
-    P.legs = [-1, 1].map(s => { const l = add(new T.SphereGeometry(.34, 14, 10), bark, s * .55, .22, .25); l.scale.set(1, .65, 1.25); return l; });
-    return finishParts(T, P, face, .3, .08, .13, .1, 3.7);
+    const P=monParts(T), {std,add}=P;
+    const oak=std('#76432d'), grain=std('#a65a34'), bark=std('#492f32'), faceInk=std('#2d2430');
+    const moss=std('#216255'),pine=std('#103e40'),lime=std('#86bd49'),jade=std('#409052');
+    const amber=std('#f19a36'), ivory=std('#ffdfa6'), berry=std('#e84c32');
+    const glint=new T.MeshBasicMaterial({color:'#ffdf72',toneMapped:false});
+    const v=(x,y,z)=>new T.Vector3(x,y,z);
+    const pebble=(m,x,y,z,a,b,c,parent=P.body)=>{
+      const q=add(new T.DodecahedronGeometry(1),m,x,y,z,parent);
+      q.scale.set(a,b,c);return q;
+    };
+    const blade=(m,x,y,z,a,b,c,turn,parent=P.body)=>{
+      const q=add(new T.OctahedronGeometry(1),m,x,y,z,parent);
+      q.rotation.z=turn;q.scale.set(a,b,c);return q;
+    };
+    // 幹と、上へ向かって広がる樹皮のよろい
+    add(new T.CylinderGeometry(1.05,.78,1.98,11),oak,0,1.65,0);
+    for(let i=0;i<13;i++){
+      const a=i*6.283/13;
+      const l=pebble([grain,bark,oak][i%3],.92*Math.sin(a),1.55,.92*Math.cos(a),.27,1.04,.2);
+      l.rotation.set(.12,a,.05,'YXZ');
+    }
+    for(let i=0;i<17;i++){
+      const a=i*6.283/17;
+      const q=blade([pine,jade,moss][i%3],1.04*Math.sin(a),1.67+.16*Math.cos(a*3),1.04*Math.cos(a),.35,.64,.22,.16);
+      q.rotation.set(-.58,a,.16,'YXZ');
+    }
+    pebble(pine,0,2.33,0,1.52,1.02,1.24);
+    pebble(bark,0,2.28,.69,1.22,.94,.64);
+    pebble(faceInk,0,2.26,.93,.96,.68,.48);
+    const face=new T.Group();face.position.set(0,2.27,1.35);P.body.add(face);
+    P.eyes=[];P.brows=[];P.legs=[];P.arms=[];
+    for(const side of [-1,1]){
+      const x=side;
+      const iris=add(new T.SphereGeometry(.153,12,9),glint,x*.34,.02,.008,face);
+      iris.scale.x=.82;iris.scale.z=.47;
+      add(new T.SphereGeometry(.069,10,8),faceInk,0,0,.14,iris);
+      add(new T.SphereGeometry(.04,8,5),new T.MeshBasicMaterial({color:0xffffff}),-.032,.055,.19,iris);
+      P.eyes.push(iris);
+      const brow=new T.Group();brow.position.set(x*.4,.215,.04); face.add(brow);
+      blade(moss,0,0,0,.43,.16,.17,0,brow);P.brows.push(brow);
+      blade(amber,x*.65,-.1,-.065,.07,.15,.05,-x*.4,face);
+      const points=[v(x*.72,2.75,.17),v(x*1.19,3.24,.15),v(x*1.45,3.85,.02)];
+      seg(T,P,points[0],points[1],.27,.17,oak);
+      seg(T,P,points[1],points[2],.17,.02,grain);
+      seg(T,P,points[1],v(x*1.71,3.52,.18),.14,.01,amber);
+      seg(T,P,v(x*.96,2.89,.14),v(x*.84,3.53,.16),.16,.02,grain);
+      for(let i=0;i<4;i++) {
+        const u=.27+.26*i;
+        blade([jade,lime,moss,jade][i],x*u,2.98-i*.12,.88-i*.07,.27,.51,.22,-x*(.54+i*.28));
+        pebble(i===1?amber:berry,x*(.56+i*.17),2.77-i*.068,1.02-i*.048,.11,.12,.115);
+      }
+      const arm=new T.Group();arm.position.set(x*1.23,2.21,0);P.body.add(arm);P.arms.push(arm);
+      seg(T,P,v(0,0,0),v(x*.55,-1.18,.33),.36,.47,grain,arm);
+      pebble(moss,0,-.06,0,.66,.56,.68,arm);
+      blade(lime,x*.15,.26,.05,.33,.56,.27,-x*.95,arm);
+      pebble(oak,x*.54,-1.06,.35,.62,.64,.68,arm);
+      for(let j=0;j<3;j++){
+        const k=pebble(j%2?oak:grain,x*(.29+.25*j),-1.18,.84,.17,.32,.24,arm);k.rotation.z=-.1*x;
+        blade(ivory,x*(.29+.25*j),-1.42,.91,.105,.19,.12,0,arm);
+      }
+      const leg=new T.Group();leg.position.set(x*.63,.42,.07);P.body.add(leg);P.legs.push(leg);
+      pebble(bark,0,.09,0,.54,.62,.55,leg);
+      pebble(oak,0,-.1,.26,.65,.39,.74,leg);
+      for(let i=-1;i<=1;i++)pebble(grain,i*.26,-.18,.83,.17,.2,.28,leg);
+    }
+    P.browBase=.15;
+    const smile=add(new T.TorusGeometry(.135,.026,5,12,Math.PI),ivory,0,-.16,.035,face);smile.rotation.z=Math.PI;
+    blade(amber,0,2.81,1.12,.19,.35,.14,0);blade(glint,0,2.82,1.22,.105,.22,.09,0);
+    blade(pine,0,1.21,1.22,.39,.55,.16,0);blade(amber,0,1.25,1.34,.26,.37,.115,0);
+    blade(glint,0,1.25,1.44,.15,.22,.07,0);
+    for(let i=0;i<10;i++){
+      const a=i*6.283/10;
+      pebble(i%2?moss:jade,Math.sin(a)*.72,2.99,Math.cos(a)*.6,.51,.31,.39);
+    }
+    add(new T.CylinderGeometry(.59,.65,.16,15),grain,0,3.18,0);
+    add(new T.CylinderGeometry(.52,.52,.025,15),ivory,0,3.275,0);
+    seg(T,P,v(0,3.26,0),v(0,3.73,0),.06,.045,moss);
+    for(const x of [-1,1])pebble(x<0?lime:jade,x*.23,3.78,0,.33,.13,.16).rotation.z=x*.55;
+    return finishParts(T,P,face,.34,.02,.06,.15,4.2);
   }
   // キラもこ: きんいろの ちびもこ。たまにしか いない。にげあしが はやい
   function buildKira(T) {
@@ -234,7 +311,7 @@
                 roar: 'ぷるん', drops: [['berry', 1], ['stone', 1, .5], ['fluff', 1, .3]], respawn: [45, 8 * 60]},
     // Polyfork の モデル(CC BY 4.0)。tools/polyfork_slim.py で 色を やわらかく + かるく したもの。表記は メニューの「つかった そざい」と LICENSES.md
     // anim: モデルに ある Idle/Walk/Run の うごきを つかう。shot: 「なげる」で とばす たまの 色
-    ookami:    {name: 'もりオオカミ', sub: 'もりの かりうど',    hp: 300, r: .75, cy: .6,  speed: 2.5, moves: ['tackle', 'charge'], aggro: 7.5,
+    ookami:    {name: 'もりオオカミ', recruit:'ookami', sub: 'もりの かりうど',    hp: 300, r: .75, cy: .6,  speed: 2.5, moves: ['tackle', 'charge'], aggro: 7.5,
                 model: {src: 'polyfork/wolf-base.model.json', height: 1.15, anim: true}, color: '#c9c2b8',
                 roar: 'ワオーン！', drops: [['kiba', 1], ['fur', 2], ['horn', 1, .3]], respawn: [90, 20 * 60]},
     shika:     {name: 'ひかりじか',   sub: 'いずみの まもり',    hp: 520, r: 1,   cy: 1.1, speed: 2.1, moves: ['charge', 'jump'], jumpR: 2.8, aggro: 6,
@@ -255,7 +332,7 @@
   };
   function otoParts(T, k) {   // otomo.js の 形を あいてとして つかう
     const P = monParts(T), B = g.Otomo ? g.Otomo.make(T, k) : null;
-    if (B) P.body.add(B.root); else P.add(new T.SphereGeometry(.45, 16, 12), P.std('#cfe8f0'), 0, .45, 0);
+    if (B) {P.body.add(B.root);P.eyes=B.eyes||[];} else P.add(new T.SphereGeometry(.45, 16, 12), P.std('#cfe8f0'), 0, .45, 0);
     P.stars = new T.Group(); P.stars.position.y = 1.1; P.body.add(P.stars); P.stars.visible = false;
     for (let i = 0; i < 5; i++) P.add(new T.OctahedronGeometry(.08, 0), new T.MeshBasicMaterial({color: '#ffd84d'}), Math.cos(i * 1.26) * .4, 0, Math.sin(i * 1.26) * .4, P.stars);
     mergeStatic(T, P);   // ひつじの もこもこ玉は 数が おおいので 1つに まとめる(タブレットで かるく)
@@ -395,15 +472,47 @@
     const add = (geo, mat, x, y, z, p = grp) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); p.add(m); return m; };
     const flat = (m) => { m.rotation.x = -Math.PI / 2; m.userData.noLine = true; return m; };
     const glowAt = (p, col, size, op, x, y, z) => { if (!Look) return null; const s = Look.glow(T, col, size, op); s.position.set(x, y, z); p.add(s); return s; };
-    flat(add(new T.CircleGeometry(95, 48), std('#79ad57'), 0, 0, 0));
-    AREAS.forEach((a, i) => flat(add(new T.CircleGeometry(a.r + .5, 40), std(a.col), a.x, .004 + i * .0005, a.z)));
-    PATHS.forEach(([ax, az, bx, bz, w], i) => {
-      const L = Math.hypot(bx - ax, bz - az), m = flat(add(new T.PlaneGeometry(w * 2 + .8, L), std('#e6c48f'), (ax + bx) / 2, .007 + i * .0003, (az + bz) / 2));
-      m.rotation.z = Math.atan2(bx - ax, bz - az);
+    // 地面: 緑の まだら(1色に しない)。広場は ふちを ぼかして 地面に なじませる。道は ふちを ぼかした 土の おび
+    const mot = Look && Look.mottle;
+    const gm = std(mot ? '#ffffff' : '#79ad57', 1); if (mot) { gm.map = Look.mottle(T, ['#6fa94f', '#84bb5e', '#9ccb74'], 256, 5); gm.map.repeat.set(26, 26); }
+    flat(add(new T.CircleGeometry(95, 48), gm, 0, 0, 0));
+    const rim = mot ? (() => { const N = 64, d = new Uint8Array(N * N * 4); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const r = Math.hypot(x - N / 2 + .5, y - N / 2 + .5) / (N / 2), a = Math.max(0, Math.min(1, (1 - r) / .22)), i = (y * N + x) * 4; d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = 255 * a * a * (3 - 2 * a); } const t = new T.DataTexture(d, N, N, T.RGBAFormat); t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; return t; })() : null;
+    AREAS.forEach((a, i) => {
+      const m = std(a.col); if (rim) Object.assign(m, {alphaMap: rim, transparent: true, opacity: .8, depthWrite: false});
+      const o = flat(add(new T.CircleGeometry(a.r + (rim ? 2 : .5), 40), m, a.x, .004 + i * .0005, a.z)); if (rim) o.renderOrder = 1;
     });
+    PATHS.forEach(([ax, az, bx, bz, w], i) => {
+      const L = Math.hypot(bx - ax, bz - az), pm = std('#dcbb88', 1);
+      if (mot) { Object.assign(pm, {map: Look.edgeTex(T).clone(), transparent: true, depthWrite: false}); pm.map.needsUpdate = true; pm.map.repeat.set(1, L / 2); }
+      const m = flat(add(new T.PlaneGeometry(w * 2 + (mot ? 1.4 : .8), L + (mot ? 1 : 0)), pm, (ax + bx) / 2, .007 + i * .0003, (az + bz) / 2));
+      m.rotation.z = Math.atan2(bx - ax, bz - az); if (mot) m.renderOrder = 2;
+    });
+    const fallback = grp.children.slice();
     const waterMat = () => new T.MeshStandardMaterial({color: '#7cc6fe', roughness: .2, metalness: .1, emissive: '#4aa3df', emissiveIntensity: .15});
     // かわ と はし
     const river = flat(add(new T.PlaneGeometry(3.2, 30), waterMat(), 28, .02, -3)); river.rotation.z = .25;
+    // 水の底は道もうっすら見える。光の線は1枚の平面で流す。
+    river.material=new T.ShaderMaterial({transparent:true,depthWrite:false,
+      uniforms:{clock:{value:0},sun:{value:1}},
+      vertexShader:'varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:`
+        varying vec2 st;uniform float clock,sun;
+        void main(){
+          float x=st.x,y=st.y*9.;
+          float v=sin(31.*y+5.*x+clock*1.8)*sin(15.*x+cos(13.*y+clock)+clock*.7);
+          float bank=smoothstep(.22,.53,abs(x-.5)+.028*sin(9.*y+clock));
+          vec3 water=mix(vec3(.075,.624,.777),vec3(.56,.944,.866),bank);
+          // 岸の映りこみと、すれ違うさざ波の短いきらめき。反射用の別カメラは使わない。
+          float meander=.06*sin(7.*y+clock*.55)+.021*v;
+          float leaf=bank*smoothstep(.02,.59,cos(6.5*y+x*4.+meander*9.));
+          water=mix(water,vec3(.12,.53,.52),leaf*.44);
+          float glint=sin(67.*y-2.*clock+sin(7.*x+clock)+v*.86);
+          float ribbon=1.-smoothstep(.018,.21,abs(x-.45+meander));
+          water+=vec3(.26,.24,.16)*smoothstep(.71,.91,v)
+                +vec3(.63,.51,.33)*ribbon*smoothstep(.84,.995,glint);
+          gl_FragColor=vec4(water*sun,.81+bank*.1);
+        }`});
+    river.renderOrder=2;
     // はしは かわの まんなかに おいて、かわの はばより ながく(りょうがわの きしに のる)
     const bridge = new T.Group(); bridge.position.set(27.81, 0, -3.75); bridge.rotation.y = Math.atan2(5, -1.4); grp.add(bridge);
     for (let i = 0; i < 9; i++) add(new T.BoxGeometry(2.6, .12, .5), std('#b07a4a', .9), 0, .12 + Math.sin((i / 8) * Math.PI) * .18, (i - 4) * .55, bridge);
@@ -417,6 +526,7 @@
     for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28; const r = add(new T.DodecahedronGeometry(.32, 0), std('#c7c2b8', .9), SPRING.x + Math.cos(a) * 2, .14, SPRING.z + Math.sin(a) * 2); r.scale.y = .6; }
     const springGlow = glowAt(grp, '#9ff3ff', 6, .45, SPRING.x, .8, SPRING.z);
     // 木のかべ: 歩けないところで、道や広場のそばだけ(まとめて描くので かるい)
+    const oldTreeStart=grp.children.length;
     const pts = [];
     const step = lite ? 3.3 : 2.4;   // かるくする時は 木を へらす
     for (let x = -64; x <= 64; x += step) for (let z = -74; z <= 58; z += step) {
@@ -425,9 +535,11 @@
       const o = inside(jx, jz, 0, true).out;
       if (o > .8 && o < 7.5) pts.push([jx, jz, 1 + ((x * 7 + z * 3) % 5 + 5) % 5 * .12, o]);
     }
+    // きのこのもり・おくのもり は ふちの 木を こく(歩けない所だけ)
+    ['shroom', 'deep'].forEach(id => { const a = AREAS.find(q => q.id === id), n = lite ? 8 : 18; for (let i = 0; i < n; i++) { const an = (i + .5) / n * 6.283, d = a.r + 1.5 + (i % 3) * .55; const x = a.x + Math.cos(an) * d, z = a.z + Math.sin(an) * d, o = inside(x, z, 0, true).out; if (o > 1.1 && o < 7.5) pts.push([x, z, 1.05 + (i % 4) * .1, o]); } });
     // もりの そざい(00GameDevs): 道に ちかい 木を 絵本みたいな 木に する。うしろの 木は かるい まるい木の まま
     const FG = g.ForestGlue, fk = new T.Group(); fk.userData.noLine = true;
-    const camBlock = [fk];   // カメラが 木の 中に はいらないように(視点で つかう)
+    const paintedTrees=pts.slice(), camBlock = [fk];   // カメラが 木の 中に はいらないように(視点で つかう)
     const fkOn = !!(FG && FG.has(['round-tree', 'pine-tree']));
     if (fkOn) {
       const cand = pts.map((p, i) => i).filter(i => pts[i][3] < 2.6), want = Math.min(cand.length, lite ? 28 : 64), take = new Set();
@@ -436,16 +548,21 @@
       const rt = [], pn = [];
       pts.forEach(([x, z, s], i) => { if (!take.has(i)) return; const h = Math.abs(Math.sin(x * 3.1 + z * 1.7)); const pine = AREAS.some(a => (a.id === 'deep' || a.id === 'spring' || a.id === 'kamearena') && Math.hypot(x - a.x, z - a.z) < a.r + 9) ? h > .3 : h > .78; (pine ? pn : rt).push([x, z, h * 6.28, (pine ? 1.55 : 1.45) * s]); });
       [['round-tree', rt], ['pine-tree', pn]].forEach(([id, L]) => { const o = FG.place(T, id, L); if (o) fk.add(o); });
+      fallback.push(...fk.children);
       for (let i = pts.length - 1; i >= 0; i--) if (take.has(i)) pts.splice(i, 1);
     }
     const inst = (geo, mat, y, sy) => { const im = new T.InstancedMesh(geo, mat, pts.length), M4 = new T.Matrix4(), Q = new T.Quaternion(), S = new T.Vector3(); pts.forEach(([x, z, s], i) => { S.set(s, s * (sy || 1), s); M4.compose(new T.Vector3(x, y * s, z), Q, S); im.setMatrixAt(i, M4); }); grp.add(im); return im; };
     // ふとい みきと まるい葉っぱの かたまり(お手本の絵)
+    const UP = new T.Vector3(0, 1, 0);
     const instO = (geo, mat, ox, y, oz, sc) => { const im = new T.InstancedMesh(geo, mat, pts.length), M4 = new T.Matrix4(), Q = new T.Quaternion(), S = new T.Vector3();
-      pts.forEach(([x, z, s], i) => { const f = i % 2 ? 1 : -1, k = s * (sc || 1); S.set(k, k, k); M4.compose(new T.Vector3(x + ox * f * s, y * s, z + oz * f * s), Q, S); im.setMatrixAt(i, M4); }); grp.add(im); camBlock.push(im); return im; };
+      // 木ごとに 向き(ばらばら)と 大きさ(0.8〜1.3)を かえる(同じ 木は 同じ 値)
+      pts.forEach(([x, z, s0], i) => { const hz = Math.abs(Math.sin(x * 12.99 + z * 78.23)) * 43758.5 % 1, yaw = hz * 6.283, s = s0 * (.8 + (Math.abs(Math.sin(x * 3.7 - z * 9.1)) * 9999 % 1) * .5), f = i % 2 ? 1 : -1, k = s * (sc || 1);
+        Q.setFromAxisAngle(UP, yaw); S.set(k, k, k); const off = new T.Vector3(ox * f * s, 0, oz * f * s).applyAxisAngle(UP, yaw); M4.compose(new T.Vector3(x + off.x, y * s, z + off.z), Q, S); im.setMatrixAt(i, M4); }); im.frustumCulled = false; grp.add(im); camBlock.push(im); return im; };
     instO(new T.CylinderGeometry(.3, .46, 2.4, 8), std('#8a5a36', .9), 0, 1.2, 0);
     instO(new T.IcosahedronGeometry(1.5, 1), std('#86bf4c', .8), 0, 3.3, 0);
     instO(new T.IcosahedronGeometry(1.05, 1), std('#a3d35a', .8), .95, 3.9, .35);
     if (!lite) instO(new T.IcosahedronGeometry(1, 1), std('#73ad45', .8), -1, 2.9, -.4);
+    fallback.push(...grp.children.slice(oldTreeStart));
     // くさ: 広場の中に 小さな草の たば(まとめて1回で描く)。かるくする時は なし
     if (!lite) {
       const gp = []; let sd = 7;
@@ -454,8 +571,24 @@
       const gg = new T.ConeGeometry(.16, .5, 4); gg.translate(0, .25, 0);
       const im = new T.InstancedMesh(gg, std('#7fbf5f', .95), gp.length), M4 = new T.Matrix4(), Q = new T.Quaternion(), S = new T.Vector3(), E = new T.Euler();
       gp.forEach(([x, z, sc, ry], i) => { Q.setFromEuler(E.set(0, ry, 0)); S.set(sc, sc, sc); M4.compose(new T.Vector3(x, 0, z), Q, S); im.setMatrixAt(i, M4); });
-      im.userData.noLine = true; grp.add(im);
-      if (fkOn && FG.has(['grass-clump'])) { const L = []; gp.forEach(([x, z, sc, ry], i) => { if (i % 5 === 0 && Math.hypot(x, z - 32) > 8.6) L.push([x, z, ry, .38 + sc * .25]); }); const o = FG.place(T, 'grass-clump', L.slice(0, 130)); if (o) fk.add(o); }
+      im.userData.noLine = true; grp.add(im); fallback.push(im);
+      if (fkOn && FG.has(['grass-clump'])) {
+        const L = [];
+        gp.forEach(([x,z,sc,ry],i)=>{
+          if(i%5===0 && Math.hypot(x,z-32)>8.6) L.push([x,z,ry,.30+sc*.19]);
+        });
+        const o=FG.place(T,'grass-clump',L.slice(0,130));
+        if(o) {
+          // 草の根元は森の青緑、日を受ける先端は黄緑。草専用の材質のみ。
+          o.traverse(m=>{
+            const u=m.material && m.material.uniforms;
+            if(u && u.uPrimary && u.uSecondary && u.uAccent) {
+              u.uPrimary.value.set('#4d8527'); u.uSecondary.value.set('#0d432c'); u.uAccent.value.set('#e5b833');
+            }
+          });
+          fk.add(o);
+        }
+      }
       // はなばたけの 花(まとめて描く)
       const fp = []; for (let i = 0; i < 160; i++) { const r = Math.sqrt(rnd()) * 8.2, an = rnd() * 6.283; fp.push([22 + Math.cos(an) * r, 26 + Math.sin(an) * r, Math.floor(rnd() * 4)]); }
       const fcols = ['#ff8fb1', '#ffd166', '#a78bfa', '#ffffff'];
@@ -464,13 +597,11 @@
       if (fkOn && FG.has(['flower-clump'])) { const L = []; for (let i = 0; i < 34; i++) { const r = Math.sqrt(rnd()) * 8, an = rnd() * 6.283, x = 22 + Math.cos(an) * r, z = 26 + Math.sin(an) * r; if (!PATHS.some(sg => segInfo(x, z, sg).d < sg[4] + .4)) L.push([x, z, rnd() * 6.28, .5 + rnd() * .2]); } const o = FG.place(T, 'flower-clump', L); if (o) fk.add(o); }
     }
     // いわ
-    const fkRock = fkOn && FG.has(['angular-rock']), rockL = [];
     const rocks = [[-4, 14, .9], [7, 11, .7], [-22, -6, 1], [21, -6, .9], [-3, -24, 1.1], [5, -30, .9], [24, 30, .8], [-19, 30, 1], [44, -10, .9], [-41, -9, .8]].map(([x, z, r]) => {
-      if (fkRock) { rockL.push([x, z, x, r * 1.45, .55]); return {x, z, r: r * .95}; }
-      const m = add(new T.DodecahedronGeometry(r, 0), std('#b8b0a6', .9), x, r * .45, z); m.scale.y = .65; m.rotation.y = x; return {x, z, r: r * .95};
+      Wonders.moss(T,grp,x,z,r);
+      const m = add(new T.IcosahedronGeometry(r, 1), std('#8d9080', .96), x, r * .325, z); m.scale.set(.98,.494,.887);m.userData.noLine=true; m.rotation.y = x; return {x, z, r: r * .95};
     });
     [[-4, 35.2, 1.3], [-7, 31.2, 1.3], [-1.6, 35.6, .35], [-1.2, 31.4, .5], [5.2, 31.4, .5]].forEach(([x, z, r]) => rocks.push({x, z, r}));   // テント・かご・ベンチに ぶつかる
-    if (rockL.length) { const o = FG.place(T, 'angular-rock', rockL); if (o) fk.add(o); }
     // きのこのもりの 大きな きのこ(赤に 白いぽつぽつ)
     [[-31.5, 2, 1.3], [-27.5, 8.5, 1], [-12.5, -9.5, 1.2], [-9.6, -6, .8], [-30, -8.5, .9]].forEach(([x, z, k]) => {
       const mg = new T.Group(); mg.position.set(x, 0, z); mg.scale.setScalar(k); grp.add(mg);
@@ -516,14 +647,18 @@
       [-1, 1].forEach(e => { const c = add(new T.CircleGeometry(.34, 14), std('#ecc993', .9), e * 1.005, .5, 0, b); c.rotation.y = e * Math.PI / 2; });
       [-.6, .6].forEach(e => add(new T.BoxGeometry(.18, .22, .5), std('#9a6a3e'), e, .11, 0, b)); });
     // ランタン(夜に ひかる)
-    const lanterns = [[-1.5, 27], [5.5, 34], [-6.5, 31.5], [2.6, 24]].map(([x, z]) => {
+    const lanterns = [[-3.7, 27.8], [5.5, 34], [-6.5, 31.5], [3.1, 23.6]].map(([x, z]) => {
       const p = new T.Group(); p.position.set(x, 0, z); grp.add(p);
-      add(new T.CylinderGeometry(.05, .06, 1.7, 6), std('#6b4a33'), 0, .85, 0, p);
-      add(new T.BoxGeometry(.32, .05, .32), std('#6b4a33'), 0, 1.72, 0, p);
-      const lampM = new T.MeshBasicMaterial({color: '#ffe3a1'}); add(new T.BoxGeometry(.22, .28, .22), lampM, 0, 1.55, 0, p);
+      const bronze=std('#714223'),gold=std('#d88e38');
+      add(new T.CylinderGeometry(.048,.074,1.38,8),bronze,0,.69,0,p);
+      add(new T.CylinderGeometry(.17,.085,.12,8),gold,0,1.35,0,p);
+      const lampM = new T.MeshBasicMaterial({color:'#ffe3a1'});
+      add(new T.CylinderGeometry(.145,.105,.29,8),lampM,0,1.555,0,p);
+      add(new T.CylinderGeometry(.05,.22,.14,8),bronze,0,1.76,0,p);
+      add(new T.SphereGeometry(.057,8,6),gold,0,1.86,0,p);
       const fallback = p.children.slice();
       const glow = glowAt(p, '#ffd27a', 2.2, .25, 0, 1.55, 0);
-      if (g.Scenery && x === -1.5) {
+      if (g.Scenery && x === -3.7) {
         g.Scenery.place(T, 'lantern-post', p, {height: 2}).then(model => {
           if (model) p.remove(...fallback);
         });
@@ -536,8 +671,33 @@
     [[-6, 36.5], [-5.2, 37.3], [-1.5, 37.6]].forEach(([x, z], i) => { add(new T.CylinderGeometry(.06, .08, .22, 7), std('#f6ead6'), x, .11, z); add(new T.SphereGeometry(.17, 10, 6, 0, 6.29, 0, 1.6), std(['#e8584a', '#f2a65a', '#e8584a'][i], .5), x, .2, z); });
     [[4.5, 36], [6.2, 28], [-5.5, 27.5]].forEach(([x, z], k) => { for (let j = 0; j < 4; j++) { const a = j * 1.6 + k; add(new T.CylinderGeometry(.015, .015, .3, 4), std('#6aa84f'), x + Math.cos(a) * .25, .15, z + Math.sin(a) * .25).userData.noLine = true; add(new T.SphereGeometry(.08, 7, 5), std(['#ff8fb1', '#ffd166', '#a78bfa', '#ffffff'][(j + k) % 4], .5), x + Math.cos(a) * .25, .32, z + Math.sin(a) * .25); } });
     // かんばん
-    const sign = new T.Group(); sign.position.set(2.8, 0, 22); grp.add(sign);
-    add(new T.CylinderGeometry(.07, .07, 1.4, 6), std('#7d5636'), 0, .7, 0, sign); add(new T.BoxGeometry(1.1, .45, .08), std('#c99a62'), 0, 1.25, 0, sign);
+    const sign = new T.Group(); sign.position.set(2.78, 0, 22); grp.add(sign);
+    // 小さな道しるべ。板目・真鍮の留め具と明るい矢印を1枚の面に描く。
+    add(new T.CylinderGeometry(.066,.09,1.31,8),std('#623c22'),0,.655,0,sign);
+    const panel=document.createElement('canvas');panel.width=384;panel.height=192;
+    const pen=panel.getContext('2d');
+    const wood=pen.createLinearGradient(0,4,0,192);
+    wood.addColorStop(0,'#eaad56');wood.addColorStop(.2,'#ac6125');wood.addColorStop(1,'#683218');
+    pen.fillStyle=wood;pen.fillRect(0,0,384,192);
+    pen.lineWidth=4;
+    for(let j=0;j<12;j++){
+      const h=j*16;
+      pen.strokeStyle=j%2?'#ffce832b':'#52170449';
+      pen.beginPath();pen.moveTo(0,h);pen.bezierCurveTo(140,h-27,220,h+28,384,h-8);pen.stroke();
+    }
+    pen.strokeStyle='#e6a554';pen.lineWidth=6;pen.strokeRect(9,9,366,174);
+    for(const x of [36,348]) {
+      for(const [r,y,color] of [[13,98,'#572613'],[10,94,'#df8620'],[5,90,'#fff5a4']]){
+        pen.fillStyle=color;pen.beginPath();pen.arc(x,y,r,0,Math.PI*2);pen.fill();
+      }
+    }
+    pen.strokeStyle='#fffadd';pen.lineWidth=26;pen.lineCap='round';pen.lineJoin='round';
+    pen.shadowColor='#411e14';pen.shadowOffsetY=6;
+    pen.beginPath();pen.moveTo(132,98);pen.lineTo(192,44);pen.lineTo(252,98);pen.moveTo(192,48);pen.lineTo(192,149);pen.stroke();
+    const panelTex=new T.CanvasTexture(panel);panelTex.encoding=T.sRGBEncoding;
+    const plank=add(new T.BoxGeometry(1.05,.525,.1),std('#673a20'),0,1.23,.06,sign);
+    const mark=add(new T.PlaneGeometry(1.05,.525),new T.MeshBasicMaterial({map:panelTex,toneMapped:false}),0,0,.056,plank);
+    mark.userData.noLine=true;sign.rotation.y=-.21;sign.rotation.z=-.041;
     // いばらの とびら
     const gate = new T.Group(); gate.position.set(GATE.x, 0, GATE.z); grp.add(gate);
     for (let i = 0; i < 7; i++) { const v = add(new T.TorusGeometry(.5, .08, 6, 14), std('#5b7d3a'), (i - 3) * .7, .6 + (i % 2) * .4, 0, gate); v.rotation.y = i; const th = add(new T.ConeGeometry(.08, .3, 5), std('#c96b6b'), (i - 3) * .7, 1.1 + (i % 2) * .4, .1, gate); th.rotation.x = 1; }
@@ -567,14 +727,30 @@
     const spots = SPOTS.map(([k, ar, fx, fz], i) => {
       const o = new T.Group(); o.position.set(fx || 0, 0, fz || 0); grp.add(o);
       const col = {berry: '#e2465b', apple: '#e8503e', mushroom: '#e8584a', flower: '#ff8fb1', stone: '#9be7ff'}[k];
-      if (k === 'berry') { add(new T.SphereGeometry(.6, 12, 10), std('#4f9a52'), 0, .45, 0, o).scale.y = .8; for (let j = 0; j < 5; j++) add(new T.SphereGeometry(.09, 8, 6), std(col, .4), Math.cos(j * 1.3) * .45, .5 + (j % 2) * .2, Math.sin(j * 1.3) * .45, o); }
-      else if (k === 'apple') { add(new T.CylinderGeometry(.25, .35, 2, 8), std('#7d5636'), 0, 1, 0, o); add(new T.SphereGeometry(1.3, 14, 10), std('#5fae57'), 0, 2.6, 0, o); for (let j = 0; j < 4; j++) add(new T.SphereGeometry(.15, 10, 8), std(col, .4), Math.cos(j * 1.6) * 1.1, 2.2, Math.sin(j * 1.6) * 1.1, o); }
-      else if (k === 'mushroom') { add(new T.CylinderGeometry(.08, .1, .3, 8), std('#f6ead6'), 0, .15, 0, o); add(new T.SphereGeometry(.25, 12, 8, 0, 6.29, 0, 1.6), std(col, .5), 0, .3, 0, o); }
-      else if (k === 'flower') { for (let j = 0; j < 3; j++) { add(new T.CylinderGeometry(.02, .02, .4, 5), std('#6aa84f'), j * .15 - .15, .2, 0, o).userData.noLine = true; add(new T.SphereGeometry(.1, 8, 6), std(['#ff8fb1', '#ffd166', '#a78bfa'][j], .5), j * .15 - .15, .42, 0, o); } }
+      const crop=new T.Group();o.add(crop);
+      if(k==='berry'||k==='apple'){
+        if(k==='apple')add(new T.CylinderGeometry(.212,.323,2.42,9),std('#815039'),0,1.155,0,o);
+        Wonders.berries(T,o,crop,k==='apple');
+      }else if(k==='mushroom'){
+        const rows=[];
+        for(const [x,z,r] of [[0,0,1],[-.246,.164,.56],[.294,-.051,.65]]){
+          rows.push(['#f6ead6',x,.194*r,z,.09*r,.211*r,.088*r],[col,x,.358*r,z,.246*r,.164*r,.244*r]);
+          for(let j=0;j<5;j++)rows.push(['#fff2bd',x+.157*r*Math.sin(j*1.256),.473*r,z+.156*r*Math.cos(j*1.256),r*.047,r*.025,r*.042]);
+        }
+        Wonders.bunch(T,crop,rows);
+      }else if(k==='flower'){
+        const rows=[];
+        for(let i=0;i<3;i++){
+          const x=.261*(i-1),z=i===1?-.146:.037,y=i===1?.583:.402;
+          rows.push(['#468345',x,y*.5,z,.029,y*.54,.028],['#ffbe37',x,y,z,.084,.07,.081]);
+          for(let j=0;j<6;j++)rows.push([['#ff81a8','#fff4cd','#bd92e9'][i],x+.103*Math.sin(j*1.047),y-.033,z+.108*Math.cos(j*1.047),.076,.062,.077]);
+        }
+        Wonders.bunch(T,crop,rows);
+      }
       else if (k === 'stone') { const s = add(new T.OctahedronGeometry(.25, 0), new T.MeshStandardMaterial({color: col, roughness: .15, emissive: col, emissiveIntensity: .3}), 0, .3, 0, o); s.scale.y = 1.3; }
       const glow = add(new T.RingGeometry(.55, .75, 24), new T.MeshBasicMaterial({color: '#fff6b0', transparent: true, opacity: .5, depthWrite: false, side: T.DoubleSide}), 0, .03, 0, o); glow.rotation.x = -Math.PI / 2;
       const puff = glowAt(o, '#fff2a6', k === 'apple' ? 2.4 : 1.6, .3, 0, k === 'apple' ? 1.8 : .45, 0);
-      return {id: 's' + i, k, area: ar, fixed: fx != null, x: fx || 0, z: fz || 0, o, glow, puff, r: k === 'apple' ? 1.6 : 1.1};
+      return {id: 's' + i, k, area: ar, fixed: fx != null, x: fx || 0, z: fz || 0, o, crop, glow, puff, r: k === 'apple' ? 1.6 : 1.1};
     });
     // ---- 夜の ほたる・たき火の けむり・たき火の あかり(かるくする時は なし) ----
     let flies = null, smoke = [], fireLight = null;
@@ -589,8 +765,42 @@
     }
     // 見た目: アニメっぽい影と ふちの線
     if (Look) { Look.toonify(T, grp); if (!lite) Look.outline(T, grp, {thick: .03, minR: .12, inst: true}); }
+    // しぜんの そざい(FreeGame3DAssets, CC0): まるたの そばに きのこの むれ、きりかぶ・いわ・しだ(色は パステルに よせてある)。
+    // 歩けるところの外におく。絵が届くまでは元の木を使う。
+    if (g.Scenery) {
+      const nf = new T.Group(); nf.userData.noLine = true; grp.add(nf);
+      const put = (n, o) => g.Scenery.place(T, n, nf, o).then(m => { if (m && Look) Look.toonify(T, m); return m; });
+      let sd = 11; const nr = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+      const edge = (a, an, d) => [a.x + Math.cos(an) * (a.r + d), a.z + Math.sin(an) * (a.r + d)];
+      if (!lite) {
+        const sh = AREAS.find(q => q.id === 'shroom'), dp = AREAS.find(q => q.id === 'deep');
+        const ok = (x, z) => inside(x, z, 0, true).out > .35;
+        // きのこのもり: たおれた まるた 2本(ふちの すぐ そと)+ 内がわに きのこの むれ
+        [[2.4, 'nf_log', .32], [4.1, 'nf_log_hollow', .64]].forEach(([an, n, h]) => {   // まるたは よこに ながいので 高さで 大きさを きめる
+          const [x, z] = edge(sh, an, .9); if (!ok(x, z)) return;
+          put(n, {height: h, x, z, yaw: -an});
+          [[-.25, .4, .36], [.35, .5, .28], [.05, -.2, .3]].forEach(([da, dd, h]) => { const [mx, mz] = edge(sh, an + da * .12, dd - .2); put('nf_mushrooms', {height: h, x: mx, z: mz, yaw: nr() * 6.28}); });
+          const [fx, fz] = edge(sh, an + .14, 1.4); put('nf_fern', {height: .65, x: fx, z: fz, yaw: nr() * 6.28});
+        });
+        [[3.2, 'nf_stump_moss', .55], [5.3, 'nf_stump', .5]].forEach(([an, n, h]) => { const [x, z] = edge(sh, an, .8); if (!ok(x, z)) return; put(n, {height: h, x, z, yaw: nr() * 6.28}); const [mx, mz] = edge(sh, an + .07, .1); put('nf_flyagaric', {height: .3, x: mx, z: mz, yaw: nr() * 6.28}); });
+        // おくのもり: くぼみ まるた・こけの きりかぶ・大きな いわ・しだ
+        [[1, 'nf_log_hollow', {height: .62}], [2.3, 'nf_stump_moss', {height: .6}], [3.6, 'nf_rock_block', {height: 1.5}], [5.4, 'nf_log', {height: .3}]].forEach(([an, n, o]) => {
+          const [x, z] = edge(dp, an, 1); if (!ok(x, z)) return;
+          put(n, Object.assign({x, z, yaw: -an}, o));
+          const [mx, mz] = edge(dp, an + .08, .15); put(n === 'nf_rock_block' ? 'nf_fern' : 'nf_mushrooms', {height: n === 'nf_rock_block' ? .6 : .32, x: mx, z: mz, yaw: nr() * 6.28});
+        });
+        for (let i = 0; i < 8; i++) { const a = i % 2 ? sh : dp, [x, z] = edge(a, nr() * 6.283, .6 + nr() * .8); if (ok(x, z)) put(i % 3 ? 'nf_fern' : 'nf_tussock', {height: .5 + nr() * .2, x, z, yaw: nr() * 6.28}); }
+        // かわべりの 小いし
+        const rv = AREAS.find(q => q.id === 'river');
+        [[.6, 'nf_rock_cobbles', 1.3], [5.6, 'nf_rock_oval', 1]].forEach(([an, n, w]) => { const [x, z] = edge(rv, an, .8); if (ok(x, z)) put(n, {width: w, x, z, yaw: an}); });
+      }
+    }
     if (fk.children.length) grp.add(fk);   // もりの そざいは 自分の 絵の かきかた なので トゥーンや ふちどりは しない
-    return {group: grp, camBlock, fk: fk.children.length ? fk : null, rocks, roots, komorebi, gate, fire, flame, flame2, fireGlow, fireLight, smoke, flies, lanterns, springGlow, spots, nooks, tent: {x: -5.5, z: 33}, start: {x: 0, z: 29}};
+    const book = g.StoryForest && g.StoryForest.create(T, {
+      parent:grp, lite, pts:paintedTrees, hide:fallback, areas:AREAS, paths:PATHS,
+      dist:segInfo, outside:(x,z)=>inside(x,z,0,true).out
+    });
+    return {group: grp, book, river, camBlock, fk: fk.children.length ? fk : null, rocks, roots, komorebi, gate, fire, flame, flame2, fireGlow, fireLight, smoke, flies, lanterns, springGlow, spots, nooks, tent: {x: -5.5, z: 33}, start: {x: 0, z: 28.25}};
   }
   // ---- うかぶ武器・まほうの玉 ----
   function buildWeapon(T, style, color, look) {
@@ -636,14 +846,28 @@
     const C = X.C; let styleId = STYLES[X.fight || C.fight] ? (X.fight || C.fight) : 'float_weapon', ST = STYLES[styleId];
     const store = X.store || {getItem: () => null, setItem() {}};
     let lite = store.getItem('kidschara.lite') === '1';
+    const effects=g.ForestEffects.create(T,scene,camera), grove=g.Wonders.woods(T,scene,camera);
+    const memory=X.journal.record;
     let world = buildWorld(T, lite); world.group.visible = false; scene.add(world.group);
     // ためし版だけの しらべる道具(あいての つよさ・カメラの きょり)。ほんばんでは いつも ふつう
     const dbgKey = 'kidschara.' + (X.C.id || 'x') + '.dbg';
     let dbg = {pow: 1, dist: 0, hour: -1, weather: -1, join: 0};
     if (X.C.trial) { try { Object.assign(dbg, JSON.parse(store.getItem(dbgKey) || '{}')); } catch (e) {} }
     const monLayer = new T.Group(); monLayer.visible = false; scene.add(monLayer);
-    const swoosh = new T.Mesh(new T.RingGeometry(.6, 1.25, 20, 1, Math.PI / 2 - 1.1, 2.2), new T.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide}));
+    // 両端を細くして少し反らせ、カメラが低いときも軌跡が読めるようにする。
+    function ribbon(r,w,off) {
+      const points=[],indices=[];
+      for(let i=0;i<=26;i++){
+        const f=i/26,a=.36+2.42*f+off,width=Math.sin(f*Math.PI)**.73*w;
+        for(const d of [r-width,r])points.push(Math.cos(a)*d,Math.sin(a)*d,(f-.5)*.48);
+        if(i<26){const b=i*2;indices.push(b,b+1,b+2,b+1,b+3,b+2);}
+      }
+      const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(points,3));geo.setIndex(indices);return geo;
+    }
+    const swoosh = new T.Mesh(ribbon(1.25,.414,0), new T.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide}));
     swoosh.rotation.x = -Math.PI / 2; const swG = new T.Group(); swG.add(swoosh); scene.add(swG);
+    const edge=new T.Mesh(ribbon(1.31,.095,-.04),new T.MeshBasicMaterial({color:0xffcd5b,transparent:true,depthWrite:false,opacity:0,side:T.DoubleSide}));
+    edge.rotation.x=-Math.PI/2;swG.add(edge);swG.visible=false;
     const aura = new T.Mesh(new T.RingGeometry(.5, .75, 28), new T.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide}));
     aura.rotation.x = -Math.PI / 2; scene.add(aura);
     // まもりの わ(まもりの わざの あいだ)と、おとなの わざ「ひかりの わ」
@@ -665,7 +889,7 @@
     const tmp = new T.Vector3(), tmp2 = new T.Vector3(), UP = new T.Vector3(0, 1, 0), q1 = new T.Quaternion();
     const warnMat = () => new T.MeshBasicMaterial({color: 0xff5a4e, transparent: true, opacity: .35, depthWrite: false, side: T.DoubleSide});
 
-    const camRay = new T.Raycaster(), camDir = new T.Vector3(); let camD = 7, camHit = 0, camN = 0;
+    const camRay = new T.Raycaster(), camDir = new T.Vector3(), framing = new T.Vector3(); let camD = 7, camHit = 0, camN = 0, combatLift = 0;
     const A = {active: false, lock: true, yaw: 0, pitch: .42, input: {x: 0, y: 0, cam: 0, camY: 0}, holdAtk: false, STYLES, ROLES, MONS, AREAS, style: styleId, target: null, speaker: null};
     let P = null, mons = [], roleId = 'power', trip = null, area = null, downT = 0, ending = false;
     const size = () => Care.SIZE[X.s().stage];
@@ -683,9 +907,10 @@
     A.setLite = function (v) {
       lite = !!v; store.setItem('kidschara.lite', lite ? '1' : '0');
       if (A.active) return;   // つぎの ぼうけんから
+      if (world.book) world.book.dispose();
       scene.remove(world.group); world = buildWorld(T, lite); world.group.visible = false; scene.add(world.group);
       if (lite && rain) { scene.remove(rain); rain = null; }
-      mons.forEach(m => { if (!m.gone) spawnMon(m); });
+      mons.forEach(m => { if (!m.gone && !g.Woodland) spawnMon(m); });
     };
     A.lite = () => lite;
     A.setStyle = function (id) {   // ためし版で たたかいかたを切りかえる時だけ(ふだんはキャラの設定どおり)
@@ -694,19 +919,48 @@
       W = buildWeapon(T, styleId, C.color, {weapon: C.weapon, shot: C.shot}); W.grp.visible = false; scene.add(W.grp); if (Look) Look.toonify(T, W.grp);
     };
 
+    // 敵だけに、葉陰の青と夕日色のふちをつける。ヒットの色とキラの発光は最後まで残す。
+    function forestFur(root) {
+      root.traverse(mesh=>{
+        if(!mesh.isMesh)return;
+        [].concat(mesh.material).forEach(mat=>{
+          if(!mat.isMeshToonMaterial || mat.userData.glow) return;
+          mat.onBeforeCompile=shader=>{
+            shader.fragmentShader=shader.fragmentShader.replace('#include <output_fragment>',`
+                float sunSide = dot(normalize(normal), normalize(vec3(.64,.8,.31)));
+                float rim = pow(1.0-clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.),2.6);
+                vec3 shade = mix(vec3(.47,.55,.72),vec3(1.16,1.03,.90),smoothstep(-.5,.78,sunSide));
+                outgoingLight=outgoingLight*shade + (diffuseColor.rgb+.05)*vec3(.58,.39,.15)*rim*smoothstep(-.1,.55,sunSide);
+                #include <output_fragment>
+              `);
+          };
+          mat.customProgramCacheKey=()=> 'forestFur1';
+        });
+      });
+    }
     // ---- モンスター1匹ぶん ----
     function spawnMon(m) {
       const D = m.def;
-      if (m.parts) { monLayer.remove(m.parts.root); if (m.parts.kit) m.parts.kit.dispose(); }
-      m.parts = D.big ? bigParts(T, D) : D.model ? smallParts(T, D) : D.build(T); m.stand = !!D.model && !D.proto; m.shrink = 1; if (D.scale) m.parts.root.scale.setScalar(D.scale); monLayer.add(m.parts.root);
-      if (Look) { const tz = Look.toonify(T, m.parts.root); m.parts.mats = m.parts.mats.map(x => tz.map.get(x) || x); if (!lite) Look.outline(T, m.parts.root, {thick: .035}); }
+      if (m.parts) { monLayer.remove(m.parts.root); if (m.parts.kit) m.parts.kit.dispose(); if(m.parts.release)m.parts.release(); }
+      // 画面に入るまで座標と行動だけで管理する。遠い広場の子は初回に作らない。
+      m.parts = g.Woodland ? (m.home?{waiting:true,root:new T.Group(),dizzy:[]}:g.Woodland.make(T,m.kind,D,lite)) : D.big ? bigParts(T, D) : D.model ? smallParts(T, D) : D.build(T); m.stand = !g.Woodland && !!D.model && !D.proto; m.shrink = 1; if (D.scale) m.parts.root.scale.setScalar(D.scale); monLayer.add(m.parts.root);
+      // 目が絵に描かれたモデルにも、怒った時だけ桃色のほっぺを重ねる。
+      if(!m.parts.cheeks&&m.parts.dizzy.length){
+        const pp=m.parts;
+        pp.puff=pp.dizzy.map(eye=>{
+          const pos=eye.position,r=eye.geometry.parameters.radius;
+          const c=pp.add(new T.SphereGeometry(r,10,6),pp.std('#ff9c8e'),pos.x*1.36,pos.y-r*1.28,pos.z,eye.parent);
+          c.visible=false;return c;
+        });
+      }
+      if (!g.Woodland && Look) { const tz = Look.toonify(T, m.parts.root); m.parts.mats = m.parts.mats.map(x => tz.map.get(x) || x); forestFur(m.parts.root); if (!lite) Look.outline(T, m.parts.root, {thick: .019, color:'#41272e'}); }
       // つよい すがた: いちど かった ボスは つぎから つよく なって まっている(かりの いらいの 星が ふえる)
       const strong = !!D.boss && !m.temp && (advData().wins[m.kind] || 0) > 0;
       const hp = D.hp * (strong ? 1.5 : 1) * (D.big && g.Net ? 1 + (D.hpPer || 0) * Math.max(0, g.Net.count() - 1) : 1);
       // キラの すがた(なかまに なる子だけ。とても まれ)
       const kira = !!D.recruit && !m.temp && Math.random() < (C.trial ? .08 : .04);
       Object.assign(m, {hp, max: hp, strong, kira, wearyDone: false, fedCd: 0, hinted: false, broke: false, partDmg: 0, weakSaid: false, rage: false, callT: 8, shellT: 10, saidF: false, st: 'wander', t: Math.random() * 2, pos: new T.Vector3(m.hx, 0, m.hz), dir: new T.Vector3(0, 0, 1), target: new T.Vector3(),
-        from: new T.Vector3(), y: 0, yaw: Math.random() * 6.28, spin: 0, flinch: 0, tiredDone: false, hitFlash: 0, sqx: 0, sqv: 0, slowT: 0, aggro: false, gone: false, far: false, wp: null, targets: []});
+        from: new T.Vector3(), y: 0, yaw: Math.random() * 6.28, spin: 0, flinch: 0, tiredDone: false, spinEyes:0, hitFlash: 0, sqx: 0, sqv: 0, slowT: 0, aggro: false, gone: false, far: false, wp: null, targets: []});
       m.parts.root.visible = true; m.shadow.visible = true;
     }
     // ---- 大ボスの からだ: モデルが あれば それ、なければ かりの すがた ----
@@ -752,7 +1006,9 @@
     // BossKit の モデル(じぶんで うごく。ほねは シェーダーの 中なので ふちの線は つけない)
     function kitOk(D) { return !!(D.kit && g.BossKit && g.BossKit[D.kit]); }
     function kitModel(T, P, D) {
-      const o = g.BossKit[D.kit].createGameObject();
+      // このドラゴンの シェーダーは 色を そのまま 出すので、作る時だけ 前の 色の きまりに する
+      const CM = T.ColorManagement, oldCM = CM ? CM.legacyMode : undefined; let o;
+      try { if (CM) CM.legacyMode = true; o = g.BossKit[D.kit].createGameObject(); } finally { if (CM) CM.legacyMode = oldCM; }
       if (lite && o.setQuality) o.setQuality('low');
       const b = o.modelBounds, H = D.height || 5, k = H / Math.max(b.max.y - b.min.y, 1e-6);
       const fit = new T.Group(); fit.add(o.group); fit.scale.setScalar(k); fit.position.y = -b.min.y * k; P.body.add(fit);
@@ -780,6 +1036,7 @@
     }
     // モデルを よむ(大ボスも ふつうの子も。ない時は かりの すがたの まま)
     function loadModel(k) {
+      if(g.Woodland)return;
       const D = MONS[k], spec = D.model;
       if (D.proto !== undefined) return; D.proto = null;
       if (!spec || typeof fetch !== 'function' || !T.GLTFLoader) return;
@@ -793,6 +1050,7 @@
     try { const os = g.Otomo && X.s().otomo; if (os && os.fr) Object.keys(os.fr).forEach(k => { const od = g.Otomo.DEFS[k]; if (od && MONS[od.mon] && MONS[od.mon].model) loadModel(od.mon); }); } catch (e) { /* よめなくても かりの すがたで あそべる */ }
     let nearT = 0;
     function loadNear(px, pz, rad) {
+      if(g.Woodland)return;
       mons.forEach(m => { if (MONS[m.kind] && MONS[m.kind].model && MONS[m.kind].proto === undefined && m.pos && Math.hypot(m.pos.x - px, m.pos.z - pz) < rad) loadModel(m.kind); });
       ARENAS.forEach(a => { const D = MONS[a.arena]; if (D && D.model && D.proto === undefined && Math.hypot(a.x - px, a.z - pz) < rad + a.r) loadModel(a.arena); });
     }
@@ -803,7 +1061,7 @@
       const ad = advData();
       ARENAS.forEach(a => {
         const D = MONS[a.arena];
-        a.closed = !((ad.wins[D.after] || 0) > 0 && (D.proto || kitOk(D) || C.trial));
+        a.closed = !((ad.wins[D.after] || 0) > 0 && (g.Woodland || D.proto || kitOk(D) || C.trial));
         const r = world.roots[a.id]; if (!r) return;
         if (!A.active) { r.visible = a.closed; r.scale.y = 1; }   // ぼうけんの はじめ
         else if (a.closed) { r.visible = true; r.scale.y = 1; }   // ぼうけん中に ひらいた時は update で ちぢんで きえる
@@ -815,7 +1073,7 @@
       mons = SPAWNS.map(([kind, areaId, x, z], i) => newMon(kind, AREAS.find(a => a.id === areaId), x, z, i));
     }
     function newMon(kind, home, x, z, i) {
-      const D = MONS[kind], sh = new T.Mesh(new T.CircleGeometry(1, 20), new T.MeshBasicMaterial({color: 0x2a1d14, transparent: true, opacity: .2, depthWrite: false}));
+      const D = MONS[kind], sh = new T.Mesh(new T.PlaneGeometry(2.98,2.98), new T.MeshBasicMaterial({map: Look.glowTex(T),color: 0x271622, transparent: true, opacity: .57, depthWrite: false}));
       sh.rotation.x = -Math.PI / 2; monLayer.add(sh);
       const mk = () => { const o = new T.Mesh(new T.RingGeometry(.12, 1, 32), warnMat()); o.rotation.x = -Math.PI / 2; o.visible = false; monLayer.add(o); return o; };
       const lane = new T.Mesh(new T.PlaneGeometry(1, 1), warnMat()); lane.rotation.x = -Math.PI / 2; const laneG = new T.Group(); laneG.add(lane); laneG.visible = false; monLayer.add(laneG);
@@ -857,7 +1115,7 @@
 
     // ---- おとも(森で 好きな食べものを あげると なかよくなる子 / なかまの子が ついてくる) ----
     const OT = g.Otomo;
-    let wild = [], bud = null;
+    let wild = [], bud = null, feedWild=null;
     function makeWild() {
       wild.forEach(w => monLayer.remove(w.B.root)); wild = [];
       if (!OT) return;
@@ -870,46 +1128,94 @@
         monLayer.add(B.root); wild.push({k, B, cd: 0, hint: false, gone: false});
       });
     }
-    function startBuddy() {
+    function startBuddy(welcome=false) {
       bud = null; if (!OT || !X.buddy) return;
       const od = OT.data(X.s()); if (!od.with) return;
       const B = X.buddy(od.with); if (!B) return;
       const p = me.root.position; B.root.position.set(p.x + 1, 0, p.z + 1.2); B.root.visible = true;
-      bud = {B, kind: od.with, helpT: 4}; cheerT = 0;
+      bud = {B, kind: od.with, helpT: 4, welcome:welcome?1.22:0}; cheerT = 0;
+      if(welcome){
+        const c=Math.cos(A.yaw),s=Math.sin(A.yaw);
+        B.root.position.set(p.x+1.12*c-.23*s,0,p.z-1.12*s-.23*c);
+        B.root.rotation.y=A.yaw-.23;B.hop();
+      }
     }
-    function wildStep(dt, t, p) {
-      for (const w of wild) {
-        if (w.gone) continue;
-        const B = w.B, r = B.root, dx = p.x - r.position.x, dz = p.z - r.position.z, d = Math.hypot(dx, dz);
-        r.visible = d < 50; if (!r.visible) continue;
-        B.update(dt, t, false);
-        if (d < 10 && !w.met) { w.met = true; meet('otomo:' + w.k); }
-        if (d < 7) { let dy = Math.atan2(dx, dz) - r.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); r.rotation.y += dy * Math.min(1, dt * 4); }
-        w.cd -= dt;
-        if (d > 2.3 || w.cd > 0 || ending || downT > 0) continue;
-        const D = OT.DEFS[w.k], s = X.s(), od = OT.data(s), head = tmp2.set(r.position.x, 1.1, r.position.z).clone();
-        if (s.bag[D.likes] > 0) {
-          s.bag[D.likes]--; od.fr[w.k] = (od.fr[w.k] || 0) + 1; w.cd = 2.2; B.hop(); X.hearts(2); Sound.happy();
-          const n = od.fr[w.k];
-          if (n >= OT.NEED) {
-            w.gone = true; monLayer.remove(r); trip.otomo = w.k;
-            X.banner(D.name + 'が なかまに なった！', 3); Sound.catch_(); me.doAct('happy');
-            if (!od.with) { od.with = w.k; startBuddy(); X.say('いっしょに いこう！', 2); }
-            else X.say('おうちで いっしょに あそぼうね', 2.2);
-          } else X.plus(X.itemName(D.likes) + 'を あげた なかよし ' + n + '/' + OT.NEED, head);
-        } else if (!w.hint) { w.hint = true; w.cd = 5; X.plus(X.itemName(D.likes) + 'が すきみたい', head); }
+    function wildStep(dt,t,p){
+      feedWild=null;
+      for(const w of wild){
+        if(w.gone)continue;
+        const r=w.B.root,dx=p.x-r.position.x,dz=p.z-r.position.z,d=Math.hypot(dx,dz);
+        r.visible=d<22;if(!r.visible)continue;
+        w.B.update(dt,t,false);w.cd-=dt;
+        if(d<9&&!w.met){w.met=true;meet('otomo:'+w.k);}
+        if(d<7){let dy=Math.atan2(dx,dz)-r.rotation.y;r.rotation.y+=Math.atan2(Math.sin(dy),Math.cos(dy))*Math.min(1,dt*4);}
+        if(d<2.65&&!ending&&downT<=0)feedWild=w;
+      }
+    }
+    // すきな食べ物は自動で消費しない。1回のタップで1つ渡す。
+    function feedSmall(w){
+      if(w.cd>0||w.gone||A.paused||!A.active||ending||P.hp<=0)return;
+      const s=X.s(),D=OT.DEFS[w.k],od=OT.data(s);
+      if(!Care.use(s,D.likes)){X.say(X.itemName(D.likes)+'を さがそう');return;}
+      trip.used[D.likes]=(trip.used[D.likes]||0)+1;
+      const n=od.fr[w.k]=(od.fr[w.k]||0)+1;
+      w.B.hop();w.cd=.68;X.hearts(2);Sound.happy();
+      if(n>=OT.NEED){
+        w.gone=true;if(od.with)effects.hop(w.B.root);else monLayer.remove(w.B.root);trip.otomo=w.k;feedWild=null;feedUi(null);
+        if(!od.with){od.with=w.k;startBuddy(true);}
+        effects.pop((od.with===w.k&&bud?bud.B.root:w.B.root).position,'friend',lite);
+        memory('friend',D.name+'と ともだちに なったよ');
+        X.banner(D.name+'が なかまに なった！',2.45);
+      }else X.say('なかよし '+n+'/'+OT.NEED,1.25);
+      X.save();
+    }
+    function fieldHelp(dt,p,b){
+      const d=OT.DEFS[b.kind],s=X.s(),r=b.B.root;
+      b.timer=(b.timer||0)+dt;
+      if(b.kind==='ookami'){
+        if(!b.warned&&mons.some(m=>alive(m)&&!m.aggro&&m.pos.distanceTo(p)<m.def.aggro+2.6)){
+          b.warned=8; b.B.hop();X.plus('くんくん… ちかくに いるよ！');Sound.pop();
+        }
+        if(b.warned)b.warned=Math.max(0,b.warned-dt);
+      }
+      if(b.kind==='kinoko'&&P.hp>0&&P.hp<=Math.ceil(P.max/2)&&!trip.cured){
+        P.hp++;trip.cured=true;b.B.hop();X.hearts(2);X.plus('きのこの おくすり ♥ +1');ui(true);
+      }
+      if(!trip.found&&b.timer>=5){
+        const want={usagi:'flower',risu:'berry',drop:'stone',mokodon:'donguri'}[b.kind];
+        const sp=want&&world.spots.find(q=>q.k===want&&q.glow.visible&&Math.hypot(q.x-p.x,q.z-p.z)<7);
+        if(want&&(sp||b.timer>17)){
+          const k=b.kind==='usagi'&&Math.random()<.23?'petal':want;
+          trip.found=true;Care.take(s,k);trip.items[k]=(trip.items[k]||0)+1;
+          b.B.hop();X.plus(d.name+'が '+X.itemName(k)+'を みっけ！');Sound.pick();X.save();
+          if(sp)X.sparks(7,new T.Vector3(sp.x,1,sp.z));
+        }
+      }
+      if(b.timer>21&&!trip.gift&&Journal.love(s,b.kind)>=3){
+        trip.gift=true;
+        const k=Journal.love(s,b.kind)>=5?'goldleaf':'fluff';
+        Care.take(s,k);trip.items[k]=(trip.items[k]||0)+1;
+        b.B.hop();memory('gift',d.name+'から '+X.itemName(k)+'を もらったよ');
+        X.plus('おみやげだよ！ '+X.itemName(k)+' +1');X.hearts(2);X.save();
       }
     }
     function buddyStep(dt, t, p) {
       if (!bud) return;
       const B = bud.B, r = B.root, yaw = me.root.rotation.y;
       const want = tmp.set(p.x - Math.sin(yaw) * 1.3 + Math.cos(yaw) * .9, 0, p.z - Math.cos(yaw) * 1.3 - Math.sin(yaw) * .9);
+      if(bud.welcome>0){
+        bud.welcome-=dt;
+        const c=Math.cos(A.yaw),s=Math.sin(A.yaw);
+        want.set(p.x+1.12*c-.23*s,0,p.z-1.12*s-.23*c);
+      }
       const dv = tmp2.copy(want).sub(r.position).setY(0), dd = dv.length(), moving = dd > .35;
       if (dd > 12) r.position.copy(want);
       else if (moving) { r.position.addScaledVector(dv.normalize(), Math.min(dd, (2.6 + dd * 1.8) * dt)); const fy = Math.atan2(dv.x, dv.z); let dy = fy - r.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); r.rotation.y += dy * Math.min(1, dt * 8); }
+      if(bud.welcome>0)r.rotation.y=A.yaw-.23;
       r.position.y = 0; keepIn(r.position, .3, true);
       B.update(dt, t, moving);
       const D = OT.DEFS[bud.kind];
+      if(P.hp>0&&!ending)fieldHelp(dt,p,bud);
       if (D.help === 'heal') {   // けがを している時だけ じかんが すすむ
         if (P.hp > 0 && P.hp < P.max) { bud.helpT -= dt; if (bud.helpT <= 0) { bud.helpT = 14; P.hp++; B.hop(); X.hearts(2); Sound.pop(); X.plus('ふわふわ〜 ハート +1', tmp2.set(r.position.x, 1.1, r.position.z).clone()); ui(true); } }
       } else if (D.help === 'slow') {   // きのこのこ: ねばねばの こな
@@ -950,6 +1256,8 @@
     function spotIn(a, pad, avoid) {   // 場所の中の あいている所
       for (let k = 0; k < 20; k++) {
         const r = Math.sqrt(rng()) * (a.r - pad), an = rng() * 6.283, x = a.x + Math.cos(an) * r, z = a.z + Math.sin(an) * r;
+        // 出発時にはカメラから見える道の中央をあける。
+        if(a.id==='camp' && Math.abs(x)<2.6 && z>24.5 && z<34.5)continue;
         if (inside(x, z, .6).out > 0 || world.rocks.some(c => Math.hypot(x - c.x, z - c.z) < c.r + 1)) continue;
         if (Math.hypot(x - world.fire.position.x, z - world.fire.position.z) < 2.4 || Math.hypot(x - world.tent.x, z - world.tent.z - 1.5) < 3) continue;
         if (Math.hypot(x - SPRING.x, z - SPRING.z) < 2.6 || avoid.some(q => Math.hypot(x - q[0], z - q[1]) < 2)) continue;
@@ -996,18 +1304,36 @@
       if (weather.id === 'cloud') { bg.lerp(grey, .3); fc.lerp(grey, .25); near *= .8; far *= .85; hi *= .88; si *= .55; }
       if (weather.id === 'rain') { bg.lerp(grey, .45); fc.lerp(grey, .4); near *= .55; far *= .7; hi *= .8; si *= .35; }
       if (weather.id === 'mist') { fc.lerp(white, S.night > .5 ? .15 : .45); bg.copy(fc); near = 3; far = S.night > .5 ? 20 : 26; si *= .6; }
+      if (world.book) {
+        const mist = new T.Color(S.night > .5 ? '#263e61' : S.night > .1 ? '#db987c' : S.name === 'あさ' ? '#add4bd' : '#80c9c4');
+        fc.lerp(mist,weather.id === 'mist' ? .42 : .94);
+        bg.lerp(mist,.62);
+        near = weather.id === 'mist' ? 3 : 6;
+        far = Math.min(far, weather.id === 'rain' ? 28 : weather.id === 'mist' ? 20 : lite ? 30 : 35);
+      }
       if (lite) far = Math.min(far, 44);
-      scene.background = bg; scene.fog = new T.Fog(fc, near, far);
-      if (X.hemi) { X.hemi.color.set(S.hs); X.hemi.groundColor.set(S.hg); X.hemi.intensity = hi; }
-      if (X.sun) { X.sun.color.set(S.sc); X.sun.intensity = si; X.sun.position.set(S.sp[0], S.sp[1], S.sp[2]); }
+      // 空は 上から 下への グラデーション(てんきの くもりは 上の 色にも まぜる)
+      const top = new T.Color(S.top || S.bg); if (weather.id === 'cloud') top.lerp(grey, .35); if (weather.id === 'rain') top.lerp(grey, .55); if (weather.id === 'mist') top.copy(fc);
+      if (Look.setSky) Look.setSky(T, top, bg, fc);
+      const fo = Look.outCol ? Look.outCol(T, fc) : fc; scene.background = fo; scene.fog = new T.Fog(fo, near, far);
+      // ACES で 明るく なるぶん 弱める(ADV_K)。太陽の 向きは main が ぜんぶの 場面で そろえる
+      const K = Look.ADV_K || 1;
+      if (X.hemi) { X.hemi.color.set(S.hs); X.hemi.groundColor.set(S.hg); X.hemi.intensity = hi * K; }
+      if (X.sun) { X.sun.color.set(S.sc); X.sun.intensity = si * K; }
+      if (world.book) {
+        world.book.light(scene.fog, S, weather.id);
+        // 遠い立体物が白抜きのシルエットになるのを防ぐ
+        scene.fog.color.copy(fc);
+        scene.fog.far=far*1.24;
+      }
       sky = S;
       const n = S.night, w = world;
       if (w.fireLight) w.fireLight.intensity = n * 2.2 + (weather.id === 'rain' ? .4 : 0);
       if (w.fireGlow) w.fireGlow.material.opacity = .35 + .4 * n;
       w.lanterns.forEach(l => { l.lamp.color.set(n > .2 ? '#ffd27a' : '#f3e2b8'); if (l.glow) { l.glow.material.opacity = .08 + .6 * n; l.glow.scale.setScalar(2.2 + 1.6 * n); } });
       if (w.springGlow) w.springGlow.material.opacity = .3 + .45 * n;
-      if (w.flies) w.flies.visible = n > .2 && weather.id !== 'rain';
-      if (w.komorebi) w.komorebi.forEach(k => { k.visible = n < .5 && weather.id === 'sun'; });
+      if (w.flies) w.flies.visible = (n > .2 || !!w.book) && weather.id !== 'rain';
+      if (w.komorebi) w.komorebi.forEach(k => { k.visible = !w.book && n < .5 && weather.id === 'sun'; });
       if (g.ForestGlue) { const d = new T.Color(1, 1, 1).lerp(new T.Color(.42, .48, .7), n); if (weather.id === 'cloud') d.multiplyScalar(.9); if (weather.id === 'rain') d.multiplyScalar(.8); g.ForestGlue.dim(d); }
       if (weather.id === 'rain') makeRain();
       if (rain) rain.visible = weather.id === 'rain';
@@ -1030,7 +1356,7 @@
       roleId = hasRole(role) ? role : 'power'; const ad = advData(); ad.role = roleId;
       ad.seen = ad.seen || {}; ad.chests = ad.chests || {}; ad.seen.camp = 1;
       if (!mons.length) makeMons();
-      mons = mons.filter(m => { if (!m.temp) return true; monLayer.remove(m.parts.root); [m.shadow, m.ring, m.laneG, ...m.small].forEach(o => monLayer.remove(o)); return false; });
+      mons = mons.filter(m => { if (!m.temp) return true; monLayer.remove(m.parts.root); if(m.parts.release)m.parts.release(); [m.shadow, m.ring, m.laneG, ...m.small].forEach(o => monLayer.remove(o)); return false; });
       shuffleTrip(); makeWild(); openArenas();
       { const q = me.root.position; loadNear(q.x, q.z, 40); nearT = 0; }
       const now = Date.now();
@@ -1044,16 +1370,21 @@
       trip = {items: {}, wins: [], firstWins: [], newPlaces: [], chests: 0, rare: false, weather: weather.name, met: [], used: {}, omaUsed: false, hunts: [], broke: [], strong: []}; area = null; downT = 0;
       const bk = G.on['ぶき']; W.grp.scale.setScalar((knows('ring') ? 1.25 : 1) * (1 + (bk ? +bk.slice(-1) : 0) * .06));   // いい ぶきほど すこし おおきい
       shield.visible = false; bigRing.visible = false; ringT = -1;
-      A.yaw = 0; A.pitch = .42; A.lock = true; A.holdAtk = false; A.target = null;
+      A.yaw = 0; A.pitch = .132; framing.set(0,0,0); combatLift = 0; camHit = 0; camD = 3.1 + 1.24 * size(); A.lock = true; A.holdAtk = false; A.target = null;
       [drops, bolts, acorns, pops, waves].forEach(L => { L.forEach(d => { if (d.m) scene.remove(d.m); }); L.length = 0; });
       W.grp.position.copy(anchor(tmp)); startBuddy();
+      const pages=Journal.state(X.s());pages.trips++;
+      grove.reset(pages.trips%3===1||rng()<.12,weather.id==='sun'&&(!pages.pages.stars||rng()<.48));
+      feedWild=null;
       X.say(weather.id === 'rain' ? 'あめだ〜 でも いくぞ！' : weather.id === 'mist' ? 'きりで まっしろ…！' : 'いくぞ〜！', 1.8); X.monSay('', 0);
       ui(true); mapOpen(false);
     };
     A.exit = function () {
+      if(bud&&trip.newPlaces.length+trip.wins.length+Object.keys(trip.items).length>0)Journal.bond(X.s(),bud.kind);
+      effects.clear();grove.root.visible=false;feedWild=null;feedM=null;feedUi(null);
       bud = null;
       A.active = false; A.paused = false; A.holdAtk = false; world.group.visible = false; monLayer.visible = false; W.grp.visible = false;
-      swoosh.material.opacity = 0; aura.material.opacity = 0; shield.visible = false; bigRing.visible = false; ringT = -1;
+      swoosh.material.opacity = 0; swG.visible=false; aura.material.opacity = 0; shield.visible = false; bigRing.visible = false; ringT = -1;
       [drops, bolts, acorns, pops, waves].forEach(L => { L.forEach(d => { if (d.m) scene.remove(d.m); if (d.ring) d.ring.visible = false; }); L.length = 0; });
       mons.forEach(m => { m.ring.visible = false; m.laneG.visible = false; m.small.forEach(r => { r.visible = false; }); });
       X.monSay('', 0); me.root.visible = true; stickEnd(); mapOpen(false);
@@ -1064,14 +1395,13 @@
       const t = A.target;
       return {pPos: [me.root.position.x, me.root.position.z], yaw: A.yaw, pHp: P.hp, pMax: P.max, lock: A.lock, role: roleId, style: styleId, skillCd: P.skillCd, guardT: P.guardT, met: trip.met.slice(), used: Object.assign({}, trip.used), omaUsed: trip.omaUsed, waza: WAZA.filter(w => knows(w.id)).map(w => w.id),
         area: area && area.id, gateOpen: gateOpen(), items: trip.items, wins: trip.wins.slice(), newPlaces: trip.newPlaces.slice(), chests: trip.chests, rare: trip.rare,
-        bigs: ARENAS.map(a => ({id: a.arena, open: !a.closed, stand: !MONS[a.arena].proto && !kitOk(MONS[a.arena])})),
+        bigs: ARENAS.map(a => ({id: a.arena, open: !a.closed, stand: !g.Woodland && !MONS[a.arena].proto && !kitOk(MONS[a.arena])})),
         gear: gear(), hunt: Care.hunt ? Care.hunt(X.s()) : null, strongs: mons.filter(q => q.strong).map(q => q.kind),
         weather: weather.id, phase: sky && sky.name, open: SIDES.filter(a => !a.closed).map(a => a.id), paused: !!A.paused,
         target: t ? {i: t.i, kind: t.kind, pos: [t.pos.x, t.pos.z], hp: t.hp, max: t.max, st: t.st} : null,
         mons: mons.map(m => ({kind: m.kind, st: m.st, strong: !!m.strong, broke: !!m.broke, yaw: +(m.yaw || 0).toFixed(2), hp: Math.round(m.hp), max: Math.round(m.max), gone: m.gone, away: !!m.away, aggro: m.aggro, home: m.home.id, pos: [+m.pos.x.toFixed(1), +m.pos.z.toFixed(1)]})),
         spots: world.spots.map(sp => ({k: sp.k, area: sp.area, x: +sp.x.toFixed(1), z: +sp.z.toFixed(1)})), nooks: Object.values(world.nooks).map(n => ({id: n.a.id, open: !n.a.closed, ready: n.ready, x: n.x, z: n.z}))};
     };
-    A.monHead = () => { const m = A.speaker || A.target; return m ? new T.Vector3(m.pos.x, m.y + m.def.cy * 2 + .5, m.pos.z) : me.root.position.clone(); };
     A._god = (v) => { P.god = v; };
     A._mons = () => mons; A._world = () => world;
     A._goto = (x, z) => { me.root.position.set(x, 0, z); };
@@ -1113,12 +1443,15 @@
       if (busy() || P.dodge || P.dodgeCd > 0) return;
       const mv = moveDir();
       const dir = mv.lengthSq() > .01 ? mv.normalize() : new T.Vector3(-Math.sin(me.root.rotation.y), 0, -Math.cos(me.root.rotation.y));
+      effects.pop(me.root.position,'step',lite,1,Math.atan2(dir.x,dir.z));
       P.dodge = {t: 0, dur: .38, dir}; P.atk = null; P.queue = false; P.dodgeCd = .55;
       me.root.rotation.y = Math.atan2(dir.x, dir.z); me.doAct('dodge', .38); Sound.whoosh();
     };
     A.skill = function () {
       if (busy() || P.skillCd > 0 || P.dodge) return;
       const R = ROLES[roleId]; P.skillCd = R.cd;
+      effects.burst(me.root.position,2.65,R.col,0,.55);
+      effects.pop(me.root.position,roleId,lite,.95+.17*size());
       aura.material.color.set(R.col); aura.material.opacity = .9; aura.scale.setScalar(1);
       if (roleId === 'power' && ST.skillShot) {   // まほうの 大きな 光の たま
         me.doAct('attack', .45); aimAt(14); const b = bolt(true); b.dmg = 30 * power();
@@ -1191,6 +1524,10 @@
       if (P.inv > 0 || P.dodge || ending || P.god || P.hp <= 0) return;
       if (P.guardT > 0) { P.inv = .5; X.plus('カキン！', tmp2.set(me.root.position.x, 1.4, me.root.position.z).clone()); Sound.tone(880, .12, 'square', .06, 1200); return; }
       const sv = X.s();
+      if(bud&&bud.kind==='sheep'&&!trip.shielded&&P.hp<=2){
+        trip.shielded=true;P.inv=1.65;bud.B.hop();effects.burst(me.root.position,1.6,'#9affef',5,.6);
+        X.plus('もこひつじが まもったよ！');Sound.happy();return;
+      }
       if (!trip.omaUsed && sv.bag.omamori > 0) {   // おまもり: 1かいの ぼうけんで いちど だけ
         trip.omaUsed = true; Care.use(sv, 'omamori'); trip.used.omamori = 1; P.inv = 1.3;
         X.banner('おまもりが まもってくれた！', 2.4); X.hearts(2); Sound.happy(); ui(true); return;
@@ -1202,7 +1539,9 @@
       if (P.hp <= 0) { downT = 2; A.holdAtk = false; }
       ui(true);
     }
-    function wake(m) { if (!m.aggro && alive(m)) { m.aggro = true; if (m.st === 'wander') setM(m, 'intro'); } }
+    function wake(m) { if (!m.aggro && alive(m)) { m.aggro = true; effects.greet(m,lite);
+        if(m.def.boss||m.kind==='mokodon'){Sound.noise(.4,.065,185);}
+        if (m.st === 'wander') setM(m, 'intro'); } }
     function hitMonster(m, dmg, at) {
       if (!alive(m)) return;
       wake(m);
@@ -1214,8 +1553,14 @@
       const D = m.def, sd = D.weak || D.part ? sideOf(m, at) : '', weak = !hard && sd === D.weak;
       if (weak) dmg *= 1.5;
       if (D.part && !m.broke && !hard && sd === D.part.side) m.partDmg += dmg;
-      m.hp = Math.max(0, m.hp - dmg); m.hitFlash = .16; m.sqv -= m.def.boss ? 2.5 : 4; m.flinch += dmg; A.target = m;
-      X.sparks(5, at || m.pos.clone().setY(m.def.cy + .3)); Sound.kick();
+      m.hp = Math.max(0, m.hp - dmg); m.hitFlash = .16; m.spinEyes=.38; m.sqv -= m.def.boss ? 2.5 : 4; m.flinch += dmg; A.target = m;
+      effects.burst(m.pos,D.r+.68,hard?'#a0ebff':weak?'#ffb32c':'#fff6aa',lite?0:2,D.cy);
+      // 当たった側に光を出す。大きな相手の胴体の奥に隠れないよう、外側に置く。
+      const contact=tmp2.copy(at||me.root.position).sub(m.pos).setY(0);
+      if(contact.lengthSq()<.001)contact.copy(camera.position).sub(m.pos).setY(0);
+      contact.normalize().multiplyScalar(D.r+.09).add(m.pos).setY(m.y+D.cy*.76);
+      effects.pop(contact,hard?'hard':weak?'weak':'hit',lite,Math.min(1.52,.85+D.r*.39));
+      Sound.kick();
       X.plus((weak ? 'じゃくてん ' : '') + Math.round(dmg), tmp2.set(m.pos.x, m.y + m.def.cy * 2, m.pos.z));
       if (hard) say(m, 'カチン！', .6);
       else if (weak && !m.weakSaid) { m.weakSaid = true; X.banner('じゃくてんに あたった！ ' + (D.weak === 'back' ? 'うしろ' : 'まえ') + 'が よわいみたい', 2.4); }
@@ -1254,9 +1599,16 @@
         const d = Math.hypot(p.x - m.pos.x, p.z - m.pos.z);
         if (d < m.def.r + 4 && d < nd) { near = m; nd = d; }
       }
-      feedM = near; feedUi(near);
+      feedM=near;
+      if(!near&&feedWild){
+        const D=OT.DEFS[feedWild.k],n=OT.data(X.s()).fr[feedWild.k]||0;
+        const b=$('feedBtn'),txt=X.itemName(D.likes)+'を あげる '+n+'/'+OT.NEED;
+        if(feedLbl!==txt){feedLbl=txt;b.textContent=txt;}
+        b.classList.toggle('none',!(X.s().bag[D.likes]>0));b.hidden=false;
+      }else feedUi(near);
     }
     A.feed = () => {
+      if(!feedM&&feedWild){feedSmall(feedWild);return;}
       const m = feedM; if (!m || m.st !== 'weary' || !alive(m) || m.fedCd > 0) return;
       {
         const k = m.def.recruit, OD = OT.DEFS[k], s = X.s(), head = tmp2.set(m.pos.x, m.def.cy * 2 + .4, m.pos.z).clone();
@@ -1271,12 +1623,19 @@
     function join(m) {
       const k = m.def.recruit, OD = OT.DEFS[k], od = OT.data(X.s()), ad = advData();
       od.fr[k] = OT.NEED; if (m.kira) od.kira[k] = 1; trip.otomo = k; if (m.kira) trip.kiraJoin = true; meet('otomo:' + k); meet(m.kind);
+      memory('friend',OD.name+'と ともだちに なったよ');
       ad.joined = ad.joined || {}; ad.joined[k] = (ad.joined[k] || 0) + 1;
       m.gone = true; m.parts.root.visible = false; m.shadow.visible = false; m.aggro = false; setM(m, 'wander');
       m.respawnAt = Date.now() + 1000 * m.def.respawn[fast() ? 0 : 1]; if (A.target === m) A.target = null;
-      X.banner((m.kira ? 'キラ' : '') + OD.name + 'が なかまに なった！', 3.2); Sound.catch_(); me.doAct('happy'); X.hearts(5); X.sparks(12, m.pos.clone().setY(.8));
-      if (!od.with || od.with === k) { od.with = k; startBuddy(); X.say('いっしょに いこう！', 2); }
-      else X.say('おうちで いっしょに あそぼうね', 2.2);
+      X.banner((m.kira ? 'キラ' : '') + OD.name + 'が なかまに なった！', 3.2); Sound.catch_(); me.doAct('happy'); X.hearts(2);
+      if (!od.with || od.with === k) { od.with = k; startBuddy(true); X.say('いっしょに いこう！', 2); }
+      else {
+        m.parts.dizzy.forEach(o=>o.visible=false);m.parts.eyes.forEach(o=>o.visible=true);m.parts.stars.visible=false;
+        if(m.parts.move){m.parts.move(0,0,false,false,true,0,false);m.parts.eyes.forEach(e=>e.scale.y=1);m.parts.body.position.y=0;m.parts.body.scale.setScalar(1);}
+        effects.hop(m.parts.root);X.say('おうちで いっしょに あそぼうね',2.2);
+      }
+      effects.pop((od.with===k&&bud?bud.B.root:m.parts.root).position,'friend',lite);
+      X.save();
     }
     function refuse(m) {
       say(m, 'ぷいっ', 1.4); setM(m, 'down'); m.respawnAt = Date.now() + 1000 * m.def.respawn[0]; if (A.target === m) A.target = null;
@@ -1299,6 +1658,7 @@
       const s = X.s(), give = (k, n) => { for (let i = 0; i < n; i++) { Care.take(s, k); spawnDrop(m, k, i); } trip.items[k] = (trip.items[k] || 0) + n; };
       m.def.drops.forEach(([k, n, p]) => { if (p == null || Math.random() < p + .15 * s.stage) give(k, n); });
       const ad = advData(); ad.wins[m.kind] = (ad.wins[m.kind] || 0) + 1; meet(m.kind);
+      if(m.def.boss||m.kind==='mokodon')memory('boss',m.def.name+'に かったよ！');
       if (m.kira) give('goldleaf', 2);
       if (m.strong) { ad.strong = ad.strong || {}; ad.strong[m.kind] = (ad.strong[m.kind] || 0) + 1; trip.strong.push(m.kind); if (m.def.mat) give(m.def.mat, 2); give('rainbow', 1); }
       trip.wins.push(m.kind); Care.ev(s, 'win:' + m.kind);
@@ -1369,6 +1729,8 @@
       if (!P.atk && !P.dodge && downT <= 0) me.setState(speed > 4 ? 'run' : speed > 0 ? 'walk' : 'idle');
       me.root.visible = !(P.inv > 0 && P.inv < 1.2 && Math.floor(P.inv * 12) % 2 === 0);
       swoosh.material.opacity = Math.max(0, swoosh.material.opacity - dt * 4);
+      swG.visible=swoosh.material.opacity>0;
+      if(swG.visible){edge.material.opacity=swoosh.material.opacity;swG.rotation.y+=dt*3.65;swG.scale.multiplyScalar(1+dt*1.46);}
       if (aura.material.opacity > 0) { aura.material.opacity = Math.max(0, aura.material.opacity - dt * 1.4); aura.position.set(p.x, .03, p.z); aura.scale.setScalar(aura.scale.x + dt * 4); }
       weaponStep(dt); boltStep(dt);
 
@@ -1376,27 +1738,32 @@
       const ar = areaAt(p.x, p.z);
       if (ar && ar !== area) {
         const first = !area, ad0 = advData(); area = ar;
-        if (!ad0.seen[ar.id] && !ar.side) { ad0.seen[ar.id] = 1; trip.newPlaces.push(ar.id); X.banner('はじめて きた！ ' + ar.name, 2.6); Sound.catch_(); if (me.boing) me.boing(3); }
+        if (!ad0.seen[ar.id] && !ar.side) { ad0.seen[ar.id] = 1; trip.newPlaces.push(ar.id); X.firstVisit(); Sound.catch_(); if (me.boing) me.boing(3); }
         else if (!first) X.banner(ar.name, 1.8);
-        hud();
+        hud();if(ar.id==='field')memory('walk');
       }
-      if (Math.hypot(p.x - world.fire.position.x, p.z - world.fire.position.z) < 3.2 && P.hp < P.max && P.hp > 0) { P.fireT = (P.fireT || 0) + dt; if (P.fireT > 1.2) { P.fireT = 0; P.hp++; X.hearts(1); Sound.pop(); ui(true); } }
+      if (Math.hypot(p.x - world.fire.position.x, p.z - world.fire.position.z) < 3.2 && P.hp < P.max && P.hp > 0) { P.fireT = (P.fireT || 0) + dt; if (P.fireT > 1.2) { P.fireT = 0; P.hp++; effects.pop(p,'heal',lite,.74); Sound.pop(); ui(true); } }
       const t = performance.now() / 1000;
+      if(world.book) world.book.update(dt,p,lite);
       if (world.fk && g.ForestGlue) g.ForestGlue.tick(dt);
       world.flame.scale.set(1, 1 + .15 * Math.sin(t * 13), 1); world.flame2.scale.set(1, 1 + .2 * Math.sin(t * 17 + 1), 1);
       fxStep(dt, t, p);
+      grove.update(dt,t,p,area&&area.id,sky.night,weather.id,lite,memory,()=>{
+        weather=WEATHER[0];applySky();if(rain)rain.visible=false;X.say('あっ、にじだ！');
+      });
+      effects.update(dt,lite);
       const ad = advData(), night = sky ? sky.night : 0;
       for (const sp of world.spots) {
-        const ok = (ad.spots[sp.id] || 0) <= now, near = Math.abs(p.x - sp.x) < 52 && Math.abs(p.z - sp.z) < 52;   // とおくの物は 描かない
+        const ok = (ad.spots[sp.id] || 0) <= now, near = Math.hypot(p.x-sp.x,p.z-sp.z)<23;   // とおくの物は 描かない
         sp.o.visible = near && (ok || sp.k === 'apple' || sp.k === 'berry');
-        sp.glow.visible = ok; if (ok) sp.glow.material.opacity = .35 + .25 * Math.sin(t * 3 + sp.x);
+        sp.crop.visible=ok;sp.glow.visible = ok; if (ok) sp.glow.material.opacity = .35 + .25 * Math.sin(t * 3 + sp.x);
         if (sp.puff) { sp.puff.visible = ok; if (ok) sp.puff.material.opacity = (.12 + .35 * night) * (.75 + .25 * Math.sin(t * 2.4 + sp.z)); }
         if (ok && Math.hypot(p.x - sp.x, p.z - sp.z) < sp.r && !ending && downT <= 0) {
           const n = sp.k === 'berry' ? 2 : 1, s = X.s();
           for (let i = 0; i < n; i++) Care.take(s, sp.k);
           trip.items[sp.k] = (trip.items[sp.k] || 0) + n;
           ad.spots[sp.id] = now + 1000 * (fast() ? 60 : 30 * 60);
-          X.plus(X.itemName(sp.k) + ' +' + n); Sound.pick(); if (me.boing) me.boing(3.5); X.sparks(3, tmp2.set(sp.x, .6, sp.z).clone());
+          X.plus(X.itemName(sp.k) + ' +' + n); Sound.pick(); if (me.boing) me.boing(3.5); effects.pop(tmp2.set(sp.x,.19,sp.z),g.ForestEffects.loot(sp.k),lite);
         }
       }
       chestStep(dt, p, now);
@@ -1409,8 +1776,13 @@
         const far = !m.aggro && Math.hypot(p.x - m.pos.x, p.z - m.pos.z) > 50;   // とおくの子は 止めて かくす(タブレットに やさしく)
         if (far !== !!m.far) { m.far = far; m.parts.root.visible = !far; m.shadow.visible = !far; }
         if (far) continue;
+        // 遠景の外ではモデルを描かない。敵の動作と再出現は従来どおり進める。
+        if(world.book && world.book.ready){
+          const inSight=m.aggro || Math.hypot(p.x-m.pos.x,p.z-m.pos.z)<28;
+          m.parts.root.visible=m.shadow.visible=inSight;
+        }
         if (alive(m) && !m.metOk && Math.hypot(p.x - m.pos.x, p.z - m.pos.z) < 12) { m.metOk = true; meet(m.kind); }
-        if (m.def.rare && !m.seen && Math.hypot(p.x - m.pos.x, p.z - m.pos.z) < 13) { m.seen = true; trip.rare = true; X.banner('めずらしい キラもこ！', 2.4); Sound.catch_(); }
+        if (m.def.rare && !m.seen && Math.hypot(p.x - m.pos.x, p.z - m.pos.z) < 13) { m.seen = true; trip.rare = true; memory('rare'); X.banner('めずらしい キラもこ！', 2.4); Sound.catch_(); }
         if (m.slowT > 0) m.slowT -= dt;
         monsterStep(m, dt * (m.slowT > 0 ? .5 : 1), p);
       }
@@ -1433,30 +1805,60 @@
       // ---- 視点 ----
       A.yaw -= A.input.cam * dt * 2.2; A.pitch = Math.max(.12, Math.min(1.05, A.pitch + A.input.camY * dt * 1.2));
       const tg = A.lock && alive(A.target) ? A.target : null;
-      if (tg) { const want = Math.atan2(p.x - tg.pos.x, p.z - tg.pos.z); let d = want - A.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); A.yaw += d * Math.min(1, dt * 3); }
+      if (tg) { const side = (tg.def.boss || tg.kind==='mokodon') ? (camera.aspect<1?.18:.46) : .13;
+        const want = Math.atan2(p.x - tg.pos.x, p.z - tg.pos.z)+side; let d = want - A.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); A.yaw += d * Math.min(1, dt * 3); }
       else if (speed > 0 && A.input.cam === 0 && !cam.id) { const want = me.root.rotation.y + Math.PI; let d = want - A.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 2.2) A.yaw += d * Math.min(1, dt * .8); }
-      const big = tg && tg.def.big ? 4.5 : tg && tg.def.boss ? 1.2 : 0, dist = 6.2 + 1.5 * sz + big + dbg.dist, cp = tmp.copy(p).setY(.9 * sz + .3);
-      if (tg) cp.lerp(tmp2.set(tg.pos.x, 1, tg.pos.z), .25);
+      const tall = tg && (tg.def.boss || tg.kind === 'mokodon');
+      const big = tg && tg.def.big ? 6.9 : tall ? 3.35 : 0;
+      // 登場の一拍だけカメラを引く。ズームや操作中の角度は書き換えない。
+      const reveal=tall && tg.st==='intro' && !lite ? Math.sin(Math.min(1,tg.t/1.1)*Math.PI)**2 : 0;
+      const dist = Math.max(3.2, 3.1 + 1.24 * sz + big + dbg.dist + (tg ? 1.55 : 0))
+                   + reveal*(tg?.def.big ? 1.3 : .8);
+      const cp = tmp.copy(p).setY(.8 * sz + .34);
+      // 相手を捉えた瞬間に注視点だけが先に飛ぶと手前の子が画面の下に切れる。
+      // 距離と同じ速さで注視点をずらし、遠くの相手でも前へ寄りすぎないようにする。
+      tmp2.set(0,0,0);
+      if(tg) {
+        tmp2.subVectors(tg.pos,p).setY(0).multiplyScalar(tall?.35:.24).clampLength(0,tall?1.6:.98);
+        tmp2.y=tall ? (tg.def.big?1.53:.85) : .02;
+        if(reveal>0){
+          tmp2.x+=reveal*.33*Math.cos(A.yaw); tmp2.z-=reveal*.33*Math.sin(A.yaw);
+          tmp2.y+=reveal*.22;
+        }
+      }
+      framing.lerp(tmp2, Math.min(1,dt*4.5)); cp.add(framing);
+      combatLift += ((tg ? (tall ? .08 : .21) : 0) - combatLift) * Math.min(1, dt*4);
+
       {   // 木が あいだに ある時は カメラを ちかづけて すこし うえから 見る(森の はしで 木の 中に はいって 見えなくなるのを ふせぐ)
-        const pull = 1 - camD / dist, pt = Math.min(1.2, A.pitch + pull * .45);
+        // ふだんは低い目線。戦うときは足元の予告と相手が両方入るように少し上げる。
+        const pull = world.book && world.book.ready ? 0 : Math.max(0,1 - camD / dist), pt = Math.min(1.2, A.pitch + pull * .45 + combatLift);
         camDir.set(Math.sin(A.yaw) * Math.cos(pt), Math.sin(pt), Math.cos(A.yaw) * Math.cos(pt));
         let want = dist;
-        if (world.camBlock && (camN = (camN + 1) % 2) === 0) {
+        if (world.book && world.book.ready) camHit = dist;
+        else if (world.camBlock && (camN = (camN + 1) % 2) === 0) {
           camRay.set(cp, camDir); camRay.far = dist + .6;
           const hit = camRay.intersectObjects(world.camBlock, true)[0];
           camHit = hit ? Math.max(2.2, hit.distance - .7) : dist;
         }
         want = Math.min(dist, camHit || dist);
-        camD += (want - camD) * Math.min(1, dt * (want < camD ? 14 : 2.5)); camD = Math.min(camD, dist);
+        camD += (want - camD) * Math.min(1, dt * (camHit < dist && want < camD ? 14 : 4.5)); camD = Math.max(2.2, camD);
         camera.position.set(cp.x + camDir.x * camD, cp.y + camDir.y * camD, cp.z + camDir.z * camD);
       }
       camera.lookAt(cp);
+      // 見上げる側のカメラと主人公の間だけ、手前の採集用の木や茂みを隠す。判定はそのまま。
+      const rx=camera.position.x-p.x, rz=camera.position.z-p.z, len=Math.hypot(rx,rz)||1;
+      for(const sp of world.spots){
+        if(!sp.o.visible || (sp.k!=='apple' && sp.k!=='berry'))continue;
+        const dx=sp.x-p.x,dz=sp.z-p.z,d=(dx*rx+dz*rz)/len;
+        if(d>.1 && d<len+.7 && Math.abs(dx*rz-dz*rx)/len < (sp.k==='apple'?1.68:1.02))sp.o.visible=false;
+      }
       hpUi();
     };
 
     // けむり・ほたる・あめ・ランタンのゆらぎ
     function fxStep(dt, t, p) {
       const w = world, n = sky ? sky.night : 0;
+      w.river.material.uniforms.clock.value=t;w.river.material.uniforms.sun.value=1-n*.47;
       if (w.fireGlow) w.fireGlow.scale.setScalar(3.6 + .25 * Math.sin(t * 9) + 1.2 * n);
       if (w.fireLight) w.fireLight.intensity = Math.max(0, n * 2.2 + (weather.id === 'rain' ? .4 : 0)) * (.9 + .1 * Math.sin(t * 11));
       w.smoke.forEach(sm => { sm.userData.t = (sm.userData.t + dt) % 3.2; const q = sm.userData.t / 3.2; sm.position.set(Math.sin(q * 5 + sm.id) * .3, 1 + q * 2.6, Math.cos(q * 4) * .2); sm.scale.setScalar(.5 + q * 1.4); sm.material.opacity = (1 - q) * q * 1.1 * (1 - n * .5); });
@@ -1484,10 +1886,11 @@
         const s = X.s(), sum = CHEST_LOOT.reduce((x, y) => x + y[1], 0), got = {};
         for (let i = 0; i < 2 + (rng() < .4 ? 1 : 0); i++) { let r = Math.random() * sum, k = CHEST_LOOT[0][0]; for (const [kk, w] of CHEST_LOOT) { r -= w; if (r <= 0) { k = kk; break; } } Care.take(s, k); got[k] = (got[k] || 0) + 1; trip.items[k] = (trip.items[k] || 0) + 1; }
         X.banner('たからばこ！ ' + Object.keys(got).map(k => X.itemName(k) + (got[k] > 1 ? ' ×' + got[k] : '')).join('・'), 3);
-        Sound.grow(); me.doAct('happy'); if (me.boing) me.boing(4); X.sparks(8, tmp2.set(n.x, 1, n.z).clone());
+        Sound.grow(); me.doAct('happy'); if (me.boing) me.boing(4); effects.pop(tmp2.set(n.x,.52,n.z),'treasure',lite);
       }
     }
     function weaponStep(dt) {
+      W.grp.visible=!P.dodge;
       const sz = size(), a = P.atk, k = Math.min(1, dt * 22);
       const want = anchor(tmp), wq = q1;
       if (styleId === 'magic') {
@@ -1518,11 +1921,13 @@
           const want = tmp.set(b.tg.pos.x, b.tg.y + b.tg.def.cy, b.tg.pos.z).sub(b.m.position);
           if (want.length() < 9) b.v.lerp(want.normalize().multiplyScalar(b.v.length()), Math.min(1, dt * 3));
         }
+        b.trail=(b.trail||0)-dt;
+        if(b.trail<=0){effects.trail(b.m.position);b.trail=lite?.086:.043;}
         b.m.position.addScaledVector(b.v, dt); b.m.rotation.x += dt * 8;
         let hit = null;
         for (const m of mons) { if (!alive(m)) continue; const c = tmp.set(m.pos.x, m.y + m.def.cy, m.pos.z); if (b.m.position.distanceTo(c) < m.def.r + b.r + .1) { hit = m; break; } }
         if (hit) {
-          if (b.slow) { hit.slowT = 6; wake(hit); say(hit, 'ねばねば…', 1.6); X.sparks(4, b.m.position.clone()); }
+          if (b.slow) { hit.slowT = 6; wake(hit); say(hit, 'ねばねば…', 1.6);effects.pop(hit.pos,'slow',lite); }
           if (b.dmg) hitMonster(hit, b.dmg, b.m.position.clone());
         }
         if (hit || b.life <= 0 || b.m.position.y < 0) { scene.remove(b.m); bolts.splice(i, 1); }
@@ -1618,7 +2023,15 @@
           if (d <= .5 || m.t > 10) { m.hp = m.max; setM(m, 'wander'); }
           break;
         }
-        case 'intro': look(); if (D.big && m.t < dt * 1.5) X.shake(); shake = m.t < .8 ? Math.sin(m.t * 30) * .05 : 0; if (m.t < dt * 1.5) say(m, D.roar, 1.2); if (m.t > (D.shy ? .5 : 1.1)) setM(m, 'chase'); break;
+        case 'intro': {
+          look();
+          const delay=(D.boss||m.kind==='mokodon') ? .96 : D.shy ? .44 : .7;
+          if((D.boss||m.kind==='mokodon')&&m.t>=.32&&m.t-dt<.32)X.shake();
+          shake=m.t<.8 ? Math.sin(m.t*30)*.05 : 0;
+          if(m.t>=delay&&m.t-dt<delay&&D.roar)say(m,D.roar,1.2);
+          if(m.t>(D.shy ? .5 : 1.1))setM(m,'chase');
+          break;
+        }
         case 'idle': look(); if (m.t > .9 / hard) setM(m, 'chase'); break;
         case 'chase':
           if (D.flee) {   // キラもこは にげる。つかれたら たちどまる
@@ -1751,7 +2164,7 @@
         case 'tired': sleep = true; if (m.t > 4.5) { say(m, 'むくっ', 1); setM(m, 'idle'); } break;
         case 'weary': dizzy = true; crouch = .5; look(2); if (m.t > 10 && m.fedCd < 50) { m.hp = Math.max(m.hp, m.max * .5); say(m, 'げんき でた！', 1.2); setM(m, 'idle'); } break;
         case 'down':
-          dizzy = true;
+          dizzy=m.t<.46;if(m.t<1.4){crouch=.95;lean=.27;sleep=!dizzy;}
           if (m.t > 1.4) {   // まいった〜 と森の おくへ にげていく
             const away = tmp2.copy(m.pos).sub(p).setY(0); if (away.lengthSq() < .1) away.set(0, 0, -1); away.normalize();
             m.pos.addScaledVector(away, 7 * dt); m.yaw = Math.atan2(away.x, away.z); walk = 2;
@@ -1762,6 +2175,18 @@
       }
       if (m.st !== 'down' && m.st !== 'charge') keepIn(m.pos, D.r, true, D.big);
       // 見た目
+      if(g.Woodland){
+        if(!m.parts.root.visible)return;
+        // 遠い子は軽い形。境界を行き来しても何度も切り替わらないようにする。
+        const low=lite||(!m.aggro&&dist>(m.parts.low?13:17));
+        if(m.parts.waiting || low!==m.parts.low){
+          const old=m.parts;
+          m.parts=g.Woodland.make(T,m.kind,D,low);
+          m.parts.low=low;
+          monLayer.remove(old.root);monLayer.add(m.parts.root);
+          if(old.release)old.release();
+        }
+      }
       const t = performance.now() / 1000, mo = m.parts;
       mo.root.position.set(m.pos.x, m.y, m.pos.z); mo.root.rotation.y = m.yaw + m.spin;
       {   // 当たった時の ぷるっ(減衰バネ、体積はそのまま)
@@ -1786,8 +2211,33 @@
       mo.body.scale.set(1 + crouch * .12, 1 - crouch * .18 + (sleep ? -.1 : 0), 1 + crouch * .12);
       mo.legs.forEach((l, i) => { if (l.userData.y0 == null) l.userData.y0 = l.position.y; l.position.y = l.userData.y0 + (walk ? Math.max(0, Math.sin(t * (walk > 1 ? 16 : 9) + i * Math.PI)) * .15 : 0); });
       if (mo.arms) mo.arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * (arms * .9 - .1 + Math.sin(t * 2 + i) * .05); });
-      mo.eyes.forEach(e => { e.visible = !dizzy; e.scale.y = sleep || hide ? .15 : 1; });
-      mo.dizzy.forEach(r => { r.visible = dizzy; r.rotation.z = t * 8; });
+      m.spinEyes=Math.max(0,(m.spinEyes||0)-dt);
+      dizzy=dizzy||m.spinEyes>0;angry=angry||m.rage&&alive(m);
+      if(m.st==='down'&&m.t<1.4){
+        mo.legs.forEach(l=>{l.rotation.x=-.82;l.position.y+=.11;});
+      }else if(m.st==='down')mo.legs.forEach(l=>l.rotation.x=0);
+      const phase=(t+m.i*1.49)%(3.12+m.i%4*.35);
+      const closure=Math.max(0, Math.min(1,phase/.063,(.172-phase)/.078));
+      mo.eyes.forEach(e=>{e.visible=!dizzy;if(!mo.pose)e.scale.y=sleep||hide||closure>.55?.12:1;});
+      if(mo.puff)for(const c of mo.puff){
+        c.visible=!!angry&&!dizzy&&!hide&&!sleep&&alive(m);
+        if(c.visible)c.scale.set(1.25+.1*Math.cos(t*16),.89,.58);
+      }
+      if(mo.cheeks)for(const c of mo.cheeks)c.scale.set(angry?1.52:.78,angry?1.28:.51,angry?1.41:.21);
+      if(mo.move){
+        const sad=m.st==='down'&&m.t<1.4,joy=m.st==='friend'&&!dizzy;
+        const bearing=Math.atan2(p.x-m.pos.x,p.z-m.pos.z)-m.yaw;
+        const gaze=m.aggro ? Math.sin(bearing) : Math.sin(t*1.21+m.i*.43)*.56;
+        const surprise=m.st==='intro'&&m.t<.94;
+        mo.move(t+m.i*.54,walk,sad||joy,sad,joy,arms,angry,sleep||hide?1:closure,
+                surprise,gaze,world.book?.clock??t);
+        if(sad||joy||sleep){
+          mo.body.position.y=bob-D.cy*(sad?.17:.11);
+          mo.body.rotation.x=joy?-.053:sad?.028:.08;
+        }
+      }
+      if(mo.root.visible)effects.peek(m,dist);
+      mo.dizzy.forEach(r => { r.visible = dizzy; r.rotation.z = t * 12; r.scale.x=.78+.23*Math.cos(t*13); });
       { const bb = mo.browBase == null ? -.08 : mo.browBase; mo.brows.forEach((b, i) => { b.rotation.z = (i ? 1 : -1) * (angry ? bb + .25 : bb); }); }
       mo.stars.visible = dizzy; mo.stars.rotation.y = t * 3;
       const fl = m.hitFlash > 0, sl = m.slowT > 0;
@@ -1796,7 +2246,7 @@
       const kg = !fl && !sl && m.kira ? .22 + .1 * Math.sin(t * 5 + m.i) : 0;            // キラの すがたは きんいろ
       mo.mats.forEach(mt => mt.emissive.setRGB(fl ? .35 + .65 * wf : sl ? .22 : rg + kg, fl ? .3 + .7 * wf : sl ? .08 : rg * .15 + kg * .8, fl ? .3 + .7 * wf : sl ? .3 : rg * .1 + kg * .15));
       if (m.kira) { mo.stars.visible = true; mo.stars.rotation.y = t * 3; }
-      m.shadow.position.set(m.pos.x, .015, m.pos.z); m.shadow.scale.setScalar(D.r * 1.05 * (1 - Math.min(.6, m.y / 6)));
+      m.shadow.position.set(m.pos.x, .015, m.pos.z); m.shadow.scale.setScalar(D.r * 1.19 * (1 - Math.min(.6, m.y / 6)) * (m.shrink||1));
       if (sleep && Math.random() < dt * .8) say(m, 'zzz', 1);
     }
 

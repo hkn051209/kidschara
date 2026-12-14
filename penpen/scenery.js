@@ -4,7 +4,8 @@
   function load(T, name) {
     if (!models.has(name)) {
       models.set(name, new Promise((resolve, reject) => {
-        new T.GLTFLoader().load('scenery/' + name + '.glb', ({scene}) => {
+        // まず scenery/NAME.glb.json(GLBをbase64にしたもの。アーティファクトでも読める)、だめなら .glb
+        const done = ({scene}) => {
           if (name.startsWith('flower_') || name === 'lily_small') {
             scene.traverse(object => {
               if (!object.isMesh) return;
@@ -15,7 +16,13 @@
             });
           }
           resolve(scene);
-        }, undefined, reject);
+        };
+        const glb = () => new T.GLTFLoader().load('scenery/' + name + '.glb', done, undefined, reject);
+        if (typeof fetch !== 'function' || typeof atob !== 'function') { glb(); return; }
+        fetch('scenery/' + name + '.glb.json').then(r => { if (!r.ok) throw new Error('no json'); return r.json(); })
+          .then(j => { const bin = atob(j.glb), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+            new T.GLTFLoader().parse(u.buffer, 'scenery/', done, reject); })
+          .catch(glb);
       }).catch(error => {
         models.delete(name);
         console.warn('Could not load scenery: ' + name, error);

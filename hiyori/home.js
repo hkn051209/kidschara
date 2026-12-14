@@ -7,30 +7,122 @@
     const add = (geo, mat, x, y, z, parent = grp) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
     // 床と壁
     const floor = add(new T.PlaneGeometry(14, 14), std('#d9b98c'), 0, 0, 0); floor.rotation.x = -Math.PI / 2;
-    const woodLines = new T.Group(); grp.add(woodLines);
-    for (let i = -6; i <= 6; i += 1.2) { const l = add(new T.PlaneGeometry(.03, 14), std('#c3a175'), i, .002, 0, woodLines); l.rotation.x = -Math.PI / 2; }
-    const rug = add(new T.CircleGeometry(3.1, 48), std(fav.clone().lerp(new T.Color('#ffffff'), .5)), 0, .006, .2); rug.rotation.x = -Math.PI / 2;
-    const rug2 = add(new T.RingGeometry(2.75, 2.9, 48), std(fav.clone().lerp(new T.Color('#ffffff'), .15)), 0, .008, .2); rug2.rotation.x = -Math.PI / 2;
+    // もくめと織り目。ラグに板の継ぎ目が透けないよう、線は床の絵に描く。
+    const texture = (n,draw) => {
+      const c=document.createElement('canvas');c.width=c.height=n;
+      const pen=c.getContext('2d');if(pen)draw(pen,n);
+      const m=new T.CanvasTexture(c); m.encoding=T.sRGBEncoding;m.anisotropy=2;return m;
+    };
+    let seed=23474;
+    const rand=()=> (seed=seed*16807%2147483647)/2147483647;
+    const wood=texture(1024,(ctx,n)=>{
+      ctx.fillStyle='#ac673f';ctx.fillRect(0,0,n,n);
+      for(let i=0;i<22;i++){
+        const w=n/22,x=i*w;
+        for(let y=-rand()*215;y<n;){
+          const h=150+rand()*166;
+          const wash=ctx.createLinearGradient(x,0,x+w,0);
+          wash.addColorStop(0,'#ecad78');wash.addColorStop(.06,'#e3a573');
+          wash.addColorStop(.89,['#d8905f','#d9946b','#d59261','#dfa373'][(rand()*4)|0]);wash.addColorStop(1,'#bd7c52');
+          ctx.fillStyle=wash;ctx.fillRect(x,y,w-1.3,h-1.2);
+          for(let k=0;k<13;k++){
+            const q=x+w*(.1+rand()*.8);
+            ctx.lineWidth=rand()*1.6+.4;ctx.strokeStyle=rand()<.5?'#86462723':'#fff6bd2e';ctx.beginPath();ctx.moveTo(q,y+4);
+            ctx.bezierCurveTo(q-6,y+.36*h,q+6,y+.67*h,q,y+h-4);ctx.stroke();
+          }
+          y+=h;
+        }
+      }
+    });
+    const rug = add(new T.CircleGeometry(3.1, 72),std('#ffffff'),0,.008,.2);rug.rotation.x=-Math.PI/2;
+    rug.material.map=texture(768,(ctx,n)=>{
+      ctx.fillStyle='#9fd8f0';ctx.fillRect(0,0,n,n);
+      ctx.translate(n/2,n/2);
+      const band=(r,w,color,dash=[])=>{ctx.beginPath();ctx.setLineDash(dash);ctx.arc(0,0,r,0,Math.PI*2);ctx.lineWidth=w;ctx.strokeStyle=color;ctx.stroke();};
+      band(376,20,'#56a3bf');band(357,7,'#dff7fa');band(321,3,'#ecffff',[6,4]);
+      for(let i=0;i<52;i++){
+        ctx.rotate(Math.PI/26);ctx.fillStyle=i%2?'#e8fbff':'#78bedc';ctx.beginPath();
+        ctx.moveTo(0,326);ctx.lineTo(6,338);ctx.lineTo(0,349);ctx.lineTo(-6,338);ctx.fill();
+      }
+      const d=ctx.getImageData(0,0,n,n);
+      for(let i=0;i<d.data.length;i+=4){const v=(rand()-.5)*35;for(let j=0;j<3;j++)d.data[i+j]+=v;}
+      ctx.putImageData(d,0,0);
+    });
+    const trim=std('#ac6543'),pine=std('#d49967'),white=std('#fff6dc'),glaze=std('#7bc3b7');
+    // 柔らかい接地影
+    const aoMap=texture(128,(c,n)=>{const g=c.createRadialGradient(64,64,1,64,64,64);g.addColorStop(0,'#5a301b77');g.addColorStop(.7,'#5a301b55');g.addColorStop(1,'#5a301b00');c.fillStyle=g;c.fillRect(0,0,n,n);});
+    for(const [x,z,w,h] of [[0,.2,7.1,7.1],[-3.3,-2.6,3,2.86],[2.2,1.4,.95,.92]]){
+      const sh=add(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:aoMap,transparent:true,depthWrite:false}),x,x===0?.004:.009,z);sh.rotation.x=-Math.PI/2;
+    }
+    // すきまがあれば出す、若葉のクッション。持ち物や家具の枠は使わない。
+    const cushion=new T.Group();grp.add(cushion);
+    const seam=std('#ffde88'),fabric=std('#5ab7a4'),stitched=std('#fff2bd');
+    const pad=(m,x,y,z,w,h,d)=>{
+      const q=add(new T.SphereGeometry(1,16,10),m,x,y,z,cushion);
+      q.scale.set(w,h,d);q.userData.noLine=true;return q;
+    };
+    pad(fabric,0,.115,0,.627,.126,.554);
+    pad(seam,0,.109,0,.642,.043,.567);
+    pad(fabric,0,.176,0,.587,.105,.513);
+    for(let i=0;i<6;i++){
+      const a=i*Math.PI/3;
+      pad(stitched,.145*Math.sin(a),.267,.145*Math.cos(a),.075,.023,.133).rotation.y=a;
+    }
+    pad(seam,0,.269,0,.076,.034,.076);
+    const shade=add(new T.PlaneGeometry(1.52,1.33),new T.MeshBasicMaterial({map:aoMap,transparent:true,depthWrite:false}),0,.012,0,cushion);shade.rotation.x=-Math.PI/2;
     const wallMat = std('#fbf3e6');
     add(new T.PlaneGeometry(14, 5), wallMat, 0, 2.5, -4.2);
     const lw = add(new T.PlaneGeometry(14, 5), wallMat, -5.2, 2.5, 0); lw.rotation.y = Math.PI / 2;
+    const rw=add(new T.PlaneGeometry(14,5),wallMat,5.2,2.5,0);rw.rotation.y=-Math.PI/2;
+    add(new T.BoxGeometry(.06,.25,14), std('#c9a77e'),5.17,.12,0);
     const base = add(new T.BoxGeometry(14, .25, .06), std('#c9a77e'), 0, .12, -4.17);
     const base2 = add(new T.BoxGeometry(.06, .25, 14), std('#c9a77e'), -5.17, .12, 0);
     // まど(そとの空)
-    const win = new T.Group(); win.position.set(-1.2, 2.5, -4.16); grp.add(win);
-    add(new T.PlaneGeometry(1.9, 1.4), new T.MeshBasicMaterial({color: '#bfe3f6'}), 0, 0, .005, win);
-    add(new T.CircleGeometry(.5, 24), new T.MeshBasicMaterial({color: '#a8d58c'}), -.4, -.75, .01, win).scale.set(1.6, .7, 1);
-    add(new T.CircleGeometry(.45, 24), new T.MeshBasicMaterial({color: '#9acb7e'}), .5, -.75, .012, win).scale.set(1.8, .6, 1);
+    const win = new T.Group(); win.position.set(-1.30, 2.16, -4.16); grp.add(win);
+    const glass=texture(256,(pen,n)=>{
+      const sky=pen.createLinearGradient(0,0,0,n);sky.addColorStop(0,'#80cef7');sky.addColorStop(.8,'#f4fbf7');
+      pen.fillStyle=sky;pen.fillRect(0,0,n,n);
+      for(const [x,y,r,c] of [[196,62,29,'#fff6b0'],[56,85,20,'white'],[32,100,14,'white'],[76,99,15,'white'],[20,334,167,'#b6df90'],[221,390,208,'#8bcc78']]){
+        pen.fillStyle=c;pen.beginPath();pen.arc(x,y,r,0,6.29);pen.fill();
+      }
+    });
+    const folds=[],pane=add(new T.PlaneGeometry(1.9,1.4),new T.MeshBasicMaterial({map:glass,toneMapped:false}),0,0,.005,win);
+    add(new T.BoxGeometry(2.45,.11,.39),pine,0,-.8,.12,win);
+    for(const side of [-1,1]){
+      for(let i=0;i<4;i++) {
+        const fold=add(new T.CylinderGeometry(.115,.071,1.72,10),i%2?std('#8ed8c5'):glaze,side*(.96+i*.102),-.03,.13,win);
+        fold.rotation.z=side*.055;folds.push(fold);
+      }
+      add(new T.BoxGeometry(.52,.115,.21),white,side*1.13,-.24,.15,win);
+    }
     const fr = std('#ffffff', .6);
     [[0, .72, 2.06, .1], [0, -.72, 2.06, .1], [-1, 0, .1, 1.54], [1, 0, .1, 1.54], [0, 0, .06, 1.4], [0, 0, 1.9, .06]].forEach(([x, y, w, h]) => add(new T.BoxGeometry(w, h, .06), fr, x, y, .03, win));
     // ドア(おでかけ)
     const door = new T.Group(); door.position.set(2.6, 0, -4.15); grp.add(door);
-    const dmat = std('#b98552', .7);
+    const dmat = std('#a35c37', .7);
     const dp = add(new T.BoxGeometry(1.3, 2.1, .08), dmat, 0, 1.05, 0, door);
     const dt = add(new T.CircleGeometry(.65, 24, 0, Math.PI), dmat, 0, 2.1, .041, door);
     const dt2 = add(new T.CircleGeometry(.65, 24, 0, Math.PI), dmat, 0, 2.1, -.041, door); dt2.rotation.y = Math.PI;
     add(new T.SphereGeometry(.07, 12, 8), std('#f2c14e', .3), .42, 1.05, .08, door);
     const sign = add(new T.CircleGeometry(.22, 20), std(fav.clone().lerp(new T.Color('#ffffff'), .25)), 0, 1.75, .05, door);
+    // ドアの木枠・小窓
+    add(new T.TorusGeometry(.695,.068,8,32,Math.PI),trim,0,2.1,.04,door);
+    for(const s of [-1,1]) {
+      add(new T.BoxGeometry(.12,2.1,.105),trim,s*.699,1.05,.035,door);
+      add(new T.BoxGeometry(.04,1.03,.04),pine,s*.45,.75,.062,door);
+    }
+    for(const y of [.22,1.265])add(new T.BoxGeometry(.94,.05,.047),pine,0,y,.062,door);
+    add(new T.TorusGeometry(.237,.04,7,28),pine,0,1.75,.08,door);
+    add(new T.BoxGeometry(.038,.4,.035),white,0,1.75,.087,door);
+    add(new T.BoxGeometry(.4,.038,.035),white,0,1.75,.087,door);
+    // すみに飾る小さな鉢
+    const pot=add(new T.CylinderGeometry(.26,.18,.37,16),std('#db7754'),-3.25,.19,-3.85);
+    add(new T.CylinderGeometry(.28,.28,.084,16),white,0,.155,0,pot);
+    for(let i=0;i<8;i++){
+      const a=i*2.4,r=.13+.1*(i%2);
+      const leaf=add(new T.SphereGeometry(1,10,7),std(i%2?'#539e71':'#96bf5c'),r*Math.sin(a),.47+.06*(i%3),r*Math.cos(a),pot);
+      leaf.scale.set(.125,.38,.1);leaf.rotation.set(.51+i*.053,a,0,'YXZ');
+    }
     // ベッド(ねる)
     const bed = new T.Group(); bed.position.set(-3.3, 0, -2.6); grp.add(bed);
     const bedHit = [];
@@ -48,6 +140,7 @@
       } else {
         add(new T.CylinderGeometry(1.05, 1.15, .32, 36), std(fav.clone().multiplyScalar(.9)), 0, .16, 0, bed);
         add(new T.CylinderGeometry(.82, .82, .1, 36), std(fav.clone().lerp(W, .55)), 0, .33, 0, bed);
+        const roll=add(new T.TorusGeometry(.94,.2,10,40),std('#71cfc1'),0,.3,0,bed);roll.rotation.x=Math.PI/2;
         sp(.28, '#ffffff', -.52, .42, 0, .8, .5, 1.5);   // よこむきに ねるので まくらは 左
         if (style === 'canopy') {      // てんがいつき: 4ほんの はしらと やねの ぬの
           const post = std('#e7cfa6', .6);
@@ -64,6 +157,8 @@
     const bowl = new T.Group(); bowl.position.set(2.2, 0, 1.4); grp.add(bowl);
     add(new T.CylinderGeometry(.34, .24, .16, 24, 1, true), std('#ffffff', .4), 0, .08, 0, bowl).material.side = T.DoubleSide;
     add(new T.CylinderGeometry(.24, .24, .02, 24), std('#f3ece2'), 0, .01, 0, bowl);
+    const rim=add(new T.TorusGeometry(.336,.03,7,28),white,0,.16,0,bowl);rim.rotation.x=Math.PI/2;
+    const stripe=add(new T.TorusGeometry(.295,.022,7,28),glaze,0,.09,0,bowl);stripe.rotation.x=Math.PI/2;
     // たな
     const shelf = add(new T.BoxGeometry(2.1, .08, .42), std('#c9a77e'), .75, 1.45, -3.95);   // ドアに かからない ように ひだりへ
     [[-1, 1.1], [1, 1.1]].forEach(([x]) => add(new T.BoxGeometry(.06, .3, .3), std('#c9a77e'), .75 + x * .85, 1.3, -3.98));
@@ -79,24 +174,27 @@
     function setLook(look) {
       const b = BEDS.find(x => x.id === (look && look.bed)) || BEDS[0];
       if (b.id !== bedStyle) { bedStyle = b.id; buildBed(b.id); }
-      const w = WALLS.find(x => x.id === (look && look.wall)) || WALLS[0], f = FLOORS.find(x => x.id === (look && look.floor)) || FLOORS[0];
+      const w = WALLS.find(x => x.id === (look && look.wall)) || WALLS[1], f = FLOORS.find(x => x.id === (look && look.floor)) || FLOORS[0];
       const put = (mat, def, kind, rx, ry) => {
-        if (mat.map) { mat.map.dispose(); mat.map = null; }
+        if (mat.map) { if(mat.map!==wood)mat.map.dispose(); mat.map = null; }
+        if(kind==='floor' && def.id==='wood'){mat.color.set('#ffffff');mat.map=wood;mat.needsUpdate=true;return;}
         if (def.plain) mat.color.set(def.plain === 'fav' ? soft(fav, .5) : def.plain);
         else { mat.color.set('#ffffff'); mat.map = paint(T, kind, def.id, fav, rx, ry); }
         mat.needsUpdate = true;
       };
       put(wallMat, w, 'wall', 5.6, 2); put(floor.material, f, 'floor', 7, 7);
-      woodLines.visible = f.id === 'wood';
+
       return {wall: w.id, floor: f.id, bed: b.id};
     }
-    return {group: grp, floor, rug, door, bed, bowl, decorGrp, slots, lamp, setLook,
+    const animate=g.Wonders.room(T,grp,win,pane,folds);
+    return {group: grp,animate,cushion, floor, rug, door, bed, bowl, decorGrp, slots, lamp, setLook,
             doorHit: [dp, dt, sign], bedHit, bounds: {minX: -4.4, maxX: 4.2, minZ: -3.3, maxZ: 3.2},
             bedPos: new T.Vector3(-3.3, .38, -2.6), bowlPos: new T.Vector3(2.2, 0, 1.4), doorPos: new T.Vector3(2.6, 0, -3.2)};
   }
   // ---- かべがみ と ゆか ----
   const WALLS = [
     {id: 'cream', name: 'もとの かべ', plain: '#fbf3e6'},
+    {id: 'sprig', name: '小さな おはな'},
     {id: 'fav', name: 'すきな いろ', plain: 'fav'},
     {id: 'dots', name: 'みずたま'},
     {id: 'stripe', name: 'しましま'},
@@ -126,7 +224,16 @@
     const star = (x, y, r, c) => { ctx.fillStyle = c; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * .45 : r; ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q); } ctx.closePath(); ctx.fill(); };
     const leaf = (x, y, r, a, c) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(0, -r); ctx.quadraticCurveTo(r * .7, 0, 0, r); ctx.quadraticCurveTo(-r * .7, 0, 0, -r); ctx.fill(); ctx.restore(); };
     if (kind === 'wall') {
-      if (id === 'dots') { bg(F); [[.25, .25], [.75, .75], [.75, .25], [.25, .75]].forEach(([x, y], i) => dot(x * S, y * S, S * (i < 2 ? .07 : .045), i < 2 ? '#ffffff' : F2)); }
+      if (id==='sprig'){
+        bg('#fff2d9');
+        for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+          const x=S*(i+.36+(j%2)*.36)/4,y=S*(j+.44)/4;
+          leaf(x-S*.023,y+S*.035,.027*S,-1.12,'#93c490');
+          leaf(x+S*.018,y+S*.036,.022*S,.89,'#83b691');
+          for(let k=0;k<5;k++)dot(x+S*.018*Math.cos(k*1.257),y+S*.018*Math.sin(k*1.257),.014*S,(i+j)%2?'#f6ab90':'#f9c15c');
+          dot(x,y,.011*S,'#fff9eb');
+        }
+      }else if (id === 'dots') { bg(F); [[.25, .25], [.75, .75], [.75, .25], [.25, .75]].forEach(([x, y], i) => dot(x * S, y * S, S * (i < 2 ? .07 : .045), i < 2 ? '#ffffff' : F2)); }
       else if (id === 'stripe') { bg('#f6e7d2'); ctx.fillStyle = F; ctx.fillRect(0, 0, S * .5, S); ctx.fillStyle = F2; ctx.fillRect(S * .5 - 3, 0, 6, S); }
       else if (id === 'star') { bg('#e9e4fb'); star(S * .28, S * .3, S * .09, '#fff3b0'); star(S * .74, S * .7, S * .07, '#ffffff'); dot(S * .78, S * .2, S * .02, '#fff3b0'); dot(S * .2, S * .78, S * .02, '#ffffff'); }
       else if (id === 'leaf') { bg('#eef8e8'); leaf(S * .27, S * .3, S * .12, .6, '#b9dfa4'); leaf(S * .73, S * .72, S * .1, -.5, '#a6d49a'); dot(S * .75, S * .25, S * .03, F2); dot(S * .22, S * .8, S * .025, '#ffffff'); }
