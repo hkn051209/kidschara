@@ -270,17 +270,7 @@ nav#homeNav{grid-template-columns:repeat(5,minmax(0,1fr))}
 @media (orientation:portrait) and (min-width:700px){.abtns{transform:scale(1.08);transform-origin:right bottom}}
 
 /* レンズを つかむ 手(画面の こちら側に ぺたっ) */
-.paws{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
-.paw{position:absolute;bottom:-8vmin;width:44vmin;max-width:340px;opacity:0;transition:transform .45s cubic-bezier(.3,1.5,.5,1),opacity .35s;filter:drop-shadow(0 6px 10px rgba(60,40,30,.25))}
-.paw svg{width:100%;display:block}
-.paw.l{left:2vmin;transform:translate(-40vmin,50vmin) rotate(-40deg)}
-.paw.r{right:2vmin;transform:translate(40vmin,50vmin) rotate(40deg) scaleX(-1)}
-.paws.on .paw{opacity:.96}
-.paws.on .paw.l{transform:translate(0,0) rotate(22deg);animation:pawL .5s .45s ease-in-out 4 alternate}
-.paws.on .paw.r{transform:translate(0,0) rotate(-22deg) scaleX(-1);animation:pawR .5s .45s ease-in-out 4 alternate}
-@keyframes pawL{to{transform:translate(1.5vmin,-2vmin) rotate(16deg)}}
-@keyframes pawR{to{transform:translate(-1.5vmin,-1vmin) rotate(-28deg) scaleX(-1)}}
-@media (orientation:landscape){.paw{width:34vmax;max-width:360px}}
+
 /* 森の色と合わせた紙のボタン。サイズとタッチの指定はそのまま。 */
 #advHearts,.monbar,#mapBtn{background:rgba(12,42,39,.84);border:1.5px solid #fce1a9bf;box-shadow:0 3px 8px #08190d40}
 #advUI .abtns button,#advUI .hudR button{box-shadow:0 3px 0 #4c3328aa,0 6px 12px #102f313d,inset 0 2px 0 #fffb,inset 0 -4px 0 #20100419}
@@ -360,8 +350,52 @@ nav#homeNav #advBtn,#pickGo,#homeBtn{background:linear-gradient(#96ead3,#6bcbb9)
  #advUI #feedBtn{bottom:calc(224px + env(safe-area-inset-bottom));max-width:76vw;font-size:16px;min-height:49px}
 }
 #book[data-kind=craft] .rcp button.ok{color:#143b34;background:#86dfc9;border:2px solid #54bca7}
+.gripping .bubble:not(.mon){z-index:4;transform:translateX(-50%)!important;left:50%!important;top:auto!important;bottom:4%}
+.gripping .bubble svg{display:none}
+.gripping #topBar,.gripping #topBar>*{opacity:0;pointer-events:none}
+.gripping #fx{box-shadow:inset 0 0 13vmin #65352238}
+#outNav{grid-template-columns:1fr 1.5fr 1fr}
+#ramble{position:absolute;inset:0;z-index:25;display:grid;place-items:center;background:#19393058}
+#ramble section{background:#fff7e2;color:#174f48;max-height:96%;width:min(96%,652px);overflow:auto;border-radius:23px;padding:8px 12px 14px;box-shadow:0 5px 0 #7c5834}
+#ramble header{display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:#fff7e2;padding:3px 6px}
+#ramble button,#route button{color:#593c25;background:#fffdf6;border:2px solid #ead7ae;border-radius:17px;min-height:44px;font-weight:bold;font-size:15px;padding:4px 10px;box-shadow:0 3px #d5b885}
+#trails{display:grid;grid-template-columns:repeat(auto-fit,minmax(143px,1fr));gap:7px}
+#trails button{display:flex;align-items:center;gap:4px}
+#trails img{width:30px}
+#route{position:absolute;bottom:7px;left:50%;transform:translateX(-50%);display:flex;gap:6px;white-space:nowrap;z-index:5}
+#route #goSpot.ready,#ramble header button{background:#95e5c2;color:#164738;border-color:#59b898}
+#route #cancelSpot{width:44px}
+#ramble[hidden],#route[hidden]{display:none}
+.lifeProp{position:absolute;pointer-events:none;z-index:3;left:50%;top:65%;transform:translate(-50%,-50%);font-size:15vmin;filter:drop-shadow(0 .1em .15em #58320845)}
+#skillBtn.link{outline:3px solid #ffb8d8;box-shadow:0 0 13px #ffd318;background:#ffdfef}
+#mapBig{background:#102c28d9;z-index:30;padding:max(8px,env(safe-area-inset-top)) max(9px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(9px,env(safe-area-inset-left));pointer-events:auto}
+#atlas{display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:min(100%,650px);height:min(100%,850px,150vw);background:#fff8e4;border:3px solid #e9cc8d;box-shadow:0 5px 0 #946b43,0 12px 28px #12231c66;border-radius:25px;overflow:hidden;color:#214939;gap:6px;padding:10px;box-sizing:border-box}
+#atlas header,#atlas footer{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#atlas header{padding:0 3px}#atlas strong{font-size:clamp(17px,4.9vw,22px);color:#115947}
+#atlas #mapInfo{color:#735130;text-shadow:none;font-size:14px;text-align:left}
+#atlas #mapNow{font-size:16px;color:white;background:#15634e;padding:7px 12px;border-radius:15px;line-height:1.4;width:100%;box-sizing:border-box}
+#atlas #mapNow:before{content:'➤';display:inline-block;transform:rotate(-60deg);color:#ff9a93;margin-right:6px}
+#atlas #advMapBig{width:100%;height:100%;min-height:0;min-width:0;border-radius:17px;box-shadow:none}
+#atlas footer{font-size:14px;justify-content:center;column-gap:12px}
+#atlas footer b{white-space:nowrap}#atlas footer em{font-style:normal;color:#a85e09}
+#atlas button{color:white;background:#165d4c;border:0;min-height:44px;border-radius:24px;padding:4px 17px;font-size:16px}
+@media(orientation:landscape) and (max-height:650px){
+#atlas{grid-template-columns:minmax(0,1fr) clamp(158px,29vw,222px);grid-template-rows:auto 1fr;width:min(100%,157vh);padding:7px}
+#atlas #advMapBig{grid-area:1/1/3/2}
+#atlas header,#atlas footer{flex-direction:column;justify-content:center;text-align:center;gap:5px}
+#atlas header{padding:4px 0}#atlas strong{font-size:18px}#atlas #mapNow{padding:5px 2px;font-size:14px}
+#atlas button{width:92%}
+}
+#forestCue{pointer-events:auto;position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);min-height:46px;max-width:34vw;padding:6px 10px;background:#fff2b2;color:#623e18;font-size:15px;z-index:4}
+@media(orientation:portrait){#forestCue{bottom:calc(236px + env(safe-area-inset-bottom));max-width:82vw}}
+#atlas #mapAdvice{font-size:14px;width:100%;text-align:center;color:#714520;line-height:1.3}
+#trails button{font-size:14px;padding:4px;white-space:nowrap;position:relative}
+#trails button.done{background:#e0f9d7}
+#trails button.done:after{content:'✓';color:#fff;background:#187650;position:absolute;border-radius:50%;font-size:12px;width:17px;top:-4px;right:-3px}
+@media(max-height:330px) and (orientation:landscape){#atlas #mapAdvice{display:none}#atlas footer{flex-direction:row;gap:4px}}
+@media(orientation:landscape) and (max-height:505px){#atlas{width:min(100%,202vh);grid-template-columns:minmax(0,1fr) clamp(154px,27vw,206px)}}
 </style>
-</head>
+<link rel="stylesheet" href="nature.css"></head>
 <body>
 <div id="stage">
   <canvas id="c" tabindex="0" aria-label="キャラのいる3Dの画面。タップで歩く、キャラをなでるとよろこぶ"></canvas>
@@ -392,8 +426,10 @@ nav#homeNav #advBtn,#pickGo,#homeBtn{background:linear-gradient(#96ead3,#6bcbb9)
     <div id="bookList"></div>
   </div>
   <div id="menu" hidden>
+    <button id="aquaBtn"><img class="ico" src="icons/trail0.svg" alt="">すいそう・しいくケース</button>
+    <button id="natureBook"><img class="ico" src="icons/trail1.svg" alt="">いきものずかん</button>
     <button id="storyBtn"><img class="ico" src="icons/memory.svg" alt="">ぼうけんアルバム</button>
-    <button id="soundBtn"></button>
+    <button id="soundBtn"></button><button id="tuneBtn"></button>
     <button id="paceBtn" hidden></button>
     <button id="fightBtn" hidden></button>
     <button id="hatBtn" hidden></button>
@@ -450,7 +486,7 @@ nav#homeNav #advBtn,#pickGo,#homeBtn{background:linear-gradient(#96ead3,#6bcbb9)
       <label>カメラの きょり <output id="dbgDistO"></output><input type="range" id="dbgDist" min="-3" max="6" step="0.5"></label>
       <div class="dbgRow"><button data-d="reset">もとに もどす</button><button data-d="close">とじる</button></div>
     </div>
-    <div id="mapBig" hidden role="dialog" aria-label="ぼうけんの ちず"><canvas id="advMapBig" width="900" height="720"></canvas><p id="mapInfo"></p><p>さわると とじる</p></div>
+    <button id="forestCue" hidden></button><div id="mapBig" hidden role="dialog" aria-label="ぼうけんの ちず"><section id="atlas"><header><strong>ぼうけんの ちず</strong><p id="mapInfo"></p><b id="mapNow"></b><small id="mapAdvice"></small></header><canvas id="advMapBig" role="img"></canvas><footer><b>？ まだの ばしょ</b><b><em>★</em> たから</b><b>！ ボス</b><button type="button">とじる</button></footer></section></div>
     <div id="advBanner" aria-live="polite"></div>
     <div id="stickBase" aria-hidden="true"><div id="stickKnob"></div></div>
     <div id="fingerDemo" aria-hidden="true"><svg viewBox="0 0 48 48" width="56" height="56"><path d="M18 6c2.2 0 4 1.8 4 4v13l2-.4c1.4-.3 2.8.4 3.4 1.7l.3.6 1.8-.3c1.6-.3 3.1.6 3.6 2.1l.2.6 1-.1c2.2-.2 4.1 1.6 4.1 3.8V36c0 5-4 9-9 9h-5.6c-3 0-5.8-1.6-7.4-4.2L8.3 32c-1-1.7-.6-3.9 1-5 1.6-1.2 3.9-.9 5.1.7l-.4.1V10c0-2.2 1.8-4 4-4z" fill="#fff7ea" stroke="#684632" stroke-width="2.6" stroke-linejoin="round"/></svg></div>
@@ -512,6 +548,9 @@ nav#homeNav #advBtn,#pickGo,#homeBtn{background:linear-gradient(#96ead3,#6bcbb9)
 <script src="boss/fire-dragon.js"></script>
 <script src="woodland.js"></script>
 <script src="adventure.js"></script>
+<script src="aquatic-shapes.js"></script>
+<script src="aquarium.js"></script>
+<script src="nature.js"></script>
 <script src="main.js"></script>
 <script src="savetransfer.js"></script>
 <script src="pwa.js"></script>

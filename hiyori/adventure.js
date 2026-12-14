@@ -959,7 +959,7 @@
       const hp = D.hp * (strong ? 1.5 : 1) * (D.big && g.Net ? 1 + (D.hpPer || 0) * Math.max(0, g.Net.count() - 1) : 1);
       // キラの すがた(なかまに なる子だけ。とても まれ)
       const kira = !!D.recruit && !m.temp && Math.random() < (C.trial ? .08 : .04);
-      Object.assign(m, {hp, max: hp, strong, kira, wearyDone: false, fedCd: 0, hinted: false, broke: false, partDmg: 0, weakSaid: false, rage: false, callT: 8, shellT: 10, saidF: false, st: 'wander', t: Math.random() * 2, pos: new T.Vector3(m.hx, 0, m.hz), dir: new T.Vector3(0, 0, 1), target: new T.Vector3(),
+      Object.assign(m, {hp, max: hp, strong, kira, helped:false,taps:0,wearyDone: false, fedCd: 0, hinted: false, broke: false, partDmg: 0, weakSaid: false, rage: false, callT: 8, shellT: 10, saidF: false, st: 'wander', t: Math.random() * 2, pos: new T.Vector3(m.hx, 0, m.hz), dir: new T.Vector3(0, 0, 1), target: new T.Vector3(),
         from: new T.Vector3(), y: 0, yaw: Math.random() * 6.28, spin: 0, flinch: 0, tiredDone: false, spinEyes:0, hitFlash: 0, sqx: 0, sqv: 0, slowT: 0, aggro: false, gone: false, far: false, wp: null, targets: []});
       m.parts.root.visible = true; m.shadow.visible = true;
     }
@@ -1353,6 +1353,7 @@
     A.sky = () => ({phase: sky ? sky.name : null, weather: weather.name});
 
     A.enter = function (role) {
+      linkHearts=perfectT=counterT=hitCd=0;cueM=null;
       roleId = hasRole(role) ? role : 'power'; const ad = advData(); ad.role = roleId;
       ad.seen = ad.seen || {}; ad.chests = ad.chests || {}; ad.seen.camp = 1;
       if (!mons.length) makeMons();
@@ -1383,6 +1384,7 @@
       if(bud&&trip.newPlaces.length+trip.wins.length+Object.keys(trip.items).length>0)Journal.bond(X.s(),bud.kind);
       effects.clear();grove.root.visible=false;feedWild=null;feedM=null;feedUi(null);
       bud = null;
+      if($('forestCue'))$('forestCue').hidden=true;cueM=null;
       A.active = false; A.paused = false; A.holdAtk = false; world.group.visible = false; monLayer.visible = false; W.grp.visible = false;
       swoosh.material.opacity = 0; swG.visible=false; aura.material.opacity = 0; shield.visible = false; bigRing.visible = false; ringT = -1;
       [drops, bolts, acorns, pops, waves].forEach(L => { L.forEach(d => { if (d.m) scene.remove(d.m); if (d.ring) d.ring.visible = false; }); L.length = 0; });
@@ -1439,6 +1441,46 @@
       if (ST.shot) Sound.tone(700 + n * 120, .16, 'sine', .1, 1300 + n * 200); else Sound.noise(.12, .07, 1800 + n * 300);
       if (big) Sound.tone(440, .3, 'triangle', .12, 880);
     }
+    let linkHearts=0,perfectT=0,counterT=0,hitCd=0,cueM=null;
+    function charge(){
+      if(!bud||linkHearts>=3)return;
+      linkHearts++;skillUi();
+      if(linkHearts===3){X.banner('♥ が そろった！ わざで いっしょに あそぼう',2);Sound.happy()}
+    }
+    function team(){
+      if(!bud||linkHearts<3)return;
+      linkHearts=0;hitCd=.4;skillUi();
+      const k=bud.kind,p=me.root.position;
+      effects.pop(bud.B.root.position,'friend',lite);effects.pop(p,'friend',lite);
+      const target=nearest(12,m=>m.aggro&&m.st!=='weary');
+      const labels={kinoko:'きのこヒール',usagi:'おはなの いやし',sheep:'もこもこバリア',chibimoko:'ゆうきの まもり',ookami:'とおぼえ',drop:'みずの わっか',risu:'どんぐりシャワー',mokodon:'つのアタック'};
+      if(k==='kinoko'||k==='usagi'){P.hp=Math.min(P.max,P.hp+2);effects.pop(p,'heal',lite);ui(true)}
+      else if(k==='sheep'||k==='chibimoko'||!target)P.guardT+=3;
+      else if(k==='ookami'||k==='drop'){
+        for(const m of mons)if(alive(m)&&m.aggro&&p.distanceTo(m.pos)<12){m.slowT=5;effects.pop(m.pos,'slow',lite)}
+      }else{effects.pop(target.pos,'power',lite);hitMonster(target,k==='risu'?16:21,p)}
+      X.banner(OT.DEFS[k].name+'と '+(labels[k]||'れんけい')+'！',2);g.Net?.recordAction?.('combo',k);
+    }
+    const prompts={kirikabu:['おみずを あげる',1,'heal'],kame:['このみを ひろう',3,'treasure'],suiren:['はっぱに のる',1,'step'],hanabira:['はなびらを はらう',3,'flower'],kumofuwa:['かぜを おくる',2,'mist'],honoo:['もりの みんなを よぶ',1,'friend']};
+    function cue(){
+      const b=$('forestCue');if(!b)return;
+      cueM=ending||P.hp<=0||feedM||feedWild?null:nearest(11,m=>m.aggro&&prompts[m.kind]&&!m.helped&&m.hp<=m.max*.85&&['idle','wander','tired','dizzy','shell','windshell','chase'].includes(m.st));
+      b.hidden=!cueM;
+      if(cueM){const [label,n]=prompts[cueM.kind],t=label+(n>1?' '+(cueM.taps||0)+'/'+n:'');if(t!==b.textContent)b.textContent=t}
+    }
+    function helpForest(){
+      if(busy()||A.paused||!cueM||!alive(cueM))return;
+      const m=cueM,[label,n,fx]=prompts[m.kind];
+      m.taps=(m.taps||0)+1;effects.pop(m.pos,fx,lite);Sound.pop();
+      if(m.taps>=n){
+        m.helped=true;setM(m,'dizzy');say(m,'あれれ…',1.5);m.slowT=3;
+        if(m.kind==='suiren'||m.kind==='kumofuwa')P.guardT+=2;
+        if(m.kind==='kirikabu')P.hp=Math.min(P.max,P.hp+1);
+        if(m.kind==='honoo')P.guardT+=Math.min(5,1+Object.keys(advData().wins).length);
+        charge();ui(true);
+      }
+      cue();
+    }
     A.dodge = function () {
       if (busy() || P.dodge || P.dodgeCd > 0) return;
       const mv = moveDir();
@@ -1449,7 +1491,7 @@
     };
     A.skill = function () {
       if (busy() || P.skillCd > 0 || P.dodge) return;
-      const R = ROLES[roleId]; P.skillCd = R.cd;
+      const R = ROLES[roleId]; P.skillCd = R.cd;team();
       effects.burst(me.root.position,2.65,R.col,0,.55);
       effects.pop(me.root.position,roleId,lite,.95+.17*size());
       aura.material.color.set(R.col); aura.material.opacity = .9; aura.scale.setScalar(1);
@@ -1521,6 +1563,11 @@
     }
 
     function hurtPlayer(from, kb) {
+      if(P.dodge&&!P.dodge.perfect&&P.dodge.t<.29&&P.inv<=0&&!ending&&P.hp>0){
+        P.dodge.perfect=true;perfectT=.28;counterT=2;charge();
+        effects.pop(me.root.position,'guard',lite);X.plus('ぴったり！',me.root.position.clone().setY(1.6));Sound.pick();
+        g.Net?.recordAction?.('dodge',1);
+      }
       if (P.inv > 0 || P.dodge || ending || P.god || P.hp <= 0) return;
       if (P.guardT > 0) { P.inv = .5; X.plus('カキン！', tmp2.set(me.root.position.x, 1.4, me.root.position.z).clone()); Sound.tone(880, .12, 'square', .06, 1200); return; }
       const sv = X.s();
@@ -1545,6 +1592,8 @@
     function hitMonster(m, dmg, at) {
       if (!alive(m)) return;
       wake(m);
+      if(hitCd<=0){charge();hitCd=.32}
+      if(counterT>0){counterT=0;dmg*=1.5;effects.pop(m.pos,'weak',lite)}
       dmg *= m.slowT > 0 ? 1.3 : 1;
       if (m.st === 'tired' || m.st === 'dizzy') dmg *= 1.5;
       const hard = m.st === 'shell' || m.st === 'windshell';   // かたくなっている
@@ -1591,10 +1640,13 @@
       if (lbl === feedLbl && b.hidden === !m) return;
       feedLbl = lbl; b.hidden = !m; b.textContent = lbl; if (b.classList) b.classList.toggle('none', !!m && !(X.s().bag[OT.DEFS[m.def.recruit].likes] > 0));
     }
+    function offer(m){
+      return m.hp===m.max&&!m.wearyDone&&['wander','intro','idle','chase'].includes(m.st)&&canJoin(m)&&X.s().bag[OT.DEFS[m.def.recruit].likes]>0;
+    }
     function recruitStep(dt, p) {
       let near = null, nd = 1e9;
       for (const m of mons) {
-        if (m.st !== 'weary' || !alive(m)) continue;
+        if (!alive(m)||(m.st!=='weary'&&!offer(m))) continue;
         m.fedCd -= dt; if (m.fedCd > 0 || ending || downT > 0) continue;
         const d = Math.hypot(p.x - m.pos.x, p.z - m.pos.z);
         if (d < m.def.r + 4 && d < nd) { near = m; nd = d; }
@@ -1609,7 +1661,8 @@
     }
     A.feed = () => {
       if(!feedM&&feedWild){feedSmall(feedWild);return;}
-      const m = feedM; if (!m || m.st !== 'weary' || !alive(m) || m.fedCd > 0) return;
+      const m = feedM; if (!m || !alive(m) || m.fedCd > 0||A.paused||busy()) return;
+      if(m.st!=='weary'){if(!offer(m))return;m.wearyDone=true;setM(m,'weary')}
       {
         const k = m.def.recruit, OD = OT.DEFS[k], s = X.s(), head = tmp2.set(m.pos.x, m.def.cy * 2 + .4, m.pos.z).clone();
         if (!(s.bag[OD.likes] > 0)) { X.plus(X.itemName(OD.likes) + 'が すきみたい。もりで さがしてみよう', head); m.fedCd = 1.5; return; }
@@ -1681,6 +1734,7 @@
 
     A.update = function (dt) {
       if (!A.active || A.paused) return;
+      hitCd-=dt;counterT-=dt;if(perfectT>0){perfectT-=dt;dt*=.47}
       pollPad(); keysToInput();
       if (A.holdAtk) A.attack();
       const p = me.root.position, sz = size(), now = Date.now();
@@ -1804,7 +1858,7 @@
 
       // ---- 視点 ----
       A.yaw -= A.input.cam * dt * 2.2; A.pitch = Math.max(.12, Math.min(1.05, A.pitch + A.input.camY * dt * 1.2));
-      const tg = A.lock && alive(A.target) ? A.target : null;
+      cue();const tg = A.lock && alive(A.target) ? A.target : null;
       if (tg) { const side = (tg.def.boss || tg.kind==='mokodon') ? (camera.aspect<1?.18:.46) : .13;
         const want = Math.atan2(p.x - tg.pos.x, p.z - tg.pos.z)+side; let d = want - A.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); A.yaw += d * Math.min(1, dt * 3); }
       else if (speed > 0 && A.input.cam === 0 && !cam.id) { const want = me.root.rotation.y + Math.PI; let d = want - A.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 2.2) A.yaw += d * Math.min(1, dt * .8); }
@@ -2066,7 +2120,7 @@
           m.pos.addScaledVector(m.dir, 8.5 * hard * dt);
           if (dist < D.r + .3) hurtPlayer(m.pos, 1);
           const wall = keepIn(m.pos, D.r, true);
-          if (wall || m.t > 1.3) { setM(m, wall ? 'dizzy' : 'idle'); if (wall) { say(m, 'ふらふら', 1.6); Sound.kick(); X.shake(); } }
+          if (wall || m.t > 1.3) { setM(m, wall ? 'dizzy' : 'idle'); if (wall) { if(m.kind==='mokodon'){m.t=-1;charge();effects.pop(m.pos,'weak',lite)} say(m, 'ふらふら', 1.6); Sound.kick(); X.shake(); } }
           break;
         }
         case 'windjump':
@@ -2262,6 +2316,9 @@
     function skillUi() {
       const b = $('skillBtn'); if (!b || !P) return;
       const cooling = P.skillCd > 0;
+      const txt=bud&&linkHearts?'♥'.repeat(linkHearts)+'♡'.repeat(3-linkHearts):ROLES[roleId].role;
+      if($('skillLbl').textContent!==txt)$('skillLbl').textContent=txt;
+      b.classList?.toggle('link',!!bud&&linkHearts===3&&!cooling);
       b.style.setProperty('--cd', cooling ? (P.skillCd / ROLES[roleId].cd * 360).toFixed(0) + 'deg' : '0deg');
       // Keep receiving pointer events during cooldown so repeated taps stay on the button.
       const disabled = String(cooling);
@@ -2278,7 +2335,6 @@
     }
     A.ui = ui;
     // ちず: ふだんは 左上の小さなボタン。さわると 大きく ひらいて、そのあいだ ぼうけんは 止まる
-    const MAPB = (() => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; AREAS.concat(WATER).forEach(a => { x0 = Math.min(x0, a.x - a.r); x1 = Math.max(x1, a.x + a.r); z0 = Math.min(z0, a.z - a.r); z1 = Math.max(z1, a.z + a.r); }); return {x0: x0 - 3, x1: x1 + 3, z0: z0 - 3, z1: z1 + 3}; })();
     function mapOpen(v) {
       const box = $('mapBig'); if (!box) return;
       if (v && !A.active) return;
@@ -2286,64 +2342,111 @@
       if (v) { stickEnd(); cam.id = null; A.holdAtk = false; A.input.cam = 0; A.input.camY = 0; drawMap(); }
     }
     A.openMap = mapOpen;
-    function drawMap() {
-      const cv = $('advMapBig'); if (!cv || !cv.getContext) return;
-      const g2 = cv.getContext('2d'); if (!g2) return;
-      // 見えている 大きさに 合わせて 絵を つくる(たて・よこ どちらでも ゆがまない)
-      const box = $('mapBig'), dpr = Math.min(2, (typeof devicePixelRatio !== 'undefined' && devicePixelRatio) || 1);
-      const aw = Math.max(200, ((box && box.clientWidth) || 900) - 24), ah = Math.max(200, ((box && box.clientHeight) || 760) - 80);
-      const asp = (MAPB.x1 - MAPB.x0) / (MAPB.z1 - MAPB.z0), cw = Math.min(aw, ah * asp), ch = cw / asp;
-      if (cv.style) { cv.style.width = Math.round(cw) + 'px'; cv.style.height = Math.round(ch) + 'px'; }
-      cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
-      const Wd = cv.width, Ht = cv.height, S = Math.min(Wd / (MAPB.x1 - MAPB.x0), Ht / (MAPB.z1 - MAPB.z0));
-      const ox = (Wd - (MAPB.x1 - MAPB.x0) * S) / 2, oz = (Ht - (MAPB.z1 - MAPB.z0) * S) / 2;
-      const cx = (x) => ox + (x - MAPB.x0) * S, cz = (z) => oz + (z - MAPB.z0) * S;
-      const seen = advData().seen || {};
-      g2.clearRect(0, 0, Wd, Ht);
-      g2.fillStyle = '#6f9a5e'; g2.beginPath(); if (g2.roundRect) g2.roundRect(0, 0, Wd, Ht, 22 * dpr); else g2.rect(0, 0, Wd, Ht); g2.fill();
-      g2.lineCap = 'round';
-      PATHS.forEach(sg => { if (!pathOpen(sg)) return; g2.strokeStyle = '#e8dcae'; g2.lineWidth = sg[4] * 1.6 * S; g2.beginPath(); g2.moveTo(cx(sg[0]), cz(sg[1])); g2.lineTo(cx(sg[2]), cz(sg[3])); g2.stroke(); });
-      AREAS.forEach(a => {
-        if (!isOpen(a)) return;
-        const known = seen[a.id] || a.side;
-        g2.fillStyle = known ? '#f6efd6' : 'rgba(246,239,214,.38)';
-        g2.beginPath(); g2.arc(cx(a.x), cz(a.z), a.r * S, 0, 6.29); g2.fill();
-      });
-      WATER.forEach(w => { g2.fillStyle = '#7cc6fe'; g2.beginPath(); g2.arc(cx(w.x), cz(w.z), w.r * S, 0, 6.29); g2.fill(); });
-      g2.strokeStyle = '#7cc6fe'; g2.lineWidth = 3 * S; g2.beginPath(); g2.moveTo(cx(28 - Math.sin(.25) * 15), cz(-3 - Math.cos(.25) * 15)); g2.lineTo(cx(28 + Math.sin(.25) * 15), cz(-3 + Math.cos(.25) * 15)); g2.stroke();
-      g2.fillStyle = '#9ff3ff'; g2.beginPath(); g2.arc(cx(SPRING.x), cz(SPRING.z), 1.8 * S, 0, 6.29); g2.fill();
-      if (!gateOpen()) { g2.strokeStyle = '#3f6b2a'; g2.lineWidth = 5 * dpr; g2.beginPath(); g2.moveTo(cx(-GATE.w - .5), cz(GATE.z)); g2.lineTo(cx(GATE.w + .5), cz(GATE.z)); g2.stroke(); }
-      g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.lineJoin = 'round';
-      // ★(たからばこ)と キャンプの しるし
-      AREAS.forEach(a => {
-        if (!isOpen(a) || !a.side) return;
-        const n = world.nooks[a.id]; g2.font = 'bold ' + Math.round(20 * dpr) + 'px sans-serif'; g2.fillStyle = n && n.ready ? '#e2a72e' : '#9a8a6a'; g2.fillText(n && n.ready ? '★' : '・', cx(a.x), cz(a.z));
-      });
-      g2.fillStyle = '#f2a65a'; const tx = cx(-3.5), tz = cz(33.5), q = 7 * dpr; g2.beginPath(); g2.moveTo(tx, tz - q * 1.2); g2.lineTo(tx + q, tz + q * .8); g2.lineTo(tx - q, tz + q * .8); g2.closePath(); g2.fill();
-      mons.forEach(m => { if (!alive(m) || m.temp || !(m.def.boss || m.kind === 'mokodon') || !seen[m.home.id]) return; g2.fillStyle = '#e9604e'; g2.strokeStyle = '#fff'; g2.lineWidth = 2 * dpr; g2.beginPath(); g2.arc(cx(m.pos.x), cz(m.pos.z), (m.def.boss ? 8 : 6) * dpr, 0, 6.29); g2.fill(); g2.stroke(); });
-      // じぶん(やじるし)は 名前より 先に かいて、名前を かくさない ように 小さめ
-      const p = me.root.position, y = me.root.rotation.y, ar = 11 * dpr, px = cx(p.x), pz = cz(p.z);
-      g2.fillStyle = C.color || '#7fcfb4'; g2.strokeStyle = '#ffffff'; g2.lineWidth = 2.5 * dpr;
-      g2.beginPath(); g2.moveTo(px + Math.sin(y) * ar, pz + Math.cos(y) * ar); g2.lineTo(px + Math.sin(y + 2.4) * ar * .75, pz + Math.cos(y + 2.4) * ar * .75); g2.lineTo(px + Math.sin(y - 2.4) * ar * .75, pz + Math.cos(y - 2.4) * ar * .75); g2.closePath(); g2.fill(); g2.stroke();
-      // 名前: ふちどりして、ほかの名前・やじるしと かさならない 所に おく
-      const fs = Math.round(Math.max(13, Math.min(18, cw / 26)) * dpr), boxes = [[px - ar, pz - ar, px + ar, pz + ar]];
-      const hit = (r) => boxes.some(b => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]);
-      g2.font = 'bold ' + fs + 'px sans-serif';
-      AREAS.forEach(a => {
-        if (!isOpen(a) || a.side) return;
-        const txt = seen[a.id] ? a.name : '？', mt = g2.measureText && g2.measureText(txt), w = mt && mt.width ? mt.width : fs * txt.length, h = fs * 1.2;
-        const X0 = cx(a.x), Z0 = cz(a.z), R = a.r * S;
-        const cand = [[X0, Z0 + (a.id === 'camp' ? R * .45 : 0)], [X0, Z0 + R * .6], [X0, Z0 - R * .6], [X0, Z0 + R + h * .55], [X0, Z0 - R - h * .55], [X0 + R * .5, Z0], [X0 - R * .5, Z0]];
-        let at = cand[0];
-        for (const c of cand) { const r = [c[0] - w / 2 - 3, c[1] - h / 2, c[0] + w / 2 + 3, c[1] + h / 2]; if (!hit(r) && r[0] > 0 && r[2] < Wd) { at = c; break; } }
-        const rr = [at[0] - w / 2 - 3, at[1] - h / 2, at[0] + w / 2 + 3, at[1] + h / 2]; boxes.push(rr);
-        const lx = Math.min(Wd - w / 2 - 4, Math.max(w / 2 + 4, at[0]));
-        g2.strokeStyle = 'rgba(255,255,255,.92)'; g2.lineWidth = Math.max(3, fs * .28); if (g2.strokeText) g2.strokeText(txt, lx, at[1]);
-        g2.fillStyle = seen[a.id] ? '#3e2f1e' : 'rgba(74,58,38,.6)'; g2.fillText(txt, lx, at[1]);
-      });
-      A.mapLabels = boxes.length - 1;
-      const seenN = AREAS.filter(a => !a.side && seen[a.id]).length, allN = AREAS.filter(a => !a.side).length;
-      const t = $('mapInfo'); if (t) t.textContent = 'いった ばしょ ' + seenN + ' / ' + allN + '　きょうの てんき: ' + weather.name;
+    function drawMap(){
+      const cv=$('advMapBig'),c=cv?.getContext('2d');if(!c)return;
+      const w=cv.clientWidth,h=cv.clientHeight,d=Math.min(2,window.devicePixelRatio||1);
+      if(!w||!h)return;
+      cv.width=Math.round(w*d);cv.height=Math.round(h*d);c.scale(d,d);
+      const seen=advData().seen||{},all=AREAS.filter(a=>!a.side),nodes=AREAS.filter(isOpen);
+      const p=me.root.position,here=areaAt(p.x,p.z),name=here?.name||'もりの みち';
+      $('mapNow').textContent='いまここ　'+name;
+      $('mapInfo').textContent=all.filter(a=>seen[a.id]).length+' / '+all.length+' かしょ　'+weather.name;
+      $('mapAdvice').textContent=!gateOpen()?'モコドンに かつと あくよ':nodes.some(a=>!a.side&&!seen[a.id])?'？ の ばしょを さがしてみよう':nodes.length<AREAS.length&&nodes.some(a=>a.arena&&!advData().wins[a.arena])?'ボスに かつと みちが ひらくよ':'★ は たからばこの しるし';
+      cv.setAttribute('aria-label','いまここ '+name+'。いった ばしょ '+all.filter(a=>seen[a.id]).map(a=>a.name).join('、'));
+      const left=Math.min(...nodes.map(a=>a.x-a.r)),right=Math.max(62,...nodes.map(a=>a.x+a.r));
+      const top=Math.min(...nodes.map(a=>a.z-a.r)),bottom=Math.max(...nodes.map(a=>a.z+a.r));
+      const S=Math.min((w-24)/(right-left),(h-28)/(bottom-top)),stretch=Math.min(1.10,(h-28)/(bottom-top)/S);
+      const dense=S<3.9&&all.filter(a=>seen[a.id]).length>=7;
+      const sx=dense?Math.min(S*1.56,(w-22)/(right-left)):S;
+      const X=x=>w/2+(x-(right+left)/2)*sx,Y=z=>h/2+(z-(top+bottom)/2)*S*stretch;
+      const ink='#214e40',paper='#fff9e8',px=X(p.x),py=Y(p.z),fs=dense?(S<2.3?12:13):Math.round(Math.min(17,Math.max(13,w/27)));
+      const fill=(col,stroke,n=1.5)=>{c.fillStyle=col;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=n;c.stroke()}};
+      function dot(x,y,r,col,b,n,ry=r){c.beginPath();c.ellipse(x,y,r,ry,0,0,7);fill(col,b,n)}
+      function line(x,y,u,v,col,n){c.strokeStyle=col;c.lineWidth=n;c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()}
+      function text(t,x,y,size,col){c.font='900 '+size+'px sans-serif';c.fillStyle=col;c.fillText(t,x,y)}
+      const bg=c.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#a7d9b3');bg.addColorStop(1,'#d4eaa8');
+      c.fillStyle=bg;c.fillRect(0,0,w,h);c.lineCap='round';c.lineJoin='round';c.textAlign='center';c.textBaseline='middle';
+      // 常に同じ木立。開いている道だけを描く。
+      for(let i=1;i<w*h/1220;i++){
+        const x=(i*131.27)%w,y=(i*i*41.71)%h;
+        if(i%3){dot(x,y,1.6,'#f8f8b5');dot(x+3,y-3,1,'#ffffec');continue}
+        const r=4+i%4;line(x,y,x,y+r,'#809962',2);
+        dot(x,y-2,r,'#76b58a',null,0,r*1.18);dot(x-1,y-r,r*.74,'#91ca91');
+      }
+      const edges=PATHS.filter(pathOpen);
+      if(dense)for(const a of nodes)line(X(a.x)-a.r*(sx-S),Y(a.z),X(a.x)+a.r*(sx-S),Y(a.z),'#fff2be',6);
+      for(const [color,n] of [['#b59561',3],['#fff2be',0]])for(const [x,z,u,v,r] of edges)line(X(x),Y(z),X(u),Y(v),color,Math.max(5,r*S*1.8)+n);
+      const reserved=[],block=(x,y,r)=>reserved.push([x-r,y-r,x+r,y+r]);
+      for(const a of nodes){
+        const x=X(a.x),y=Y(a.z),r=a.r*S,visited=seen[a.id]||a.side||here===a;
+        const hue=({field:'#e6f398',camp:'#ffe4a1',river:'#b5eddd',lake:'#b5eddd',shroom:'#f0c9ea',hana:'#ffd0cc',spring:'#cbebff',deep:'#a6e1ab'})[a.id]||'#ffdaae';
+        dot(x,y+2,r,'#759960',null,0,r*stretch);
+        dot(x,y,r,visited?hue:'#a1ce94',visited?'#fff9dc':'#618f64',2,r*stretch);
+        if(!visited){text('?',x,y+1,Math.min(25,r*1.55),ink);block(x,y,9)}
+      }
+      line(X(24.3),Y(-17.5),X(31.7),Y(11.5),'#58b8ce',3*S);
+      line(X(24.3),Y(-17.5),X(31.7),Y(11.5),'#94e4ef',1.6*S);
+      for(const a of WATER)dot(X(a.x),Y(a.z),a.r*S,'#65c5dc','#d4fcf1',2);
+      if(seen.spring)dot(X(-38),Y(-13),3*S,'#59cdda','#fffad5');
+      for(const a of nodes.filter(a=>a.side)){
+        const x=X(a.x),y=Y(a.z);
+        if(world.nooks[a.id]?.ready){dot(x,y,10,'#ffcb46','#935311');text('★',x,y+1,15,'#794710');block(x,y,11)}
+        else dot(x,y,3,'#826a44');
+      }
+      if(!gateOpen()){
+        const x=X(0),y=Y(GATE.z);dot(x,y-3,5,'transparent','#68452e',3);c.fillStyle='#835636';c.fillRect(x-8,y-2,16,11);dot(x,y+3,2,paper);block(x,y,10);
+      }
+      for(const m of mons)if(alive(m)&&!m.temp&&(m.def.boss||m.kind==='mokodon')&&seen[m.home.id]){
+        const x=X(m.pos.x),y=Y(m.pos.z);dot(x,y,dense?7:9,'#943e48',paper,2);text('!',x,y+1,dense?12:14,paper);block(x,y,dense?7:10)
+      }
+      // 絵と名前がお互いを隠さないよう、先に目印の場所を予約。
+      block(px,py,17);
+      for(const a of nodes){
+        if(dense||a.side||!seen[a.id])continue;
+        const x=X(a.x),y=Y(a.z),r=a.r*S;
+        const dx=here===a?(px>x?-1:1)*Math.min(28,r*.84):0;
+        const u=x+dx,v=y-(here===a?Math.min(16,r*.62):Math.min(10,r*.44));
+        if(reserved.some(([l,t,h,b])=>u+10>l&&u-10<h&&v+10>t&&v-10<b))continue;
+        c.save();c.translate(u,v);const brown='#70462d';
+        if(a.id==='shroom'){
+          dot(0,4,5,'#fff4cf',brown,1.5,6);
+          c.beginPath();c.moveTo(-11,0);c.bezierCurveTo(-10,-15,10,-15,11,0);c.quadraticCurveTo(0,4,-11,0);fill('#f65b43',brown);
+          dot(-4,-4,2.5,paper);dot(3,-7,2,paper);dot(7,-2,1.6,paper);
+        }else if(a.id==='camp'){
+          c.beginPath();c.moveTo(-11,8);c.lineTo(0,-10);c.lineTo(11,8);c.closePath();fill('#ff9c40',brown);
+          c.beginPath();c.moveTo(-4,8);c.lineTo(0,-1);c.lineTo(4,8);fill(brown);
+          line(0,-10,0,-14,brown,2);line(1,-14,6,-14,'#da3f44',3);
+        }else if(['spring','lake','river'].includes(a.id)){
+          for(const j of [-4,2]){c.beginPath();c.moveTo(-10,j);c.quadraticCurveTo(-5,j+6,0,j);c.quadraticCurveTo(5,j-6,10,j);c.strokeStyle='#227c9b';c.lineWidth=2.8;c.stroke()}
+        }else if(['hana','field'].includes(a.id)){
+          for(let i=0;i<6;i++)dot(Math.cos(i*1.047)*6,Math.sin(i*1.047)*6,4,a.id==='hana'?'#ff8ba4':'#fffffb','#af8245',1);
+          dot(0,0,4.3,'#ffbc1a',brown,1);
+        }else{
+          line(0,0,0,9,brown,3);dot(0,-3,8,'#399568','#22573d',1.5,9);dot(-3,-6,3,'#76c875');
+        }
+        c.restore();block(u,v,10);
+      }
+      const labels=nodes.filter(a=>!a.side&&(seen[a.id]||a===here)).sort((a,b)=>(b===here)-(a===here)||Math.abs(a.x)-Math.abs(b.x));
+      A.mapLabels=labels.length;
+      for(const a of labels){
+        const x=X(a.x),y=Y(a.z),selected=a===here,t=a.name.replace(/ /g,'');
+        c.font='900 '+fs+'px sans-serif';
+        const r=c.measureText(t).width/2+(dense?3:6),b=fs*.5+(dense?2:4);
+        let best=Infinity,u=x,v=y;
+        for(let j=0;j<Math.max(90,h*.32);j+=4)for(let i=0;i<16;i++){
+          const angle=i*Math.PI/8-Math.PI/2,l=Math.min(w-r-3,Math.max(r+3,x+j*Math.cos(angle))),k=Math.min(h-b-3,Math.max(b+3,y+j*Math.sin(angle)));
+          let cost=Math.hypot(l-x,k-y)+Math.abs(l-x)*.18+Math.max(0,Math.sign(a.x)*(x-l))*.7;
+          if(cost>=best)continue;
+          for(const [x1,y1,x2,y2] of reserved)cost+=100*Math.max(0,Math.min(l+r+2,x2)-Math.max(l-r-2,x1))*Math.max(0,Math.min(k+b+2,y2)-Math.max(k-b-2,y1));
+          if(cost<best){best=cost;u=l;v=k}
+        }
+        reserved.push([u-r,v-b,u+r,v+b]);
+        const dist=Math.hypot(u-x,v-y);if(dist>a.r*S+3)line(x+(u-x)*.24,y+(v-y)*.24,u,v,'#786043',1.5);
+        c.beginPath();c.roundRect(u-r,v-b,2*r,2*b,b);fill(selected?'#ae3047':paper,selected?'#fff':'#81734f');
+        text(t,u,v+1,fs,selected?'white':ink);
+      }
+      dot(px,py,15,'#fff','#c7324b',2.5);c.save();c.translate(px,py);c.rotate(Math.atan2(Math.sin(me.root.rotation.y)*sx,-Math.cos(me.root.rotation.y)*S*stretch));
+      c.beginPath();c.moveTo(0,-12);c.lineTo(10,9);c.lineTo(0,5);c.lineTo(-10,9);c.closePath();fill('#db2747');c.restore();
     }
     if (typeof addEventListener === 'function') addEventListener('resize', () => { const b = $('mapBig'); if (b && !b.hidden) drawMap(); });
 
@@ -2363,6 +2466,8 @@
         if (e.target.closest('button') && e.cancelable) e.preventDefault();
       }, {passive: false});
       const local = (e) => { const r = pad.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top, w: r.width}; };
+      const cf=$('forestCue');
+      if(cf){cf.addEventListener('pointerdown',e=>e.stopPropagation());cf.addEventListener('click',helpForest)}
       const mb = $('mapBtn'), mbig = $('mapBig');
       if (mb) { mb.addEventListener('pointerdown', (e) => { e.stopPropagation && e.stopPropagation(); }); mb.addEventListener('click', () => { Sound.pop(); mapOpen(true); }); }
       if (mbig) { mbig.addEventListener('pointerdown', (e) => { e.stopPropagation && e.stopPropagation(); }); mbig.addEventListener('click', () => { Sound.pop(); mapOpen(false); }); }

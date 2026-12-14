@@ -3,9 +3,11 @@
   let ctx = null, muted = false;
   try { muted = (g.Store || localStorage).getItem('kidschara.mute') === '1'; } catch (e) {}
   const S = {
+    get ready(){return !!ctx&&ctx.state==='running';},
     get muted() { return muted; },
     setMuted(m) { muted = m; try { (g.Store || localStorage).setItem('kidschara.mute', m ? '1' : '0'); } catch (e) {} },
     unlock() {
+      if(ctx&&ctx.state==='suspended')ctx.resume().catch(()=>{});
       if (ctx || typeof AudioContext === 'undefined' && typeof webkitAudioContext === 'undefined') return;
       try { ctx = new (g.AudioContext || g.webkitAudioContext)(); ctx.resume && ctx.resume().catch(() => {}); } catch (e) { ctx = null; }
     },

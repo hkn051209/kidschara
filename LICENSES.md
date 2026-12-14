@@ -59,3 +59,8 @@ portraits/ は同モデルを描画したゲーム内図鑑用の画像です。
 - 毛先を表面に固定して縁の光を拾う考え方 [cpp-3d-styles #419](https://github.com/petergpt/cpp-3d-styles/blob/main/skills/code-to-video-cpp/library/source/48/fleece.hpp)
 - 遠景を複数の層に分けて霧と合わせる描画法 [OpenShanshui](https://github.com/flowith-ai/OpenShanshui/blob/main/examples/web/index.html#L114-L139)
 - 同じ条件で向きと表情を並べる検証方法 [vibe-puppet](https://github.com/flowith-ai/vibe-puppet/blob/main/tools/audit.mjs)
+
+## 水辺と小さななかま（2026-12-14）
+
+- creatures/0.png〜3.png は依頼者の立体風の見本、4.png〜7.png はイラスト版の見本に基づいて今回画像生成した透過素材。各10種。river.png と meadow.png も今回生成した背景。
+- 名前、特徴、出現条件の案は依頼者提供。外部素材集からの追加はありません。配布・販売時は元の見本の利用権と生成サービスの適用条件を確認してください。

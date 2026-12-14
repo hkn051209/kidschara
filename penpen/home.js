@@ -186,8 +186,15 @@
 
       return {wall: w.id, floor: f.id, bed: b.id};
     }
-    const animate=g.Wonders.room(T,grp,win,pane,folds);
-    return {group: grp,animate,cushion, floor, rug, door, bed, bowl, decorGrp, slots, lamp, setLook,
+    const roomTick=g.Wonders.room(T,grp,win,pane,folds);
+    const restX=folds.map(o=>o.position.x);let openTime=-100,lastTick=0;
+    function animate(t,...args){
+      const night=roomTick(t,...args);lastTick=t;
+      const f=Math.max(0,Math.min(1,t-openTime,8-t+openTime));
+      folds.forEach((o,i)=>o.position.x=restX[i]+Math.sign(restX[i])*.27*f);
+      return night;
+    }
+    return {group: grp,animate,openCurtain(){openTime=lastTick},cushion, floor, rug, door, bed, bowl, decorGrp, slots, lamp, setLook,
             doorHit: [dp, dt, sign], bedHit, bounds: {minX: -4.4, maxX: 4.2, minZ: -3.3, maxZ: 3.2},
             bedPos: new T.Vector3(-3.3, .38, -2.6), bowlPos: new T.Vector3(2.2, 0, 1.4), doorPos: new T.Vector3(2.6, 0, -3.2)};
   }

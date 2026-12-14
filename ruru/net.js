@@ -6,7 +6,14 @@
    - sendMe(state): じぶんの いち・わざ を おくる(1びょうに 10回くらい)
    - sendBoss(state) / onBoss(cb): ボスの じょうたい(ホストの子だけ おくる) */
 (function (g) {
+  const actions=new Set();
   const Net = {
+    onAction(fn){actions.add(fn);return ()=>actions.delete(fn)},
+    recordAction(type,code){
+      if(!['outing','combo','dodge'].includes(type)||!/^[a-z0-9]{1,16}$/.test(String(code)))return;
+      const event=Object.freeze({type,code:String(code)});
+      for(const fn of actions)try{fn(event)}catch(err){console.warn(err)}
+    },
     online: false,
     count: () => 1,
     others: () => [],
