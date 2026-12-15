@@ -140,3 +140,58 @@
  #nature .landed article {padding:4px 9px}
  #nature:not(.watching) .shores .spot canvas {max-height:calc(100dvh - 220px)}
 }
+
+/* 森の観察手帳。場所を変えても閉じず、どの遊びも同じ大きな補助ボタンを残す。 */
+#nature:not(.watching) section:is(.woodland,.glades) {
+  background:linear-gradient(166deg,#fffdf2,#f4ecd1);border-color:#e4c791;color:#274a3f;
+}
+#nature .activity header>div {min-width:0}
+#nature .activity header small {line-height:1.3;overflow-wrap:anywhere}
+#nature .woodland main {isolation:isolate;overflow:hidden;cursor:pointer;background:#334e45}
+#nature .woodland main:after {
+  position:absolute;content:'';inset:0;pointer-events:none;border-radius:inherit;
+  box-shadow:inset 0 0 0 2px #22383261,inset 0 0 27px #162b2766;
+}
+#nature .woodland .habitatTag {
+  position:absolute;z-index:1;top:9px;left:10px;pointer-events:none;
+  background:#274c40eb;color:#fffde8;border:1px solid #fff3c9a1;
+  padding:5px 11px;border-radius:15px;font-weight:bold;font-size:14px;white-space:nowrap;
+}
+#nature .woodland footer {min-height:55px;flex-wrap:nowrap;padding:0 1px 3px;gap:5px}
+#nature .woodland footer span {flex:1;max-width:360px;font-size:clamp(14px,4vw,18px);text-wrap:balance}
+#nature:not(.watching) .woodland footer button.yes {
+  flex:0 0 min(46%,235px);min-height:52px;font-size:clamp(15px,4.5vw,20px);
+  background:linear-gradient(#408673,#246354);color:#fffef7;border:2px solid #1b5e4f;
+  box-shadow:inset 0 2px #ffffff42,0 3px #18473b;border-radius:18px;padding-inline:5px;
+}
+#nature:not(.watching) .woodland footer button.yes:disabled {
+  background:#e4e9da;color:#425f53;border-color:#aec3a3;box-shadow:0 2px #97ae93;
+}
+#nature:not(.watching) .woodland[data-cast=net] footer button.yes {
+  background:linear-gradient(#ffd582,#ffb445);color:#632f14;box-shadow:inset 0 2px #fff4be,0 3px #a46632;
+  border:2px solid #9d6035;
+}
+#nature .woodland[data-cast=net] b:last-child {background:#9f5330;color:white}
+#nature :is([data-cast=tug],[data-cast=lure]) b:nth-child(2) {background:#236b5e;color:white}
+#nature .glades main {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;
+  align-items:stretch;justify-items:stretch;gap:9px;padding:8px;
+  background:linear-gradient(138deg,#e4eed2,#eddfba);
+}
+#nature .glades .spot {width:100%;height:100%;box-sizing:border-box;gap:2px;font-size:16px}
+#nature .glades .spot canvas {aspect-ratio:1.76;object-fit:cover;margin-bottom:2px}
+#nature :is(.glades,.shores) .spot small {line-height:1.3;font-size:13px;color:#734e30}
+#nature .activity button:focus-visible,#nature .places button:focus-visible {outline:3px solid #9d5031;outline-offset:2px}
+@media(min-width:590px){#nature .glades main{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-height:470px){
+  #nature:not(.watching) section:is(.woodland,.glades){padding:6px;gap:6px}
+  #nature .woodland .fishingSteps {display:none}
+  #nature .woodland footer {min-height:45px}
+  #nature:not(.watching) .woodland footer button.yes {min-height:44px}
+}
+@media(max-width:360px){
+  #nature .woodland header>button {padding-inline:6px;font-size:13px}
+  #nature .woodland .fishingSteps b {font-size:13px;gap:3px}
+}
+#nature .activity header .natureConditions {display:flex;flex-wrap:wrap;column-gap:7px;row-gap:1px;font-size:13px}
+#nature .activity .natureConditions span {white-space:nowrap}

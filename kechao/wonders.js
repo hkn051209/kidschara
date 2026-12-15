@@ -414,11 +414,16 @@ function outing(T,F) {
         #include <fog_fragment>
       }`
   });
-  const planks=groupAt(h.bridgeX,.02,0,brook);
-  for(let i=-3;i<=3;i++)box(i%2?'#bd713c':'#eab375',0,.027,i*.31,1.58,.072,.3,planks);
-  for(const x of [-.81,.81]){
-    for(const z of [-1,1])box('#96633b',x,.24,z,.115,.58,.115,planks);
-    box('#c17c3d',x,.49,0,.1,.104,2.17,planks);
+  // Older crossing is a low stone ford. The nearby repairable wooden bridge
+  // keeps its own coordinates/collision and reads as the thing to build.
+  const ford=groupAt(h.bridgeX,.019,0,brook);
+  const stone=new T.SphereGeometry(1,9,5);
+  for(let i=-3;i<=3;i++){
+    const z=i*.294, x=(i%2?.037:-.042), w=.77+Math.cos(i*1.8)*.045;
+    const b=mesh(stone,['#a4aa95','#c1b7a0','#9aa896'][Math.abs(i)%3],x,.043,z,ford);
+    b.scale.set(w,.126,.208);b.rotation.y=.075*Math.sin(i*2.7);
+    const moss=mesh(stone,i%2?'#7b8f58':'#879849',x+(i%2?.48:-.47),.104,z+.026,ford);
+    moss.scale.set(.19,.027,.091);
   }
   const ripples=groupAt(0,.025,0,brook);
   const foam=[];

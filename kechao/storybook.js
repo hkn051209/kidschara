@@ -55,6 +55,11 @@
     if(field){
       trail(-4.8,4.5,-13,-12,.71,3.7);trail(0,14.8,.3,10,1.24,1.75); trail(.3,10,-4.8,4.5,.94,-.34);
       trail(.3,10,8.4,-1.25,1.15,.72);trail(.3,10,-1,-3,1.22,2.6);
+      if(g.Field?.brookPoint){
+        const h=g.Field.BROOK, near=g.Field.brookPoint(h.repairX,1.12), far=g.Field.brookPoint(h.repairX,-1.12);
+        const start=g.Field.brookPoint(h.repairX-.70,2.85), end=g.Field.brookPoint(h.repairX-.71,-2.7);
+        trail(...start,...near,.78,-.2);trail(...far,...end,.78,.2);
+      }
     }else{
       const closest=(x,z)=>areas.reduce((b,a)=>Math.hypot(a.x-x,a.z-z)-a.r < Math.hypot(b.x-x,b.z-z)-b.r?a:b,areas[0]);
       for (const [x,z,u,v,w,id] of paths) {
@@ -335,6 +340,21 @@
     if(o.field){
       for (const [x,z] of [[-3.3,16.5],[3.5,16.35],[-4.8,16],[5,16],[-5.9,14.3],[6,14.2],[-4,11],[4.5,11],[-5.6,9.6],[5.45,9.2]]) bush(x,z,.75+rnd()*.7);
       limb(-6.8,17,-1,2,4.1);limb(6.4,16.1,-1,2.2,4.6);
+      // Low illustrated ground cover frames each activity without filling its walk-in space.
+      const anchors=[
+        [5.95,-5.6,.43,.94],[6.33,-6.61,.47,.89],[7.65,-7.87,.40,.84],[10.42,-7.84,.47,.92],
+        [11.77,-6.79,.36,.93],[10.64,-2.14,.29,.97],[7.05,-1.84,.33,.97],
+        [-6.65,7.58,.43,1.01],[-5.94,9.22,.34,.98],[-4.02,9.57,.40,1.01],
+        [-4.95,12.21,.49,.96],[5.88,10.85,.46,.96],[-3.77,14.43,.44,1.01],
+        [4.29,13.45,.53,1.03],[6.95,7.81,.41,.91],[5.01,6.62,.38,.92]
+      ];
+      for(const [x,z,h,k] of anchors)bush(x,z,h,k);
+      if(g.Field?.brookPoint){
+        const f=g.Field,b=f.BROOK;
+        for(const [u,v,h] of [[3.06,1.25,.26],[4.43,1.36,.38],[2.76,-1.44,.36],[4.5,-1.23,.29]]){
+          const [x,z]=f.brookPoint(u,v);bush(x,z,h,.92);
+        }
+      }
     }else{
       // キャンプを出る最初の小道
       limb(-4.92,24.35,1,1.91,4.15);limb(4.14,21.4,-1,1.97,3.45);

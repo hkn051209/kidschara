@@ -5,21 +5,24 @@
   const HOUSE = [0, 15];
   function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-  const BROOK={x:12,z:-5,yaw:-.19,mid:1,halfLength:4,halfWidth:.695,bridgeX:1.7,bridgeHalf:.79};
+  const BROOK={x:12,z:-5,yaw:-.19,mid:1,halfLength:4,halfWidth:.695,bridgeX:1.7,bridgeHalf:.79,repairX:3.73,repairHalf:.72};
+  function brookPoint(u,v){
+    const h=BROOK,c=Math.cos(h.yaw),s=Math.sin(h.yaw);return [h.x+u*c+v*s,h.z-u*s+v*c];
+  }
   function waterAt(x,z,r=.0,fixed=false){
     if(Math.hypot(x-9,z+5)<3+r)return 'pond';
     const dx=x-BROOK.x,dz=z-BROOK.z,c=Math.cos(BROOK.yaw),s=Math.sin(BROOK.yaw);
     const u=dx*c-dz*s,v=dx*s+dz*c;
     if(Math.abs(u-BROOK.mid)>BROOK.halfLength+r||Math.abs(v)>BROOK.halfWidth+r)return '';
     if(Math.abs(u-BROOK.bridgeX)<=Math.max(.2,BROOK.bridgeHalf-r))return '';
-    if(fixed&&Math.abs(x-15.7)<=Math.max(.19,.64-r)&&z>=-5.42&&z<=-3.09)return '';
+    if(fixed&&Math.abs(u-BROOK.repairX)<=Math.max(.2,BROOK.repairHalf-r))return '';
     return 'brook';
   }
   function deckHeight(x,z,fixed){
     const dx=x-BROOK.x,dz=z-BROOK.z,c=Math.cos(BROOK.yaw),s=Math.sin(BROOK.yaw);
     const u=dx*c-dz*s,v=dx*s+dz*c;
     if(Math.abs(u-BROOK.bridgeX)<BROOK.bridgeHalf&&Math.abs(v)<1.2)return .125*Math.min(1,(1.2-Math.abs(v))/.27);
-    if(fixed&&Math.abs(x-15.7)<.64&&z>=-5.45&&z<=-3.08)return .15*Math.min(1,(z+5.45)/.29,(-3.08-z)/.29);
+    if(fixed&&Math.abs(u-BROOK.repairX)<BROOK.repairHalf&&Math.abs(v)<1.19)return .14*Math.min(1,(1.19-Math.abs(v))/.27);
     return 0;
   }
   function lineWater(ax,az,bx,bz,r,fixed){
@@ -66,6 +69,59 @@
     return false;
   }
 
+  // The closest trees use the same hand-painted leaf/trunk art as the skyline.
+  // Keep the original colliders, harvest groups and low-tech fallback independent.
+  let portraitJob;
+  function treePaint(T){
+    if(!portraitJob)portraitJob=g.StoryForest?.pictures(T).then(a=>{
+      const tex=a.oak.clone();tex.encoding=T.sRGBEncoding;tex.needsUpdate=true;return tex;
+    });
+    return portraitJob;
+  }
+  function portraitMaterial(T,tex,variant){
+    const m=new T.MeshBasicMaterial({map:tex,alphaTest:.48,toneMapped:false,side:T.DoubleSide});
+    m.onBeforeCompile=shader=>{
+      shader.uniforms.treeKind={value:variant};
+      shader.fragmentShader='uniform float treeKind;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+        vec3 a=diffuseColor.rgb;
+        float top=smoothstep(.39,.70,vUv.y);
+        float leaf=smoothstep(-.017,.13,a.g-a.r)*smoothstep(.06,.26,a.g);
+        float l=dot(a,vec3(.299,.587,.114));
+        if(treeKind>1.5){
+          vec3 blossom=vec3(l*1.62+.039,l*.89+.006,l*1.08+.025);
+          float clump=.57+.43*smoothstep(-.48,.75,sin(vUv.x*25.+sin(vUv.y*14.))*sin(vUv.y*18.));
+          a=mix(a,blossom,top*leaf*clump*.87);
+        }else if(treeKind>.5){
+          a=mix(a,a*vec3(1.34,1.06,.74),top*leaf*.65);
+        }else{
+          a*=vec3(1.05,1.04,.93);
+        }
+        diffuseColor.rgb=a;
+      `);
+    };
+    m.customProgramCacheKey=()=> 'story-wood-portrait';
+    return m;
+  }
+  function storyTree(T,parent,{x=0,z=0,height=3.6,width=height*.68,variant=0,flip=false}={}){
+    const stand=new T.Group();stand.position.set(x,0,z);stand.name='story-wood';
+    parent.add(stand);
+    const job=treePaint(T);
+    if(job)job.then(tex=>{
+      if(!stand.parent)return;
+      const panel=new T.Mesh(new T.PlaneGeometry(width,height),portraitMaterial(T,tex,variant));
+      panel.position.y=height*.5-.08;
+      if(flip)panel.scale.x=-1;
+      panel.userData.noLine=panel.userData.noCast=true;
+      stand.add(panel);stand.userData.height=height;
+      stand.userData.painted=true;
+    }).catch(()=>{});
+    return stand;
+  }
+  function faceStoryTree(stand,cam){
+    if(!stand)return;
+    const p=cam.position||cam;
+    stand.rotation.y=Math.atan2(p.x-stand.position.x,p.z-stand.position.z);
+  }
   function build(T, chara, opt = {}) {
     const grp = new T.Group();
     // V2 = 12-12 の 見た目(まだらの 地面・土の 小道・木の ばらつき・森の かべ)。opt.v === 1 は 見くらべ用の 前の 見た目
@@ -137,13 +193,22 @@
     const pick = [];   // {kind,id,obj,pos,r}
     // V2: 葉っぱの 色を 木ごとに すこし かえる
     const LEAVES = V2 ? [['#5fae62', '#4f9d5a'], ['#6dbb6f', '#58a860'], ['#7cc46e', '#62ad5c'], ['#68b25c', '#4e9550']].map(([a, b]) => [std(a), std(b)]) : null;
-    const canopy=[];
+    const canopy=[], sakura=[std('#f7c6d6'),std('#f2b0c6')];
     function sight(p,cam){
       const dx=cam.x-p.x,dz=cam.z-p.z,len=Math.hypot(dx,dz)||1;
       for(const t of canopy){
         const x=t.position.x-p.x,z=t.position.z-p.z,u=(dx*x+dz*z)/len;
         const side=Math.abs(dx*z-dz*x)/len;
-        t.visible=!(u>.06&&u<len+.63&&side<1.39*t.scale.x+.22&&p.y+.53+(cam.y-.53)*u/len<3.6*t.scale.x);
+        const art=t.userData.wood;
+        if(art?.userData.painted && !t.userData.woodSwitched){
+          t.userData.woodSwitched=true;
+          for(const mesh of t.children)if(mesh!==t.userData.fruit)mesh.visible=false;
+        }
+        const scale=t.scale.x;
+        const ceiling=art?.userData.painted?art.userData.height:3.6*scale;
+        const blocked=u>.06&&u<len+.63&&side<1.39*scale+.22&&p.y+.53+(cam.y-.53)*u/len<ceiling;
+        t.visible=!blocked;
+        if(art){art.visible=!blocked;faceStoryTree(art,cam);}
       }
     }
     const treeBall = new T.SphereGeometry(1,13,10), branchGeo=new T.CylinderGeometry(.075,.134,.92,7);
@@ -169,6 +234,12 @@
       colliders.push({x, z, r: .55 * s});
       if (V2) tuftAt(x, z, 6, .35 * s, .95 * s);
       if (apples) { const ap = new T.Group(); t.add(ap); [[.5, 1.7, .75], [-.55, 2.1, .6], [.2, 2.55, .7], [-.3, 1.55, .8]].forEach(p => add(new T.SphereGeometry(.12, 12, 10), M.apple, ...p, ap)); t.userData.fruit = ap; }
+      if(V2 && g.StoryForest){
+        const blossom=lf===sakura[0];
+        const height=s*(blossom?3.51:apples?3.66:3.74+(kind===2?.40:0));
+        const width=height*(kind===1?.75:.64);
+        t.userData.wood=storyTree(T,grp,{x,z,height,width,variant:blossom?2:kind%2,flip:kind===1});
+      }
       return t;
     };
     if (!V2) {
@@ -207,10 +278,10 @@
       });
     }
     // さくらの いっかく(みぎおく): まるい木を ピンクに
-    const sakura = [std('#f7c6d6'), std('#f2b0c6')];
     [[12.6, 12.4, 1.05], [15.4, 10.2, .95], [15.9, 14.6, 1.15]].forEach(([x, z, sc]) => tree(x, z, sc, false, sakura[0], sakura[1]));
     // 池
-    flat(add(new T.CircleGeometry(3.3, 36), std('#cde9c0'), 9, .01, -5));
+    const shore=flat(add(new T.RingGeometry(2.88,3.17,48),std('#9baa77'),9,.014,-5));shore.userData.noLine=true;shore.userData.noCast=true;
+    const sand=flat(add(new T.RingGeometry(2.87,3.04,48),std('#c1b16f'),9,.016,-5));sand.userData.noLine=true;sand.userData.noCast=true;
     const pond = flat(add(new T.CircleGeometry(3, 36), M.water, 9, .02, -5));
     if(V2){
       // 絵本の池：平面1枚の上に、水底の色・ゆれる反射・岸の明るい縁を描く。
@@ -226,14 +297,18 @@
           void main(){
             vec2 p=coord-.5;
             float rim=smoothstep(.24,.515,length(p)+.009*sin(30.*atan(p.y,p.x)));
-            vec3 c=mix(vec3(.042,.32,.36),vec3(.30,.57,.47),rim);
+            vec3 c=mix(vec3(.046,.235,.254),vec3(.28,.51,.33),rim);
+            float sky=smoothstep(.16,.81,coord.y)*smoothstep(.04,.52,1.-abs(coord.x-.48)*1.64);
+            c+=sky*vec3(.025,.088,.091)*(1.-rim*.75);
             float a=sin(p.x*34.+sin(p.y*13.+time*.61)*1.2+time*.73);
             float b=sin(p.y*41.+sin(p.x*19.-time*.36)+time*.57);
             float ca=smoothstep(.70,.999,a*b);
             float stripe=smoothstep(.83,.996,sin(p.y*92.+sin(p.x*27.+time)*.76));
             float streak=smoothstep(.64,.91,sin(p.x*36.-time*.97+sin(p.y*15.)*3.));
             c+=ca*vec3(.13,.19,.12)*(.6+.4*rim);
-            c+=stripe*streak*(1.-rim)*vec3(.17,.22,.17);
+            c+=stripe*streak*(1.-rim)*vec3(.104,.158,.15);
+            float edge=smoothstep(.477,.505,length(p))*(1.-smoothstep(.501,.519,length(p)));
+            c+=edge*vec3(.12,.16,.088)*(.53+.47*sin(atan(p.y,p.x)*25.-time*.67));
             gl_FragColor=vec4(c,1.);
             #include <tonemapping_fragment>
             #include <encodings_fragment>
@@ -548,5 +623,5 @@
       c.body.position.y = .28 + (speed > 0 ? .18 * Math.abs(Math.sin(c.t * (speed > 1.5 ? 12 : 7))) : .02 * Math.sin(c.t * 3));
     }
   }
-  g.Field = {build, update, push, R, BROOK, waterAt, lineWater, pathTo, keepDry, deckHeight};
+  g.Field = {build, update, push, R, BROOK, brookPoint, storyTree, faceStoryTree, waterAt, lineWater, pathTo, keepDry, deckHeight};
 })(typeof window !== 'undefined' ? window : globalThis);

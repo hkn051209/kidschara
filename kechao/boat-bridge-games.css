@@ -1,0 +1,24 @@
+#outingWaterDialog{box-sizing:border-box;width:min(calc(100% - 20px),430px);max-width:none;max-height:calc(100dvh - 20px);overflow:auto;overscroll-behavior:contain;border:2px solid #ad8260;border-radius:22px;padding:12px;background:#fff8e6;color:#4d382b;box-shadow:0 12px 42px #2437256e;font:inherit}
+#outingWaterDialog::backdrop{background:#193a34b7}
+#outingWaterDialog .ow-top{display:flex;gap:7px;align-items:center}
+#outingWaterDialog .ow-badge{width:39px;height:39px;flex:none;padding:4px;background:#f4deb1;border-radius:16px;box-sizing:border-box}
+#outingWaterDialog .ow-labels{min-width:0;flex:1}
+#outingWaterDialog .ow-kicker{font-size:11px;font-weight:800;color:#706645}
+#outingWaterDialog h2{font-size:clamp(16px,5.4vw,22px);line-height:1.16;margin:1px 0 0;color:#403022}
+#outingWaterDialog p{margin:7px 0;font-size:13px;line-height:1.45}
+#outingWaterDialog button{box-sizing:border-box;font:inherit;font-size:13px;color:#4d382b;margin:0;background:#fff3d4;border:1.5px solid #c89e6b;border-radius:11px;padding:5px;min-height:44px;cursor:pointer;font-weight:800;box-shadow:inset 0 -3px #eed6ac}
+#outingWaterDialog button:focus-visible{outline:3px solid #197d67;outline-offset:1px}
+#outingWaterDialog .ow-close{white-space:nowrap;padding-inline:9px}
+#outingWaterDialog .ow-progress{display:flex;gap:5px;margin:6px 0}
+#outingWaterDialog .ow-progress i{height:5px;flex:1;background:#e8dcbe;border-radius:8px}
+#outingWaterDialog .ow-progress .is-done{background:#639a63}
+#outingWaterDialog .ow-scene{line-height:0;border:2px solid #ab9773;border-radius:14px;overflow:hidden;background:#a0bb79}
+#outingWaterDialog .ow-scene svg{width:100%;height:auto;display:block}
+#outingWaterDialog .ow-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}
+#outingWaterDialog .ow-choice{min-height:48px;padding:4px 3px;display:grid;justify-items:center;align-content:center;line-height:1.2}
+#outingWaterDialog .ow-choice strong,#outingWaterDialog .ow-choice small{white-space:nowrap}
+#outingWaterDialog .ow-choice small{color:#615840;font-size:10px;font-weight:700;margin-top:3px}
+#outingWaterDialog .ow-plank i{display:block;width:var(--plank-width);height:8px;background:#bd895a;border:1px solid #916949;border-radius:3px;margin:0 0 4px}
+#outingWaterDialog .ow-key{color:#486258;font-weight:800}
+#outingWaterDialog .ow-status{color:#455f46;text-align:center;min-height:20px;margin:6px 0 0;font-weight:700}
+#outingWaterDialog .ow-win{grid-column:1/-1;background:#cfe8bb;border-color:#7ea16f;box-shadow:inset 0 -3px #b4d1a4}

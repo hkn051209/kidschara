@@ -1,0 +1,189 @@
+/* Small permanent outing project. The old life.hut and life.done[9] stay authoritative. */
+(function(g) {
+'use strict';
+const anchors=Object.freeze([[3.7,10.2],[1.5,6.5],[7.9,2.55]]), target=[6,6.25], front=[6,7.12];
+const roofs=[['はっぱの屋根','#637f46','#89a45b','#b1c171'],['きのみの屋根','#925458','#b87066','#dd9b83'],['よぞらの屋根','#585678','#77759c','#a39ac1']];
+const flags=[['ほし','#edb85b','★'],['はっぱ','#83a974','❧'],['リボン','#d98991','♥']];
+function create({T,stage,life,save,say,enter,leave,onComplete,photos,photo,fx}){
+  const panel=document.createElement('section');
+  panel.id='secretCamp';panel.hidden=true;panel.setAttribute('aria-label','ひみつきち');
+  stage.append(panel);
+  let inside=false,building=false,texture=null,textureId=0,textureReady=false;
+  const H=()=>Math.max(0,Math.min(3,Number(life().hut)||0));
+  const record=()=>life().hutDetails||{};
+  const edit=()=>life().hutDetails||(life().hutDetails={});
+  const idx=(x,a)=>Number.isInteger(x)&&x>=0&&x<a.length?x:0;
+  const found=()=>Array.isArray(record().sticks)?record().sticks.filter((v,i,a)=>Number.isInteger(v)&&v>=H()&&v<anchors.length&&a.indexOf(v)===i):[];
+  const count=()=>Math.min(3,H()+found().length);
+  const active=k=>H()<3&&record().started&&k>=H()&&!found().includes(k);
+  const title=(k)=>Number.isInteger(k)?'きのえだを ひろう':H()>=3?'きちに はいる':
+    !record().started?'きちを つくろう':count()>=3?'きちを たてる':'きのえだ '+count()+'/3';
+  const tip=()=>H()>=3?'きちに はいれるよ':record().started?'森の きのえだを '+count()+'/3':'森で きのえだを さがそう';
+  const key=()=>[H(),record().started?1:0,found().join(','),idx(record().roof,roofs),idx(record().flag,flags),record().photo||0,textureReady?1:0,Number(inside),Number(building)].join(':');
+  const add=(parent,tag,cls,text)=>{ const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;parent.append(e);return e; };
+  function button(parent,label,fn,cls){const b=add(parent,'button',cls,label);b.type='button';b.onclick=fn;return b;}
+  function photoPin(){
+    const chosen=photos().find(x=>x.at===record().photo);
+    return typeof chosen?.url==='string'&&/^data:image\/(?:jpeg|png|webp);base64,/.test(chosen.url)&&chosen.url.length<=900000?chosen:null;
+  }
+  function albumTexture(){
+    const image=photoPin();
+    if(!image){if(texture)texture.dispose();texture=null;textureId=0;textureReady=false;return null;}
+    if(textureId===image.at)return texture;
+    textureId=image.at;textureReady=false;
+    if(texture)texture.dispose();
+    texture=null;
+    const img=new Image();
+    img.onload=()=>{
+      if(textureId!==image.at)return;
+      const view=document.createElement('canvas');view.width=160;view.height=110;
+      const cx=view.getContext('2d'), ratio=view.width/view.height, source=img.naturalWidth/img.naturalHeight;
+      const sw=source>ratio?img.naturalHeight*ratio:img.naturalWidth,sh=source>ratio?img.naturalHeight:img.naturalWidth/ratio;
+      cx.drawImage(img,(img.naturalWidth-sw)/2,(img.naturalHeight-sh)/2,sw,sh,0,0,view.width,view.height);
+      texture=new T.CanvasTexture(view);texture.encoding=T.sRGBEncoding;textureReady=true;
+    };
+    img.src=image.url;return null;
+  }
+  function paintPanel(){
+    panel.hidden=!inside&&!building;
+    if(panel.hidden)return;
+    panel.replaceChildren();
+    const heading=add(panel,'header','secretHeading');
+    const label=add(heading,'div');
+    add(label,'small',null,building?'はじめての もようがえ':'森の なかの じぶんの ばしょ');
+    add(label,'h2',null,'ひみつきち');
+    button(heading,building?'もどる':'そとへ',close,'secretExit');
+    const choices=add(panel,'div','secretChoices');
+    function pick(parent,palette,k,name){
+      const line=add(parent,'div','secretPicker');line.setAttribute('role','group');line.setAttribute('aria-label',name);
+      add(line,'span','secretLabel',name);
+      const buttons=add(line,'div','secretSwatches');
+      palette.forEach(([title,color,icon],i)=>{
+        const b=button(buttons,'',()=>{
+          const value=edit();value[k]=i;save();
+          [...buttons.children].forEach((x,j)=>x.setAttribute('aria-pressed',String(i===j)));
+          b.focus({preventScroll:true});fx('design');
+        },'secretSwatch');
+        b.style.setProperty('--camp-swatch',color);b.setAttribute('aria-label',title);b.title=title;
+        b.setAttribute('aria-pressed',String(idx(record()[k],palette)===i));
+        add(b,'span',k==='roof'?'secretRoof':'secretFlag',icon||'').setAttribute('aria-hidden','true');
+      });
+    }
+    pick(choices,roofs,'roof','やね');pick(choices,flags,'flag','はた');
+    if(building){
+      add(panel,'p','secretMessage','すきな やねと はたを えらぼう。あとでも かえられるよ。');
+      button(panel,'きちを かんせい！',()=>{
+        if(count()<3||H()>=3)return;
+        life().hut=3;building=false;inside=true;save();enter(front,target);paintPanel();
+        onComplete();say('ぼくらの きち！',2.4);fx('complete');
+      },'secretPrimary');
+      return;
+    }
+    const pinned=photoPin();
+    const memory=add(panel,'div','secretMemory');
+    const frame=add(memory,'div','secretFrame');
+    if(pinned){const im=add(frame,'img');im.src=pinned.url;im.alt='かざった おもいでの しゃしん';}
+    else {add(frame,'span',null,'✧').setAttribute('aria-hidden','true');}
+    const mem=add(memory,'div','secretMemText');
+    add(mem,'b',null,'おもいでの しゃしん');
+    add(mem,'small',null,pinned?'きちに かざっているよ':'アルバムの しゃしんを かざろう');
+    const actions=add(panel,'div','secretActions');
+    button(actions,'しゃしんを とる',()=>photo(),'secretSecondary');
+    const pin=button(actions,'さいしんを かざる',()=>{
+      const p=photos()[0];if(!p)return;
+      edit().photo=p.at;save();paintPanel();say('おもいでを かざったよ！',1.8);fx('design');
+    },'secretSecondary');
+    pin.disabled=!photos().length;
+  }
+  function close(){
+    if(!inside&&!building)return false;
+    const was=inside;inside=false;building=false;panel.hidden=true;leave(was,front);return true;
+  }
+  function act(k){
+    if(Number.isInteger(k)){
+      if(!active(k))return;
+      const n=edit();n.sticks=[...found(),k];save();
+      say(count()===3?'３つ そろった！ きちに もどろう':'きのえだを みつけた！ '+count()+'/3',2.2);
+      fx('find',anchors[k]);return;
+    }
+    if(H()>=3){inside=true;enter(front,target);paintPanel();return;}
+    if(!record().started){
+      edit().started=true;save();say('きのえだを あと '+(3-H())+'つ。目印を さがそう！',3.5);fx('start');return;
+    }
+    if(count()>=3){building=true;enter(front,target);paintPanel();return;}
+    say('あと '+(3-count())+'つ。きのえだの 目印へ あるこう！',2.6);
+  }
+  function paint(parent,K){
+    const {orb,box,mesh,groupAt}=K,V=target;
+    const progress=H(),chosen=idx(record().roof,roofs),f=idx(record().flag,flags);
+    const root=groupAt(V[0],0,V[1],parent);
+    const log=(color,x,y,z,rx=0,rz=0,length=1)=>{const b=mesh(new T.CylinderGeometry(.084,.108,length,7),color,x,y,z,root);b.rotation.x=rx;b.rotation.z=rz;return b;};
+    // Light ground contact, stone footings and a broad stitched mat define a recognizable destination.
+    const pad=orb('#9a7452',0,.028,0,1.58,.034,1.24,root);pad.userData.flat=true;
+    const rug=orb('#baa47b',0,.057,.15,1.32,.035,.92,root);rug.userData.flat=true;
+    for(let i=0;i<9;i++){
+      const a=(i/9)*Math.PI*2;
+      orb(i%3?'#b9a791':'#cfbf9d',Math.sin(a)*1.49,.05,Math.cos(a)*1.12,.087+(i%2)*.04,.057,.084,root);
+    }
+    if(!progress&&!building)for(let i=0;i<3;i++){
+      log('#8c6748',-.64+i*.36,.15,.64,Math.PI/2,i===1?.29:-.15,.64);
+    }
+    if(progress>0||building){
+      // The back and sides are built from timber bonds. The front remains open for the character.
+      for(const x of [-1.32,1.32]){
+        for(const z of [-.98,.88]){
+          log('#76513b',x,.81,z,0,-x*.045,1.54);
+          orb('#a39275',x,.103,z,.24,.14,.22,root);
+        }
+        for(const y of [.43,.79,1.15])box('#b08057',x,y,-.02,.108,.235,1.85,root);
+        log('#845839',x,.79,-.04,Math.PI/2,.56,1.17);
+      }
+      for(let i=0;i<5;i++)box(i%2?'#ac774d':'#bc8760',0,.245+i*.28,-.98,2.59,.282,.12,root);
+      const tree=[roofs[chosen][1],roofs[chosen][2],roofs[chosen][3]];
+      const final=progress>=3||building;
+      if(final&&!inside){
+        // A low A-frame underlayer and rounded overlapping shingles, one color family per roof option.
+        for(const side of [-1,1]){
+          const width=1.53,cx=side*.76;
+          const skin=box(tree[0],cx,1.94,-.06,1.76,.105,2.60,root);skin.rotation.z=-side*.49;
+          for(let row=0;row<3;row++)for(let col=0;col<5;col++){
+            const x=side*(.29+row*.48), y=2.37-Math.abs(x)*.53, z=-1.04+col*.49;
+            const s=orb(tree[(row+col)%3],x,y,z,.39,.09,.34,root);s.rotation.z=-side*.48;
+          }
+        }
+        log('#aa7857',0,2.42,-.05,Math.PI/2,0,2.51);
+      }
+      if(final){
+        box('#675645',-.57,.65,-.84,.66,.50,.105,root);
+        box('#f5d49b',-.57,.65,-.775,.525,.362,.021,root);
+        const tex=albumTexture();
+        if(tex)mesh(new T.PlaneGeometry(.47,.31),new T.MeshBasicMaterial({map:tex,toneMapped:false}),-.57,.65,-.759,root);
+        else {const frame=box('#e8bb77',-.56,.65,-.768,.275,.18,.028,root);frame.rotation.z=-.08;}
+        box('#997550',.69,.22,-.51,.71,.24,.64,root);
+        orb('#c19170',.68,.38,-.47,.34,.131,.29,root);
+        orb('#b1a279',-.72,.13,.51,.36,.081,.31,root);
+        orb('#e9bd6f',.66,.81,.91,.107,.138,.107,root);
+        log('#82583f',1.42,1.34,1.18,0,0,1.94);
+        const flag=box(flags[f][1],1.11,2.09,1.19,.61,.29,.026,root);flag.rotation.z=.06;
+        if(f===0){const star=orb('!#fff1ac',1.09,2.09,1.214,.082,.075,.02,root);star.rotation.z=.4;}
+        else if(f===1){const leaf=orb('!#efdba4',1.09,2.09,1.214,.103,.044,.02,root);leaf.rotation.z=.45;}
+        else{box('!#ffe4ae',1.10,2.09,1.213,.154,.055,.019,root);orb('!#ffe4ae',1.10,2.09,1.22,.032,.057,.018,root);}
+      }
+    }
+    anchors.forEach(([x,z],i)=>{
+      if(!active(i))return;
+      const spot=groupAt(x,0,z,parent);
+      orb('#ad895a',0,.039,0,.36,.036,.25,spot);
+      const b=mesh(new T.CylinderGeometry(.047,.063,.69,7),'#866144',0,.11,0,spot);b.rotation.z=Math.PI/2-.05;b.rotation.y=.57;
+      const q=mesh(new T.CylinderGeometry(.018,.035,.37,6),'#957355',.11,.092,.15,spot);q.rotation.z=-1.1;q.rotation.y=-.42;
+      for(let n=0;n<3;n++){const l=orb(n%2?'#8d9e62':'#9da768',-.15+n*.14,.10,-.18+n*.086,.101,.034,.051,spot);l.rotation.y=.4+n*.5;}
+    });
+  }
+  const albumPanel=stage.querySelector('#photoDlg');
+  if(albumPanel)new MutationObserver(()=>{
+    if(inside&&albumPanel.hidden&&stage.dataset.scene==='field')paintPanel();
+  }).observe(albumPanel,{attributes:true,attributeFilter:['hidden']});
+  return {key,active,title,tip,act,paint,close,isOpen:()=>inside||building,isInside:()=>inside,front,target};
+}
+g.SecretBase={anchors,create};
+})(window);

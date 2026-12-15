@@ -160,33 +160,6 @@ function draw(c,a,x,y,k,t,flip=-1,book=false){
   }
   c.restore()
 }
-function habitat(c,w,h,site,env,t){
-  if(env.moon&&site===1){oval(c,w*.72,h*.2,24,24,'#fff9cc');for(let i=1;i<6;i++)line(c,w*.72-25/i,h*.2+26+i*7,w*.72+25/i,h*.2+26+i*7,'#ffedab96',3)}
-  if(env.stars&&site<2)for(let j=0;j<4;j++){const x=w*((t*.34+.33*j)%1),y=h*(j*.18+.09)+x*.105;line(c,x-45,y-10,x,y,'#fff5bb7a',2);shine(c,x,y,8)}
-  if(env.petals&&site===0)for(let j=0;j<30;j++)oval(c,(j*107+t*15)%w,(j*71+t*21)%h,6,3,'#ffcedf','',j+t);
-  if(site===3){
-    const g=c.createLinearGradient(0,0,w*.52,0);g.addColorStop(0,'#1738207a');g.addColorStop(1,'#17382000');
-    c.fillStyle=g;c.fillRect(0,0,w*.55,h);
-    for(let j=0;j<7;j++)oval(c,w*.05+j*w*.044,h*.07+Math.sin(j)*6,22,9,'#547d31','#8cb241',.57)
-  }
-  if(site===1)for(let j=0;j<3;j++){oval(c,w*.17+j*43,h*.2+Math.cos(j)*18,36,18,'#69b979','#28665b');flower(c,w*.17+j*43,h*.2+Math.cos(j)*18-5,'#fff1fc',1.1)}
-  if(site===4){
-    const x=w*.35,y=h*.28;
-    line(c,x,y,x,h,'#473632',10);c.fillStyle='#6a4434';c.fillRect(x-28,y-30,56,62);
-    c.fillStyle='#ffdfa4';c.fillRect(x-22,y-24,44,50);
-    c.beginPath();c.moveTo(x-39,y-29);c.lineTo(x,y-54);c.lineTo(x+39,y-29);c.fillStyle=ink;c.fill();
-    if(env.night){const g=c.createRadialGradient(x,y,0,x,y,110);g.addColorStop(0,'#fffadfff');g.addColorStop(1,'#ffba4e00');oval(c,x,y,110,110,g)}
-  }
-  if(site===5){
-    for(let j=-1;j<2;j++){const x=w*(.5+j*.22),y=h*(.62+Math.abs(j)*.13);oval(c,x,y,w*.17,h*.11,'#70b74b','#45834a',-.22);line(c,x-w*.16,y+w*.033,x+w*.16,y-w*.033,'#c9e68b',2);if(env.after)oval(c,x+12,y-12,8,9,'#ddffff9e','#ffffff')}
-  }
-  if(site===6){
-    const x=w*.5,y=h*.61,r=Math.min(w*.29,139);
-    c.fillStyle='#825038';c.fillRect(x-r,y,r*2,h-y);
-    for(let i=0;i<14;i++)line(c,x-r+2*r*i/14,y,x-r+2*r*i/14,h,'#593829',3);
-    for(let j=5;j>0;j--)oval(c,x,y,r*j/5,h*.115*j/5,'#efc888','#b67e47')
-  }
-}
 const views={};
 function backdrop(water){
   const key=water?'river':'meadow';
@@ -225,7 +198,7 @@ function flower(c,x,y,h,k){
 // つり専用。風景は同梱の原画から。縦長でも両岸を見せ、端末回転時だけ描き直す。
 // 乱数やセーブを使わず、現在のシーンとゲーム時計だけで描く。
 function fishingScene(site,env){
-  const pond=site===1,night=env.night,weather=env.rain;
+  const pond=site===1,night=env.night,weather=env.rain,dusk=!night&&env.h>=16;
   const water=backdrop(true),base=document.createElement('canvas');
   let key='';
   const clip01=f=>Math.max(0,Math.min(f,1));
@@ -295,9 +268,19 @@ function fishingScene(site,env){
           pad(g,w*x,h*y,s*scale,a,b)
         }
       }
-      if(night||weather||env.season!==1){
-        g.fillStyle=night?'#0712439f':weather?'#45639053':env.season===3?'#ebf6ff22':env.season===2?'#ff9d2630':'#ffe4d31c';
+      if(night||weather||dusk||env.season!==1){
+        g.fillStyle=night?'#0712439f':weather?'#45639053':dusk?'#805e775e':env.season===3?'#ebf6ff22':env.season===2?'#ff9d2630':'#ffe4d31c';
         g.fillRect(0,0,w,h)
+      }
+      if(!pond){
+        // A carved bank reaches into just the outer edge, leaving taps clear.
+        const edge=g.createLinearGradient(0,0,w*.23,0);
+        edge.addColorStop(0,'#425f31db');edge.addColorStop(1,'#436c3f00');
+        path(g,`M0 0H${w*.17}Q${w*.07} ${h*.27} ${w*.13} ${h*.51}T${w*.075} ${h}H0Z`,edge,null);
+        for(let j=0;j<10;j++){
+          const x=w*((j*13%45)/340),y=h*(.83+j*.019);
+          oval(g,x,y,5*scale+(j%4)*2,2.7*scale+(j%3),'#b4c09d88','#466c6270',-.13)
+        }
       }
       if(night&&env.moon&&pond){
         beam(g,w*.3,h*.18,78*scale,'#fff6c8de');oval(g,w*.3,h*.18,18*scale,18*scale,'#fffbdc')
@@ -326,6 +309,15 @@ function fishingScene(site,env){
       }
     }
     c.globalAlpha=1;
+    if(pond){
+      for(let j=0;j<4;j++){const f=(t*.23+j*.27)%1;ripple(c,w*(.22+.22*j),h*(.22+.17*j),7+f*39,.48*(1-f))}
+    }else{
+      for(let j=0;j<10;j++){
+        const u=(t*.21+j*.127)%1,x=w*(.22+u*.66),y=h*(.05+u*.93)+(j%4)*8;
+        c.beginPath();c.moveTo(x-12,y-5);c.quadraticCurveTo(x,y,x+8,y+9);
+        c.strokeStyle='rgba(218,252,244,'+(.07+.25*Math.sin(Math.PI*u))+')';c.lineWidth=2;c.stroke()
+      }
+    }
     if(weather)for(let j=0;j<15;j++){
       const u=(t*.92+j*.331)%1,x=(((j*137+Math.floor(t*.92+j*.331)*57)%w)+w)%w,y=j*71%h;
       if(u<.48){const f=y-(.48-u)*1.8*h;line(c,x+5,f-16,x,f,'#effdff8f',1.3)}
@@ -334,17 +326,28 @@ function fishingScene(site,env){
     if(env.petals&&!pond)for(let j=0;j<9;j++)oval(c,(j*107+t*15)%w,(j*71+t*21)%h,5,2.8,'#ffd7e3','',j+t);
     if(env.stars)for(let j=0;j<3;j++){const x=w*((t*.19+.33*j)%1),y=h*(j*.07+.05)+x*.07;line(c,x-32,y-8,x,y,'#fff5bb7a',2);shine(c,x,y,6)}
   }
-  function silhouette(c,x,y,dir,k,t,active){
-    c.save();c.translate(x,y);c.scale(k*dir,k);c.rotate(.09*Math.sin(t*4));
-    if(active){
-      const s=1+.07*Math.sin(t*4);ripple(c,0,0,46*s,.9);ripple(c,0,0,54*s,.48)
+  // Draw the real outline of this species, not a shared fish icon. The atlas
+  // already has an alpha channel, so the shadow contains only its silhouette.
+  const mask=document.createElement('canvas');mask.width=128;mask.height=96;
+  let maskId=-1;
+  function silhouette(c,a,x,y,dir,k,t,nearSurface){
+    const bodyColor='#143e53';
+    c.save();c.translate(x,y);c.scale(k*dir,k);
+    const size=Math.max(.63,Math.min(1.48,.67+Math.sqrt(a.size)*.085));
+    const undulate=[5,7,16].includes(a.id)?.17:.063;
+    c.rotate(undulate*Math.sin(t*4));
+    if(maskId!==a.id&&sheet(Math.floor(a.id/10)).naturalWidth){
+      const m=mask.getContext('2d');m.globalCompositeOperation='source-over';m.clearRect(0,0,128,96);
+      draw(m,a,64,48,1.37,0);
+      m.globalCompositeOperation='source-in';m.fillStyle=bodyColor;m.fillRect(0,0,128,96);
+      m.globalCompositeOperation='source-over';maskId=a.id
     }
-    c.save();c.translate(-20,0);c.scale(1,.86+.23*Math.sin(t*9));c.rotate(.34*Math.sin(t*10));
-    path(c,'M2 0 Q-5 -8 -19 -11 Q-17 -4 -13 0 Q-17 4 -19 11 Q-4 7 2 0','#114866','#72ddcf',1.5);
-    c.restore();
-    path(c,'M-25 0 Q-14 -8 -7 -10 Q-12 -14 -11 -17 Q-1 -16 4 -12 Q26 -13 31 -1 Q30 11 9 12 Q2 20 -5 18 L-3 11 Q-12 9 -25 0Z',colors(c.createLinearGradient(0,-13,0,16),'#297894','#0d435f','#073d56'),'#9bf8e6',1.5);
-    path(c,'M-12 -5 Q4 -14 18 -8',null,'#b4fbf08f',2.1);oval(c,20,-3,2.6,2.6,'#effff2');
-    for(let j=0;j<3;j++){const a=(t*.83+j*.33)%1;oval(c,31+10*a+4*Math.sin(a*8),-4-a*29,1+2*a,1+2*a,'#c2fdff40','#fcfffec9')}
+    if(nearSurface){ripple(c,0,1,35*size,.63);ripple(c,0,1,44*size,.36)}
+    c.scale(size,size*(.89+.105*Math.sin(t*7)));
+    c.globalAlpha=nearSurface?.81:.66;
+    if(maskId===a.id)c.drawImage(mask,-46,-34,92,68);
+    else oval(c,0,0,19,10,bodyColor);
+    c.globalAlpha=1;
     c.restore()
   }
   function rod(c,w,h,k,bend,t,fx,fy){
@@ -421,29 +424,31 @@ function fishingScene(site,env){
   }
   function render(c,w,h,q,t){
     pool(c,w,h,t);
-    const p=q.phase,age=q.age,k=Math.min(w/345,h/295,1.33);
+    const p=q.phase,age=q.age,k=Math.min(w/345,h/295,1.33),bite=p==='bite',tug=p==='tug';
     const x=q.x*w+(p==='miss'?age*w:0),y=q.y*h;
     if(p==='win'){catchArt(c,w,h,q.a,x,y,k,t,age);return}
-    const cast=p==='bite'||p==='wait',bite=p==='bite',f=bite?1:cast?ease(age/.36):0;
+    const cast=bite||tug||p==='wait',f=bite||tug?1:cast?ease(age/.36):0;
     const X=w*.63+(cast?q.fx*w-w*.63:0)*f,Y=h*.83+(cast?q.fy*h-h*.83:0)*f;
-    const bob=Y+Math.sin(t*4.2)*2*k-65*k*Math.sin(Math.PI*f),dip=bite?22+4*Math.sin(age*19):0;
-    const dir=p==='ready'?(Math.cos(t*.93)<0?-1:1):p==='wait'&&q.fx<q.startX?-1:1;
-    const bend=bite?.83+.14*Math.cos(age*14):cast?-.31*Math.sin(Math.PI*f):0;
-    silhouette(c,x,y,dir,k*(q.goal===3?1.23:1),t,p==='ready');
-    rod(c,w,h,k,bend,t,X,bob+(-33+dip)*k);
-    if(!bite&&cast)spray(c,X,Y,k,(age-.3)/.54);
+    const nib=!bite&&!tug&&cast?q.nibbles.reduce((sum,at)=>sum+Math.max(0,1-Math.abs(age-at)/.12),0):0;
+    const dip=bite?34+3*Math.cos(age*16):tug?18*Math.max(0,1-age/.62):nib*9;
+    const bob=Y+(bite?.22:1)*Math.sin(t*4.2)*2*k-65*k*Math.sin(Math.PI*f);
+    const bend=bite?.83+.14*Math.cos(age*14):tug?.41+nib*.12:cast?-.31*Math.sin(Math.PI*f)+nib*.09:0;
+    silhouette(c,q.a,x,y,q.dir,k,t,bite||nib>.07);
+    rod(c,w,h,k,bend,t,X,bob+Math.min(2,-33+dip)*k);
+    if(!bite&&!tug&&cast)spray(c,X,Y,k,(age-.3)/.54);
     if(!cast||f>.97)for(let n=0;n<2;n++){
       const a=((bite?age*2.2:t*.74)+n*.5)%1;
       ripple(c,X,Y,k*(13+a*(bite?65:36)),1-a)
     }
+    if(nib>.08)ripple(c,X,Y,18+19*(1-nib),.9*nib);
     float(c,X,bob,k,t,dip);
     if(bite){
       spray(c,X,Y,k,age/.58);
-      // The amber clock starts exactly when the input window opens.
+      // The ring, submerged float, footer and touch all use this same window.
       const bx=Math.min(w-28,Math.max(28,X)),by=Y<72?Y+52:Y-52;
       c.save();c.translate(bx,by);c.scale(k,k);
       oval(c,0,0,23,23,'#74452c','#fff9d8');
-      c.beginPath();c.arc(0,0,19,-Math.PI/2,-Math.PI/2+tau*clip01(1-age/BITE_WINDOW));
+      c.beginPath();c.arc(0,0,19,-Math.PI/2,-Math.PI/2+tau*clip01(1-age/q.window));
       c.strokeStyle='#ffdb60';c.lineWidth=4;c.stroke();
       oval(c,0,0,15,15,'#df5436');
       line(c,0,-8,0,1,'#fffdea',4.6);oval(c,0,8,2.5,2.5,'#fff');
@@ -453,6 +458,212 @@ function fishingScene(site,env){
   return {pool,render}
 }
 const BITE_WINDOW=3.2;
+const clip=(v,a=0,b=1)=>Math.max(a,Math.min(v,b));
+const lerp=(a,b,k)=>a+(b-a)*k;
+
+// Each habitat offers a different object to interact with. Only the existing
+// catch result updates records; looking around never writes to the save.
+const bugPlaces={
+  2:{x:.45,y:.67,first:'そっと ちかづく',clue:'ゆれる草むらへ',tip:'ゆれる草を さがす',wait:'草が ゆれてるよ…',after:'草から 出た！',time:1.10},
+  3:{x:.30,y:.55,first:'ミキを さわる',clue:'木のみきを タップ',tip:'木のみきを さわる',wait:'葉っぱが さわさわ…',after:'木から 出た！',time:.83},
+  4:{x:.39,y:.39,first:'あかりを つける',clue:'がいとうを タップ',tip:'あかりに あつまる',wait:'あかりを 見て…',after:'あかりに 来た！',time:1.45},
+  5:{x:.48,y:.64,first:'はっぱを めくる',clue:'大きな はっぱを タップ',tip:'はっぱの 裏を のぞく',wait:'はっぱの うらに…',after:'かくれてた！',time:.70},
+  6:{x:.52,y:.59,first:'すきまを のぞく',clue:'きりかぶを タップ',tip:'すきまを のぞく',wait:'中で なにか うごいた…',after:'すきまから 出た！',time:1.23}
+};
+// The same ellipse grounds the plant and defines the generous touch area.
+function grassLayout(w,h){
+  const wide=Math.min(w*.79,h*1.45);
+  return {x:w*.45,y:h*.67,wide,tall:wide*.386};
+}
+function grassTouch(x,y,w,h){
+  if(!(w>0&&h>0))return false;
+  const a=grassLayout(w,h);
+  const rx=a.wide*.54,ry=Math.max(a.tall*.64,42);
+  return ((x*w-a.x)/rx)**2+((y*h-a.y+a.tall*.08)/ry)**2<=1;
+}
+const grassSprites={};
+function paintedGrass(env){
+  const k=env.night?'night':env.rain?'rain':env.h>=16?'dusk':env.season===3?'winter':'day';
+  if(!grassSprites[k]){
+    const image=new Image();
+    image.src='creatures/meadow-grass-painted.png';
+    const state={image,tone:k,loaded:false};
+    // naturalWidth is available before decoding finishes; don't cache a blank canvas.
+    image.decode().then(()=>{state.loaded=true;},()=>{image.onload=()=>{state.loaded=true;}});
+    grassSprites[k]=state;
+  }
+  return grassSprites[k];
+}
+function woodlandScene(site,env){
+  const g=bugPlaces[site],im=backdrop(false),base=document.createElement('canvas');
+  const grass=site===2?paintedGrass(env):null;
+  const shaded=document.createElement('canvas');
+  let grassReady=false,backgroundReady=false;
+  im.decode().then(()=>{backgroundReady=true;},()=>{if(im.complete&&im.naturalWidth)backgroundReady=true;});
+  let key='';
+  const colors=(gradient,...v)=>{v.forEach((s,i)=>gradient.addColorStop(i/(v.length-1),s));return gradient};
+  function glow(c,x,y,r,color,edge='#ffed9200'){
+    if(!(r>0))return;
+    oval(c,x,y,r,r,colors(c.createRadialGradient(x,y,0,x,y,r),color,edge))
+  }
+  function leaf(c,x,y,k,theta,tone,back=false,flip=1){
+    c.save();c.translate(x,y);c.rotate(theta);c.scale(k,k*flip);
+    const outline='M-50 25C-62 2 -46 -42 -18 -44Q9 -54 54 -37Q48 -14 35 7Q3 53 -50 25Z';
+    path(c,outline,colors(c.createLinearGradient(-27,-39,24,30),...(back?['#e2da8f','#98b86a','#5e8b4a']:tone)),'#31594e',1.8);
+    path(c,'M-57 38Q-19 3 43 -28',null,'#d7e7afcf',2);
+    for(let i=0;i<5;i++){
+      const x=-39+i*16,y=22-i*10;
+      c.beginPath();c.moveTo(x-3,y);c.quadraticCurveTo(x-19,y-18,x-15,y-27);
+      c.moveTo(x+3,y-2);c.quadraticCurveTo(x+8,y+13,x+18,y+11);
+      c.strokeStyle='#e7edab76';c.lineWidth=1;c.stroke()
+    }
+    if(env.after||env.rain){oval(c,6,-15,5,3.2,'#daffffc3','#f7fffa',-.24);oval(c,28,-22,3,2,'#ecffffc7')}
+    c.restore()
+  }
+  function shrubs(c,w,h,t,k,shake=0){
+    const X=g.x*w,Y=g.y*h;
+    if(grass?.loaded&&grass.image.naturalWidth){
+      if(!grassReady){
+        const source=grass.image;
+        shaded.width=768;shaded.height=Math.round(768*source.naturalHeight/source.naturalWidth);
+        const b=shaded.getContext('2d');
+        b.drawImage(source,0,0,shaded.width,shaded.height);
+        // Tint only the blades, never their transparent edge. Match the scene light.
+        const cast={night:'#1633549e',rain:'#244c5b60',dusk:'#74577444',winter:'#b2c4cf32',day:''}[grass.tone];
+        if(cast){b.globalCompositeOperation='source-atop';b.fillStyle=cast;b.fillRect(0,0,shaded.width,shaded.height);}
+        b.globalCompositeOperation='source-over';grassReady=true;
+      }
+      const {x,y,wide,tall}=grassLayout(w,h),foot=y+tall*.40,rot=.017*Math.sin(t*2.9)+shake*.075*Math.sin(t*16);
+      const tint=env.night?'#0b244c86':env.rain?'#213e3d6d':'#47513455';
+      c.save();c.translate(x,foot);c.scale(1,.16);
+      oval(c,0,0,wide*.55,wide*.55,colors(c.createRadialGradient(0,0,0,0,0,wide*.55),tint,'#33473100'));c.restore();
+      c.save();c.translate(x,foot);c.rotate(rot);c.transform(1,0,shake*.075*Math.sin(t*15),1,0,0);
+      const squish=1-Math.sin(shake*Math.PI*.5)*.09;
+      c.drawImage(shaded,-wide/2,-tall*squish,wide,tall*squish);c.restore();
+      return;
+    }
+    // If the download of the new sprite fails, the original cue remains playable.
+    for(let i=-3;i<=3;i++){
+      const x=X+i*14*k,y=Y+Math.abs(i)*3*k;
+      c.save();c.translate(x,y);c.scale(k,k);c.rotate(i*.14+.17*Math.sin(t*2+i)+shake*Math.sin(t*13)*.30);
+      path(c,'M0 23Q-7 3 1 -30Q12 -13 6 25Z',['#668746','#8bb355','#aec673'][(i+3)%3],'#466a43',1.1);
+      c.restore()
+    }
+    for(let i=-2;i<=2;i++)if(i!==0){
+      const y=Y+11*k+Math.abs(i)*7*k;
+      line(c,X+i*19*k,y,X+i*19*k,y+16*k,'#628357',2*k);
+      flower(c,X+i*19*k,y,['#f9cfd4','#ffdf85','#faf3e0'][(i+2)%3],.39*k)
+    }
+  }
+  function lamp(c,x,y,k,t,lit){
+    c.save();c.translate(x,y);c.scale(k,k);
+    const post=colors(c.createLinearGradient(-13,0,13,0),'#3e3430','#846c55','#41302d');
+    path(c,'M-10 29H10L13 315H-12Z',post,'#423530',2);
+    if(lit){
+      c.save();c.globalAlpha=.83+.11*Math.sin(t*2.1);glow(c,0,-5,105,'#ffd075ad');c.restore()
+    }
+    const metal=colors(c.createLinearGradient(-35,-39,23,26),'#8c6751','#554139','#393031');
+    path(c,'M-32 -32H32L36 28H-35Z',metal,'#39312c',2.4);
+    const glass=colors(c.createLinearGradient(0,-25,0,22),...(lit?['#ffffdc','#ffd681','#ee914c']:['#92ad97','#c3cb9c','#7d9d9d']));
+    path(c,'M-24 -26H24L27 20H-27Z',glass,'#704a31',1);
+    for(const j of [-1,1])line(c,j*7,-26,j*15,20,'#715138',3);
+    path(c,'M-43 -29Q-19 -39 -7 -53Q0 -62 7 -53Q19 -39 43 -29L33 -24H-33Z',metal,'#493632',2);
+    path(c,'M-37 27H37L25 38H-25Z',metal,'#493632',2);
+    oval(c,0,-58,6,6,'#b98a4b','#5e4331');c.restore()
+  }
+  function prop(c,w,h,t,k,reveal,learning){
+    const x=g.x*w,y=g.y*h;
+    if(site===2){shrubs(c,w,h,t,k,reveal);return}
+    if(site===4){lamp(c,x,y,k,t,learning>0||env.night);return}
+    if(site===5){
+      leaf(c,x-56*k,y+25*k,.82*k,.62,['#9dba69','#729d53','#477950']);
+      leaf(c,x+57*k,y+34*k,.88*k,-.37,['#b3cd76','#7cab61','#497450']);
+      leaf(c,x,y,1.42*k,-.20+reveal*.35+Math.sin(t*1.7)*.024,['#afd074','#77ad55','#4c824a'],reveal>.50,1-reveal*.40);
+      return
+    }
+    if(site===3){
+      c.save();c.translate(x,y);c.scale(k,k);
+      path(c,'M-48 182Q-65 115 -55 51C-51 -8 -55 -59 -76 -210H49Q22 -88 48 -32Q52 -14 78 -16L88 -3Q68 23 44 9Q21 85 68 162L102 187Q72 189 39 177Q6 191 -50 182L-84 195Z',
+        colors(c.createLinearGradient(-65,-40,58,34),'#46362c','#825b45','#b38959','#634c3a'),'#493a30',2.7);
+      for(let j=0;j<12;j++){
+        const a=-41+7.6*j;
+        c.beginPath();c.moveTo(a-10,-210);c.bezierCurveTo(a+19,-76,a-13,-45,a,35);c.quadraticCurveTo(a-7,102,a+5,171);
+        c.strokeStyle=j%2?'#b89969a6':'#47392b8c';c.lineWidth=j%3+1;c.stroke()
+      }
+      for(let j=0;j<18;j++){const a=(j*29%79)-43,b=8+(j*51%149);
+        oval(c,a,b,3+j%7,2+j%4,j%3?'#779454':'#adad68','',-.6)
+      }
+      oval(c,3,3,11,22,'#332e26','#897453',-.21);
+      for(let j=0;j<4;j++)leaf(c,48+j*9,-12-j*9, .28,.21+j*.32+reveal*.19*Math.sin(t*13+j),['#a5b26b','#799355','#4b7848']);
+      c.restore();return
+    }
+    c.save();c.translate(x,y);c.scale(k,k);
+    oval(c,0,58,96,24,'#163a3245');
+    path(c,'M-78 -17Q-84 28 -101 62Q-78 69 -58 53Q-34 72 6 64Q30 72 72 58L98 63Q75 43 73 -15Z',
+      colors(c.createLinearGradient(-60,0,68,47),'#6a4a3b','#a67f54','#624a36'),'#483b30',2.2);
+    const r=26;
+    oval(c,-2,-18,77,r,colors(c.createLinearGradient(0,-44,5,7),'#ffe3a9','#b78a50'),'#594636');
+    for(let j=1;j<=6;j++)oval(c,4,-20,10*j,3.4*j,'transparent',j%2?'#98694088':'#f9e3adaf');
+    for(let j=0;j<9;j++){
+      const a=-67+j*15;
+      path(c,`M${a} ${5+Math.abs(4-j)*-2}Q${a-4} 26 ${a+4} ${53-Math.abs(j-4)*3}`,null,'#5841329e',1+j%3)
+    }
+    oval(c,12,22,24,15,'#372f2a','#947250',-.13);
+    for(let j=0;j<16;j++){
+      const d=(j*37%142)-72,f=46+j*13%14;oval(c,d,f,4+j%8,2+j%6,j%3===0?'#759456':'#648150','',-.22)
+    }
+    c.restore()
+  }
+  function paint(c,w,h,t,reveal=0,learning=0){
+    const scale=Math.min(w/345,h/290,1.45),dpr=Math.min(1.5,c.canvas.width/w),id=[w,h,dpr,backgroundReady&&im.naturalWidth].join(':');
+    if(key!==id){
+      key=id;base.width=Math.ceil(w*dpr);base.height=Math.ceil(h*dpr);
+      const b=base.getContext('2d');b.scale(dpr,dpr);
+      scenery(b,w,h,false,env,0);
+      if(backgroundReady&&im.naturalWidth){
+        const h0=im.height*(site===6?.84:1),w0=Math.min(im.width,w*h0/h*1.11);
+        const anchor=[0,0,.49,.19,.66,.58,.80][site],y0=(im.height-h0)/2;
+        b.drawImage(im,(im.width-w0)*anchor,y0,w0,h0,0,0,w,h)
+      }
+      const [top,bottom]=env.night?['#101f54d6','#10294a80']:env.rain?['#4356669a','#153a4380']:env.h>=16?['#91637c80','#4d485c63']:env.season===3?['#b3c7df75','#62859e45']:env.season===2?['#b2784865','#88623741']:['#f2e28929','#38543b15'];
+      b.fillStyle=colors(b.createLinearGradient(0,0,0,h),top,bottom);b.fillRect(0,0,w,h);
+      if(env.season===3){
+        for(let j=0;j<14;j++){const x=(j*117%907)/907*w,y=h*(.55+(j*91%328)*.0013);
+          oval(b,x,y,6+j%11,1+j%3,'#f1f8ff40','',-.16)
+        }
+      }
+    }
+    c.drawImage(base,0,0,w,h);
+    if(env.h>=16&&!env.night&&!env.rain){
+      c.save();c.globalAlpha=.67;glow(c,w*.78,h*.11,w*.78,'#ffcca285');c.restore()
+    }
+    if(env.night||env.rain||env.after)for(let j=0;j<17;j++){
+      const x=w*((j*.37122+(env.rain?t*.003:Math.sin(t*.3+j)*.022))%1),y=h*((j*.6124+t*(env.rain?.48:.017))%1);
+      if(env.rain)line(c,x,y,x-4,y+11,'#e9f5ff7d',1.3);
+      else oval(c,x,y,j%3===0?2.1:1.4,1.4,env.after?'#e7ffffba':'#ffe591ac')
+    }
+    prop(c,w,h,t,scale,reveal,learning);
+    if(grassReady&&backgroundReady)c.canvas.dataset.grassPainted='1';
+  }
+  function ring(c,x,y,k,t,active){
+    const f=(t*.7)%1,r=k*(30+f*12);
+    c.save();c.globalAlpha=(1-f*.6)*(active?.8:.6);
+    oval(c,x,y,r,r,'#fff3af27','#fff5c8');
+    shine(c,x-r*.65,y-r*.64,6*k);c.restore()
+  }
+  function net(c,x,y,k){
+    c.save();c.translate(x,y);c.scale(k,k);c.rotate(-.28);
+    line(c,33,30,99,125,'#624535',13);line(c,33,30,99,125,'#ffc176',7);
+    oval(c,0,0,44,36,'#effff326','#725131');
+    c.save();c.beginPath();c.ellipse(0,0,43,35,0,0,tau);c.clip();
+    for(let j=-5;j<=5;j++){
+      line(c,-55,j*10-20,55,j*10+31,'#fffcdf66',.9);
+      line(c,-55,j*10+28,55,j*10-24,'#fffcdf66',.9)
+    }
+    c.restore();oval(c,0,0,42,34,'transparent','#fff2ca');c.restore()
+  }
+  return {paint,ring,net}
+}
 
 function create({T,renderer,state,save,won,leave,lite,inRoom,editRoom,placedAnywhere,levelUp}){
   const data=()=>state().nature||(state().nature={records:{},fish:[],bugs:[]});
@@ -637,15 +848,17 @@ function create({T,renderer,state,save,won,leave,lite,inRoom,editRoom,placedAnyw
   let lastSite;
   function play(fish,site){
     env=climate();
-    if(site==null){
-      const main=page(fish?'どこで つる？':'どこで さがす？',env.title,fish?'places shores':'places');
+    if(site==null||!(fish?[0,1]:[2,3,4,5,6]).includes(site)){
+      const main=page(fish?'どこで つる？':'どこで さがす？',env.title,fish?'places shores':'places glades');
       for(const j of fish?[0,1]:[2,3,4,5,6]){
         const b=button(sites[j],()=>play(fish,j),'spot');
+        b.setAttribute('aria-label',sites[j]+'。'+(fish?(j===0?'水の ながれを みよう':'すいれんの そばを みよう'):bugPlaces[j].tip));
+        const note=document.createElement('small');note.textContent=fish?(j===0?'水の ながれを みよう':'すいれんの そばを みよう'):bugPlaces[j].tip;b.append(note);
         const v=document.createElement('canvas');v.width=fish?608:270;v.height=fish?334:154;
-        const c=v.getContext('2d'),shore=fish?fishingScene(j,env):null;
+        const c=v.getContext('2d'),shore=fish?fishingScene(j,env):woodlandScene(j,env);
         const render=()=>{
-          if(shore){c.setTransform(1.67,0,0,1.67,0,0);shore.pool(c,365,201,1);return}
-          scenery(c,270,154,fish,env,1);habitat(c,270,154,j,env,1)
+          if(fish){c.setTransform(1.67,0,0,1.67,0,0);shore.pool(c,365,201,1);return}
+          shore.paint(c,270,154,1,0,0)
         };
         const bg=backdrop(fish);if(!bg.naturalWidth)bg.addEventListener('load',render,{once:true});render();b.prepend(v);main.append(b)
       }
@@ -653,91 +866,144 @@ function create({T,renderer,state,save,won,leave,lite,inRoom,editRoom,placedAnyw
     }
     lastSite=site;
     const a=select(fish,env,data().records,site);
-    const shore=fish?fishingScene(site,env):null;
-    const main=fish?page('さかなつり・'+sites[site],env.title,'activity angling'):page('むしとり',env.title+'　'+sites[site],'activity');
-    const section=main.parentElement;
-    if(fish){
-      const steps=document.createElement('div');
-      steps.className='fishingSteps';steps.setAttribute('aria-hidden','true');
-      steps.innerHTML='<b>なげる</b><b>まつ</b><b>つる</b>';main.before(steps)
+    const workshop=fish?fishingScene(site,env):woodlandScene(site,env),g=fish?null:bugPlaces[site];
+    const main=fish?page('さかなつり・'+sites[site],env.title,'activity angling'):page('むしとり',env.title,'activity woodland');
+    const section=main.parentElement,steps=document.createElement('div');
+    const conditions=find('header small');
+    conditions.className='natureConditions';conditions.replaceChildren(...env.title.split(' ・ ').map(v=>{
+      const piece=document.createElement('span');piece.textContent=v;return piece
+    }));
+    section.dataset.habitat=site;section.dataset.light=env.night?'night':env.h>=16?'dusk':'day';
+    steps.className='fishingSteps';steps.setAttribute('aria-hidden','true');
+    steps.innerHTML=fish?'<b>なげる</b><b>まつ</b><b>つる</b>':'<b>さがす</b><b>まつ</b><b>つかまえる</b>';main.before(steps);
+    if(!fish){
+      const tag=document.createElement('span');tag.className='habitatTag';tag.textContent=sites[site];main.append(tag)
     }
     const move=button('ばしょ',()=>{if(scene?.phase==='win')catchOne();else play(fish)});find('header button').before(move);
     sheet(Math.floor(a.id/10));
-    const q=scene={a,site,phase:'ready',age:0,x:.5,y:.5,pulls:0,goal:a.size>=40?3:1,progress:0};
-    const action=button('',()=>use(q.x,q.y),'yes'),hint=document.createElement('span');hint.setAttribute('role','status');footer(hint,action);
+    const q=scene={a,site,phase:'ready',age:0,x:.5,y:.5,pulls:0,goal:a.size>=40?3:1,dir:1,nibbles:[],window:BITE_WINDOW};
+    const action=button('',()=>use(q.x,q.y,true),'yes'),hint=document.createElement('span');hint.setAttribute('role','status');footer(hint,action);
+    const flying=[27,30,32,36,38,39].includes(a.id);
     function phase(key,msg,label){
-      q.phase=key;q.age=0;
-      if(fish){
-        section.dataset.cast=key;
-        if(key==='ready')msg='さかなを タップ';
-        if(key==='wait')msg='ウキが しずむよ';
-        if(key==='bite')msg=q.goal===3?'おおもの！ あと '+(q.goal-q.pulls)+'かい':'いま！ タップ！';
-        if(key==='win')msg='つれた！';
-      }
+      q.phase=key;q.age=0;section.dataset.cast=key;
       hint.textContent=msg;action.textContent=label;
-      action.disabled=key==='miss'||key==='win'||key==='wait'||key==='move';
+      action.disabled=['miss','win','wait','tug','lure'].includes(key);
     }
     function reset(){
-      if(fish)phase('ready','さかなの ちかくを タップ','なげる');
-      else {q.progress=0;phase('ready','そっと ちかづこう','そろり')}
+      q.warned=false;
+      if(fish)phase('ready',site===0?'魚の影を タップ':'すいれんの そばの 魚を タップ','なげる');
+      else phase('ready',g.clue,g.first)
     }
     function miss(msg){Sound.whoosh();phase('miss',msg,'もういちど')}
     function win(){phase('win',fish?'つれた！':'つかまえた！','やった！');Sound.pick()}
-    function use(x,y){
+    function bite(){
+      Sound.splash();
+      phase('bite',q.goal>1?'大もの！ あと '+(q.goal-q.pulls)+'かい':'しずんだ！ いまだ！',q.goal>1?'ひく！':'つる！')
+    }
+    function use(x,y,assist=false){
       if(scene!==q)return;
+      const distance=(X,Y)=>Math.hypot((x-X)*q.w,(y-Y)*q.h);
       if(fish){
         if(q.phase==='ready'){
-          q.fx=x;q.fy=y;q.startX=q.x;q.startY=q.y;q.pulls=0;Sound.splash();
-          if(Math.hypot((x-q.x)*q.w,(y-q.y)*q.h)>Math.max(85,q.w*.23))return miss('もうすこし ちかくへ！');
-          phase('wait','ウキが しずむまで まってね','まってね');
+          if(!assist&&distance(q.x,q.y)>Math.max(77,q.w*.21))return miss('魚の そばに なげよう');
+          q.fx=clip(x,.135,.865);q.fy=clip(y,.13,.84);q.startX=q.x;q.startY=q.y;q.pulls=0;Sound.splash();
+          q.wait=1.90+(a.id%5)*.16+(q.goal>1?.32:0)+(site===1?.18:0);
+          q.nibbles=q.goal>1?[q.wait-.68,q.wait-.28]:[q.wait-.32];q.lastNib=-1;q.warned=false;
+          phase('wait','少し ゆれても、しずむまで まとう','まってね');
         }else if(q.phase==='bite'){
-          Sound.splash();if(++q.pulls>=q.goal)return win();
-          phase('bite','おおもの！ あと '+(q.goal-q.pulls)+' かい','ひく！')
-        }else if(q.phase==='wait'&&q.age>.35)miss('まだ はやいよ')
+          Sound.splash();
+          if(++q.pulls>=q.goal)return win();
+          phase('tug','また しずむまで まとう','もう ひといき');
+        }else if((q.phase==='wait'||q.phase==='tug')&&q.age>.32&&!q.warned){
+          q.warned=true;hint.textContent='ウキが しずんだら ひくよ'
+        }
       }else if(q.phase==='ready'){
-        q.progress++;phase('move','しずかに…','しーっ');Sound.pop()
-      }else if(q.phase==='move'&&q.age>.1)miss('びっくり！ ゆっくりね');
-      else if(q.phase==='net'){
-        if(Math.hypot((x-q.x)*q.w,(y-q.y)*q.h)>66)return miss('おしい！');
+        if(!assist&&(site===2?!grassTouch(x,y,q.w,q.h):distance(g.x,g.y)>Math.max(70,q.w*.185))){
+          hint.textContent=g.clue;return
+        }
+        q.hideX=g.x;q.hideY=g.y;
+        phase('lure',g.wait,'まってね');Sound.pop();
+      }else if(q.phase==='net'){
+        if(!assist&&distance(q.x,q.y)>Math.max(55,q.w*.12)){
+          hint.textContent='いきものの 近くを タップ！';return
+        }
         win()
       }
     }
     q.step=dt=>{
       q.age+=dt;
-      if(q.phase==='miss'&&q.age>1.45)reset();
+      if(q.phase==='miss'&&q.age>1.25)reset();
       if(q.phase==='win'&&q.age>1.05)return catchOne();
-      if(q.phase==='wait'&&q.age>2.25){Sound.splash();phase('bite','いま！','つる！')}
-      if(q.phase==='move'&&q.age>.78){
-        if(q.progress===2)phase('net','むしを タップ！','あみ！');
-        else phase('ready','もう いっぽ！','そろり')
+      if(q.phase==='wait'){
+        const i=q.nibbles.findIndex(v=>q.age>=v);
+        // Each visible nibble gets one soft pop. It never opens the input.
+        if(i>=0){const n=q.nibbles.filter(v=>q.age>=v).length-1;if(n!==q.lastNib){q.lastNib=n;Sound.pop()}}
+        if(q.age>=q.wait)bite()
       }
-      if((q.phase==='bite'||q.phase==='net')&&q.age>BITE_WINDOW)miss('にげちゃった！')
+      if(q.phase==='tug'&&q.age>=.66+(a.id%3)*.13){q.warned=false;bite()}
+      if(q.phase==='lure'&&q.age>=g.time){
+        q.window=site===4?4.4:site===5?4.8:4.1;
+        phase('net',g.after+' いまだ！','あみ！');Sound.pick()
+      }
+      if((q.phase==='bite'||q.phase==='net')&&q.age>q.window)miss('にげちゃった。もういちど！')
     };
     reset();
     const cv=screen(main,(c,w,h)=>{
       q.w=w;q.h=h;const t=clock,p=q.phase,age=q.age;
       if(fish){
-        if(p==='ready'){q.x=.5+.27*Math.sin(t*.93);q.y=.5+.17*Math.cos(t*1.51)}
-        if(p==='wait'){const f=Math.min(1,age*.56);q.x=q.startX*(1-f)+q.fx*f;q.y=q.startY*(1-f)+q.fy*f}
-        shore.render(c,w,h,q,t);return
+        if(p==='ready'){
+          const speed=.75+(a.id%5)*.095;
+          q.x=.49+(site===0?.272:.21)*Math.sin(t*speed);
+          q.y=.51+(site===0?.185:.11)*Math.cos(t*speed*.86+(a.id%4)*.65);
+          q.dir=Math.cos(t*speed)<0?-1:1;
+        }else if(p==='wait'){
+          const f=clip((age-.15)/(q.wait-.15));
+          q.dir=q.fx<q.startX?-1:1;
+          q.x=lerp(q.startX,q.fx,f)+.038*Math.sin(f*Math.PI)*Math.sin(age*3);
+          q.y=lerp(q.startY,q.fy,f)+.053*Math.sin(f*Math.PI)*Math.cos(age*4);
+        }else if(p==='tug'||p==='bite'){
+          const pull=q.goal>1?.035:.019;
+          q.x=clip(q.fx+pull*Math.sin(age*13));
+          q.y=clip(q.fy+pull*.54*Math.cos(age*14));
+          q.dir=Math.sin(age*13)<0?-1:1
+        }
+        workshop.render(c,w,h,q,t);return
       }
-      scenery(c,w,h,fish,env,t);habitat(c,w,h,site,env,t);
-      const progress=p==='move'?q.progress-1+age/.78:q.progress;
-      const flying=[27,30,32,36,38,39].includes(a.id);
-      q.x=site===3?.2:site===4?.45:.5+Math.sin(t*(flying?1.6:.72))*(.18-progress*.064);
-      q.y=site===6?.46:site===5?.52:site===3?.41+.09*Math.sin(t):flying?.46+.105*Math.sin(t*2):.65-([24,25].includes(a.id)?.14*Math.abs(Math.sin(t*3)):0)
+      const k=Math.min(w/345,h/290,1.45);
+      const open=p==='lure'?clip(age/g.time):p==='ready'?0:1;
+      workshop.paint(c,w,h,t,open,p==='ready'?0:1);
+      const targetX=g.x*w,targetY=g.y*h;
+      if(p==='ready'||p==='lure'&&open<.58){
+        q.x=g.x;q.y=g.y;
+        // Keep the new grass visible; a smaller ripple points to the rustling leaves.
+        workshop.ring(c,targetX,targetY,k*(site===2?.58:1),t,false);
+        if(site===4&&p==='lure')for(let j=0;j<4;j++)shine(c,targetX+k*Math.sin(t*2+j)*37,targetY+k*Math.cos(t*2+j)*48,4*k);
+        if(p==='ready')return
+      }
+      const look=p==='lure'?clip((open-.50)*2):1,wait=p==='net'?age:0;
+      if(p!=='win'&&p!=='miss'){
+        const dx=site===3?.12:site===4?.13:site===6?.11:.03;
+        const dy=site===6?-.15:site===5?-.12:site===4?.14:-.15;
+        q.x=clip(g.x+(dx+Math.sin(wait*(flying?3.1:1.2))*(flying?.085:.041))*look,.19,.82);
+        q.y=clip(g.y+(dy+Math.sin(wait*(flying?4.8:2.8))*(flying?.053:.022))*look,.14,.85);
+      }
       const x=q.x*w+(p==='miss'?age*w:0),y=q.y*h;
       if(p==='win'){
-        draw(c,a,x+(w/2-x)*Math.min(1,age*3),y+(h/2-y)*Math.min(1,age*3)-28*Math.sin(age*3),Math.min(1+Math.min(1,age*3),h/80),t);
-        for(let j=0;j<8;j++)shine(c,w/2+Math.cos(j*tau/8)*94,h/2+Math.sin(j*tau/8)*68,8);return
+        c.fillStyle='rgba(42,62,38,'+Math.min(.32,age*.9)+')';c.fillRect(0,0,w,h);
+        const v=clip(age*3),dx=lerp(x,w/2,v),dy=lerp(y,h*.43,v)-22*Math.sin(Math.PI*v);
+        for(let j=0;j<8;j++)shine(c,dx+Math.cos(j*tau/8)*87*k,dy+Math.sin(j*tau/8)*60*k,8*k);
+        draw(c,a,dx,dy,k*(1.47+1.17*v),t);return
       }
-      if(![27,30,32,36,38,39].includes(a.id))oval(c,x,y+26,36,6,'#24320c35');
-      draw(c,a,x,y,.94+.33*progress,t);
-      const nx=p==='net'?x:w*.84,ny=p==='net'?y:h*.75;
-      line(c,nx+44,ny+40,w*.91,h+8,ink,10);line(c,nx+44,ny+40,w*.91,h+8,'#ffc676',6);
-      oval(c,nx,ny,71,54,'#ffffff12',ink);oval(c,nx,ny,68,51,'transparent','#fff6da')
+      if(p==='miss'&&age>.44)return;
+      if(!flying&&open>.95)oval(c,x,y+22*k,26*k,5*k,'#27392840');
+      c.save();c.globalAlpha=p==='lure'?look:1;
+      draw(c,a,x,y,k*(.96+Math.sqrt(a.size)*.073),t,Math.cos(t*.64)>0?-1:1);c.restore();
+      if(p==='net'){
+        workshop.ring(c,x,y,k,t,true);
+        workshop.net(c,w*.83,h*.85,k)
+      }
     });
-    if(fish)cv.setAttribute('aria-label','さかなを タップ。ウキが しずんだら つる！');
+    cv.setAttribute('aria-label',fish?'魚を タップ。ウキが しずんだら つる！':g.clue+'。いきものが 出たら タップ！');
     cv.onpointerdown=e=>{const r=cv.getBoundingClientRect();use((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)}
   }
   // おうちの壁ぎわ。台とガラスの中だけを低頻度で描き直す。
