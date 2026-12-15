@@ -287,6 +287,9 @@
   }
   // ---- 森にすむもの ----
   const MONS = {
+    // 独立の野生生物。元の敵ID、ボスの進み方、おともは差し替えない。
+    mugitsuno:{name:'ムギツノ', sub:'はらっぱの おおもの', beast:true,height:1.94,length:3.55,centerZ:.04,
+      hp:100,r:.96,cy:.94,speed:1.42,aggro:5.25,moves:['charge'],roar:'ふしゅっ',drops:[['fur',1],['horn',1,.44]],respawn:[60,8*60]},
     chibimoko: {name: 'ちびもこ',   sub: 'もりの こども',        hp: 50,  r: .7,  cy: .55, scale: .5, build: buildChibi, speed: 2.1, moves: ['tackle'], aggro: 5.5, shy: true, recruit: 'chibimoko',
                 roar: 'もこっ', drops: [['fur', 1, .6], ['berry', 1]], respawn: [40, 8 * 60]},
     mokodon:   {name: 'モコドン',   sub: 'もりの ぬし',          hp: 360, r: 1.25, cy: 1.1, build: buildMoko, speed: 1.6, moves: ['charge', 'jump'], jumpR: 2.6, aggro: 8, recruit: 'mokodon',
@@ -374,6 +377,19 @@
            mat: 'ryuuroko', weak: 'front', part: {name: 'つばさの ほのお', side: 'back'}}
   };
   Object.keys(BIGS).forEach(k => { MONS[k] = Object.assign({big: true, boss: true, build: null}, BIGS[k]); });
+  const R = g.ForestRoster;
+  for(const [k,B] of Object.entries(R.entries)){
+    const D=MONS[k];
+    Object.assign(D,{name:B.name,sub:D.big?'だいボス':B.sub,beast:true,beastId:B.asset,
+      height:B.height,length:B.length,moves:B.moves,scale:1,recruit:null,fly:0,
+      drops:R.loot[B.asset],roar:R.places[B.asset],angry:D.boss?'もっと つよい わざが くるよ！':null});
+    if(R.parts[k])D.part={name:R.parts[k],side:D.part?.side||'back'};
+    if(D.moves.includes('spin')&&!D.spinR)D.spinR=Math.max(2.4,D.r*2.05);
+    if(D.moves.includes('jump')&&!D.jumpR)D.jumpR=Math.max(2.4,D.r*1.55);
+    if(D.beastId==='tobariwani')D.centerZ=.14;
+    if(D.beastId==='yorunui')D.spinR=5.7;
+    if(!D.big&&k!=='mokodon')D.r=Math.max(D.r, Math.min(1.22,D.length*.32));
+  }
 
   // ---- ぼうけんの森(半分ひらけた世界) ----
   // 場所(まる)と道(はば付きの線)をつないだ形。歩けるのは この中だけ。
@@ -415,39 +431,25 @@
     [-23.2, -11.8, -25, -16.4, 1.6, 'nook4'], [40.8, -14.9, 41, -18.5, 1.6, 'nook5'],
     [0, -36.5, 0, -44, 2.6, 'kamearena'], [47, -.5, 55.5, 6.5, 2.4, 'suirenarena'], [28, 30.8, 32, 33.8, 2.4, 'hanabiraarena'], [-28, 30.8, -36.5, 36, 2.4, 'kumofuwaarena'], [-40, -19.4, -42.1, -26, 2.4, 'honooarena']];
   const SIDES = AREAS.filter(a => a.side), ARENAS = AREAS.filter(a => a.arena);
-  const ROUTE_MARKS = ['camp','hill','windmeadow','sunnybank','hana','shroom','lake'];
+  const ROUTE_MARKS = ['camp','field','hill','windmeadow','sunnybank','hana','shroom','river','lake','spring'];
+  const BEAST_GUIDE=R.guide;
   const WATER = [{x: 55, z: -6, r: 6.5}];   // みずうみ(はいれない、木も生えない)
   const SPRING = {x: -38, z: -13};
   const GATE = {x: 0, z: -11, w: 2.4};   // おくのもりへの いばらの とびら(モコドンに かつと ひらく)
-  const SPAWNS = [   // ちびもこは 行くたびに いる場所が かわる(ここは さいしょの場所)
-    ['chibimoko', 'field', -5, 10], ['chibimoko', 'field', 6, 15], ['chibimoko', 'field', 3, 5],
-    ['chibimoko', 'shroom', -16, 3], ['chibimoko', 'shroom', -24, -6],
-    ['chibimoko', 'river', 16, 2], ['chibimoko', 'river', 22, -7],
-    ['chibimoko', 'hana', 22, 24], ['chibimoko', 'lake', 40, -3], ['chibimoko', 'hill', -22, 26],
-    ['mokodon', 'shroom', -21, -3], ['mokodon', 'lake', 40, -8],
-    ['kirikabu', 'deep', 0, -28],
-    ['kiramoko', 'hana', 24, 27],   // めずらしい子(いない日も ある)
-    ['risu', 'hana', 19, 29], ['risu', 'hill', -19, 24], ['risu', 'river', 21, 4],
-    ['kinoko', 'shroom', -22, 2], ['kinoko', 'spring', -37, -10], ['kinoko', 'deep', 5, -24],
-    ['sheep', 'hana', 20, 25], ['sheep', 'field', -3, 13], ['sheep', 'hill', -25, 29],
-    ['drop', 'river', 18, -4], ['drop', 'lake', 38, -5], ['drop', 'spring', -34, -7],
-    ['ookami', 'deep', -5, -30], ['ookami', 'deep', 6, -31], ['shika', 'spring', -40, -15],
-    ['hidora', 'hill', -20, 30], ['yamidora', 'deep', -4, -22], ['kiradora', 'lake', 43, -9], ['moyadora', 'shroom', -18, -6],
-    ['kame', 'kamearena', 0, -59], ['suiren', 'suirenarena', 66, 16], ['hanabira', 'hanabiraarena', 42, 42], ['kumofuwa', 'kumofuwaarena', -48, 44], ['honoo', 'honooarena', -47, -41]
-  ];
-  const CHIBI_POOL = ['field', 'field', 'field', 'shroom', 'shroom', 'river', 'river', 'hana', 'hana', 'lake', 'hill', 'hill', 'spring'];
+  const SPAWNS = R.spawns;
   // さがせるもの: x,z が ある物は いつも同じ場所(木)。ないものは 行くたびに その場所の どこかに出る
   const SPOTS = [
     ['apple', 'river', 22, 1], ['apple', 'river', 16, -8], ['apple', 'lake', 37, -1], ['apple', 'hill', -26, 30],
     ['berry', 'field'], ['berry', 'field'], ['flower', 'field'], ['flower', 'field'], ['flower', 'field'],
     ['mushroom', 'shroom'], ['mushroom', 'shroom'], ['mushroom', 'shroom'], ['berry', 'shroom'],
     ['stone', 'river'], ['stone', 'river'], ['stone', 'deep'], ['mushroom', 'deep'],
-    ['flower', 'camp'], ['berry', 'camp'],
+    ['flower', 'camp'], ['berry', 'camp', 1.13, 26.48],
     ['flower', 'hana'], ['flower', 'hana'], ['flower', 'hana'], ['flower', 'hana'], ['berry', 'hana'],
     ['stone', 'lake'], ['stone', 'lake'], ['flower', 'lake'],
     ['stone', 'spring'], ['stone', 'spring'], ['mushroom', 'spring'],
     ['flower', 'hill'], ['flower', 'hill'], ['berry', 'hill'],
-    ['flower','windmeadow',-12,15],['berry','sunnybank',12,20]
+    ['flower','windmeadow',-12,15],['berry','sunnybank',12,20],
+    ['berry','camp',-.12,24.8] // カラポッケの好物。既存の採取IDが変わらないよう末尾に。
   ];
   const WEATHER = [{id: 'sun', name: 'はれ', w: 55}, {id: 'cloud', name: 'くもり', w: 20}, {id: 'rain', name: 'あめ', w: 15}, {id: 'mist', name: 'きり', w: 10}];
   function segInfo(px, pz, s) {
@@ -978,13 +980,24 @@
     const size = () => Care.SIZE[X.s().stage];
     const gear = () => Care.gear ? Care.gear(X.s()) : {atk: 1, hp: 0, spd: 1, on: {}};
     let cheerT = 0;   // ちびもこの おうえん
-    const power = () => [.8, 1, 1.25][X.s().stage] * gear().atk * (cheerT > 0 ? 1.2 : 1);   // そうびの ぶきで つよく なる
+    const level = () => g.AdventureLevel.info(X.s());
+    const power = () => [.8, 1, 1.25][X.s().stage] * gear().atk * level().attack * (cheerT > 0 ? 1.2 : 1);   // そうびの ぶきで つよく なる
     const fast = () => Care.pace === 'fast';
     const advData = () => { const s = X.s(); s.adv = s.adv || {}; s.adv.wins = s.adv.wins || {}; s.adv.spots = s.adv.spots || {}; s.adv.met = s.adv.met || {}; s.adv.role = s.adv.role || 'power'; return s.adv; };
     const hasRole = (id) => ROLES[id] && (!ROLES[id].need || X.s().bag[ROLES[id].need] > 0);
     const knows = (id) => WAZA.some(w => w.id === id && X.s().stage >= w.stage);
     // ずかん: であった あいて・おともを おぼえる
-    function meet(key) { const ad = advData(); if (!ad.met[key]) { ad.met[key] = 1; trip.met.push(key); } }
+    function xp(type,key){
+      const change=g.AdventureLevel.award(X.s(),type,key);
+      if(!change?.delta)return;
+      trip.xp=(trip.xp||0)+change.delta;
+      if(change.up){
+        const add=change.after.hp-change.before.hp;P.max+=add;P.hp=Math.min(P.max,P.hp+add);
+        X.levelUp(change);Sound.grow();
+      }
+      X.save();ui(true);
+    }
+    function meet(key,grant=true) { const ad = advData(); if (!ad.met[key]) { ad.met[key] = 1; trip.met.push(key); if(grant)xp('met',key); } }
     const gateOpen = () => (advData().wins.mokodon || 0) > 0;
 
     A.setLite = function (v) {
@@ -1026,7 +1039,7 @@
       const D = m.def;
       if (m.parts) { monLayer.remove(m.parts.root); if (m.parts.kit) m.parts.kit.dispose(); if(m.parts.release)m.parts.release(); }
       // 画面に入るまで座標と行動だけで管理する。遠い広場の子は初回に作らない。
-      m.parts = g.Woodland ? (m.home?{waiting:true,root:new T.Group(),dizzy:[]}:g.Woodland.make(T,m.kind,D,lite)) : D.big ? bigParts(T, D) : D.model ? smallParts(T, D) : D.build(T); m.stand = !g.Woodland && !!D.model && !D.proto; m.shrink = 1; if (D.scale) m.parts.root.scale.setScalar(D.scale); monLayer.add(m.parts.root);
+      m.parts = D.beast ? {waiting:true,root:new T.Group(),dizzy:[]} : g.Woodland ? (m.home?{waiting:true,root:new T.Group(),dizzy:[]}:g.Woodland.make(T,m.kind,D,lite)) : D.big ? bigParts(T, D) : D.model ? smallParts(T, D) : D.build(T); m.stand = !g.Woodland && !!D.model && !D.proto; m.shrink = 1; if (D.scale) m.parts.root.scale.setScalar(D.scale); monLayer.add(m.parts.root);
       // 目が絵に描かれたモデルにも、怒った時だけ桃色のほっぺを重ねる。
       if(!m.parts.cheeks&&m.parts.dizzy.length){
         const pp=m.parts;
@@ -1126,25 +1139,27 @@
       const base = spec.src.replace(/[^/]*$/, '');
       fetch(spec.src).then(r => { if (r.ok === false) throw new Error('no model'); return /\.json$/i.test(spec.src) ? r.json().then(m => g.DinoModel.toGLB(m)) : r.arrayBuffer(); })
         .then(buf => new Promise((ok, ng) => new T.GLTFLoader().parse(buf, base, ok, ng)))
-        .then(gl => { D.proto = gl.scene || gl.scenes[0]; if (spec.anim) D.anims = gl.animations || []; if (g.Otomo && g.Otomo.protos) g.Otomo.protos[k] = D.proto; mons.forEach(m => { if (m.kind === k && m.stand && alive(m) && !m.aggro) { const x = m.pos.x, z = m.pos.z; spawnMon(m); m.pos.set(x, 0, z); m.parts.root.position.set(x, 0, z); } }); openArenas(); })
+        .then(gl => { D.proto = gl.scene || gl.scenes[0]; if (spec.anim) D.anims = gl.animations || []; mons.forEach(m => { if (m.kind === k && m.stand && alive(m) && !m.aggro) { const x = m.pos.x, z = m.pos.z; spawnMon(m); m.pos.set(x, 0, z); m.parts.root.position.set(x, 0, z); } }); openArenas(); })
         .catch(() => { D.proto = null; });
     }
     // はじめに よむのは おうちに いる おともの子の ぶんだけ。森の あいては ちかづいてから よむ(はじめが かるくなる)
-    try { const os = g.Otomo && X.s().otomo; if (os && os.fr) Object.keys(os.fr).forEach(k => { const od = g.Otomo.DEFS[k]; if (od && MONS[od.mon] && MONS[od.mon].model) loadModel(od.mon); }); } catch (e) { /* よめなくても かりの すがたで あそべる */ }
+    function loadBeastNear(x,z) {
+      const ids=[];
+      for(const m of mons)if(m.def.beast&&Math.hypot(x-m.hx,z-m.hz)<22)ids.push(m.def.beastId);
+      if(ids.length)g.ForestBeasts?.load(T,ids);
+    }
     let nearT = 0;
     function loadNear(px, pz, rad) {
       if(g.Woodland)return;
       mons.forEach(m => { if (MONS[m.kind] && MONS[m.kind].model && MONS[m.kind].proto === undefined && m.pos && Math.hypot(m.pos.x - px, m.pos.z - pz) < rad) loadModel(m.kind); });
       ARENAS.forEach(a => { const D = MONS[a.arena]; if (D && D.model && D.proto === undefined && Math.hypot(a.x - px, a.z - pz) < rad + a.r) loadModel(a.arena); });
     }
-    // ちびもこ・モコドンは コードの 形。なかまに なった時の すがたにも つかう
-    if (g.Otomo && g.Otomo.protos) ['chibimoko', 'mokodon'].forEach(k => { g.Otomo.protos[k] = MONS[k].build(T).root; });
     // ひろばが ひらくか: まえの ボスに かった + モデルが ある(ためし版は かりの すがたでも よい)
     function openArenas() {
       const ad = advData();
       ARENAS.forEach(a => {
         const D = MONS[a.arena];
-        a.closed = !((ad.wins[D.after] || 0) > 0 && (g.Woodland || D.proto || kitOk(D) || C.trial));
+        a.closed = !((ad.wins[D.after] || 0) > 0 && (D.beast || g.Woodland || D.proto || kitOk(D) || C.trial));
         const r = world.roots[a.id]; if (!r) return;
         if (!A.active) { r.visible = a.closed; r.scale.y = 1; }   // ぼうけんの はじめ
         else if (a.closed) { r.visible = true; r.scale.y = 1; }   // ぼうけん中に ひらいた時は update で ちぢんで きえる
@@ -1170,7 +1185,7 @@
       spawn(kind, opt) {   // 自分の まえに よぶ(帰ると いなくなる)。opt.strong で つよい すがた
         if (!A.active || !MONS[kind]) return;
         const p = me.root.position, y = me.root.rotation.y, x = p.x + Math.sin(y) * 4, z = p.z + Math.cos(y) * 4;
-        const m = newMon(kind, areaAt(x, z), x, z, mons.length); m.temp = true; if (opt && opt.strong && m.def.boss) { m.strong = true; m.hp = m.max = m.max * 1.5; } m.hx = x; m.hz = z; keepIn(m.pos, m.def.r, true); m.hx = m.pos.x; m.hz = m.pos.z; mons.push(m); wake(m);
+        const m = newMon(kind, areaAt(x, z), x, z, mons.length); m.temp = true; if (opt && opt.strong && m.def.boss) { m.strong = true; m.hp = m.max = m.max * 1.5; } m.hx = x; m.hz = z; keepIn(m.pos, m.def.r, true); m.hx = m.pos.x; m.hz = m.pos.z; mons.push(m); if(m.def.beastId)g.ForestBeasts?.load(T,[m.def.beastId]); wake(m);
       },
       clear() { mons.forEach(m => { if (alive(m)) { m.gone = true; m.parts.root.visible = false; m.shadow.visible = false; m.aggro = false; m.respawnAt = m.temp ? Infinity : Date.now() + 1000 * m.def.respawn[0]; setM(m, 'wander'); } }); A.target = null; },
       revive() { mons.forEach(m => { if (m.gone && !m.temp) spawnMon(m); }); },
@@ -1193,23 +1208,35 @@
       },
       label() { return {time: dbg.hour < 0 ? 'いま' : ['あさ', 'ひる', 'ゆうがた', 'よる'][dbg.hour], weather: dbg.weather < 0 ? 'おまかせ' : WEATHER[dbg.weather].name}; }
     };
-    const alive = (m) => m && !m.gone && !m.away && m.st !== 'down' && m.st !== 'friend';
+    const alive = (m) => m && (!m.def.beast||g.ForestBeasts?.ready(m.def.beastId||m.kind)) && !m.gone && !m.away && m.st !== 'down' && m.st !== 'friend';
     A.unlocked = () => true;
 
     // ---- おとも(森で 好きな食べものを あげると なかよくなる子 / なかまの子が ついてくる) ----
     const OT = g.Otomo;
     let wild = [], bud = null, feedWild=null;
+    function clearWild(){
+      for(const w of wild){monLayer.remove(w.B.root);w.B.release();}
+      wild=[];feedWild=null;
+    }
     function makeWild() {
-      wild.forEach(w => monLayer.remove(w.B.root)); wild = [];
+      clearWild();
       if (!OT) return;
-      const od = OT.data(X.s());
-      Object.keys(OT.DEFS).forEach(k => {
-        if ((od.fr[k] || 0) >= OT.NEED || OT.DEFS[k].mon) return;   // mon の 子は 森の あいてとして いる
-        const D = OT.DEFS[k], id = pick(D.areas), a = AREAS.find(q => q.id === id), [x, z] = spotIn(a, 1.5, []);
-        const B = OT.make(T, k); B.root.scale.setScalar(.8); B.root.position.set(x, 0, z); B.root.rotation.y = rng() * 6.28;
-        if (Look) { Look.toonify(T, B.root); if (!lite) Look.outline(T, B.root, {thick: .02}); }
-        monLayer.add(B.root); wild.push({k, B, cd: 0, hint: false, gone: false});
-      });
+      const od=OT.data(X.s());
+      const used=world.spots.map(sp=>[sp.x,sp.z]);
+      for(const m of mons)if(!m.away)used.push([m.hx,m.hz]);
+      for(const [k,D] of Object.entries(OT.DEFS)){
+        const count=od.fr[k]||0;
+        if(count>=OT.NEED)continue;
+        // The heart-marked young are peaceful; adult combatants retain their own
+        // encounter and win records. The first friend is always at the trailhead.
+        const area=AREAS.find(a=>a.id===D.areas[0]);
+        const [x,z]=k==='usagi'?[world.start.x-1.16,world.start.z-2.04]:spotIn(area,1.7,used);
+        used.push([x,z]);
+        const B=OT.make(T,k,false,{wild:true,count});
+        B.root.scale.setScalar(.94);B.root.position.set(x,0,z);
+        B.root.rotation.y=Math.atan2(world.start.x-x,world.start.z-z);B.root.visible=false;
+        monLayer.add(B.root);wild.push({k,B,cd:0,gone:false});
+      }
     }
     function startBuddy(welcome=false) {
       bud = null; if (!OT || !X.buddy) return;
@@ -1219,35 +1246,42 @@
       bud = {B, kind: od.with, helpT: 4, welcome:welcome?1.22:0}; cheerT = 0;
       if(welcome){
         const c=Math.cos(A.yaw),s=Math.sin(A.yaw);
-        B.root.position.set(p.x+1.12*c-.23*s,0,p.z-1.12*s-.23*c);
-        B.root.rotation.y=A.yaw-.23;B.hop();
+        B.root.position.set(p.x-.84*c-.43*s,0,p.z+.84*s-.43*c);
+        B.root.rotation.y=A.yaw+.23;B.hop();
       }
     }
     function wildStep(dt,t,p){
-      feedWild=null;
+      feedWild=null;let best=3.05;
       for(const w of wild){
         if(w.gone)continue;
         const r=w.B.root,dx=p.x-r.position.x,dz=p.z-r.position.z,d=Math.hypot(dx,dz);
-        r.visible=d<22;if(!r.visible)continue;
+        r.visible=d<14;if(!r.visible)continue;
         w.B.update(dt,t,false);w.cd-=dt;
         if(d<9&&!w.met){w.met=true;meet('otomo:'+w.k);}
         if(d<7){let dy=Math.atan2(dx,dz)-r.rotation.y;r.rotation.y+=Math.atan2(Math.sin(dy),Math.cos(dy))*Math.min(1,dt*4);}
-        if(d<2.65&&!ending&&downT<=0)feedWild=w;
+        if(d<best&&!ending&&downT<=0){feedWild=w;best=d;}
       }
     }
     // すきな食べ物は自動で消費しない。1回のタップで1つ渡す。
     function feedSmall(w){
       if(w.cd>0||w.gone||A.paused||!A.active||ending||P.hp<=0)return;
       const s=X.s(),D=OT.DEFS[w.k],od=OT.data(s);
-      if(!Care.use(s,D.likes)){X.say(X.itemName(D.likes)+'を さがそう');return;}
+      if((od.fr[w.k]||0)>=OT.NEED)return;
+      if(!Care.use(s,D.likes)){
+        const missing=X.itemName(D.likes);
+        const nearBush=w.k==='usagi'&&world.spots.some(sp=>sp.area==='camp'&&sp.k==='berry'&&sp.glow.visible);
+        X.say(nearBush?'みちの あかい きのみに ちかづこう':D.name+'は '+missing+'が すきだよ',2.7);
+        return;
+      }
       trip.used[D.likes]=(trip.used[D.likes]||0)+1;
       const n=od.fr[w.k]=(od.fr[w.k]||0)+1;
-      w.B.hop();w.cd=.68;X.hearts(2);Sound.happy();
+      w.B.progress(n);w.B.hop();w.cd=.46;X.hearts(2);Sound.happy();
       if(n>=OT.NEED){
         w.gone=true;if(od.with)effects.hop(w.B.root);else monLayer.remove(w.B.root);trip.otomo=w.k;feedWild=null;feedUi(null);
         if(!od.with){od.with=w.k;startBuddy(true);}
         effects.pop((od.with===w.k&&bud?bud.B.root:w.B.root).position,'friend',lite);
         memory('friend',D.name+'と ともだちに なったよ');
+        X.say(od.with===w.k?'いっしょに いこう！':'おうちで あそぼうね！',1.8);
         X.banner(D.name+'が なかまに なった！',2.45);
       }else X.say('なかよし '+n+'/'+OT.NEED,1.25);
       X.save();
@@ -1262,7 +1296,7 @@
         if(b.warned)b.warned=Math.max(0,b.warned-dt);
       }
       if(b.kind==='kinoko'&&P.hp>0&&P.hp<=Math.ceil(P.max/2)&&!trip.cured){
-        P.hp++;trip.cured=true;b.B.hop();X.hearts(2);X.plus('きのこの おくすり ♥ +1');ui(true);
+        P.hp++;trip.cured=true;b.B.hop();X.hearts(2);X.plus('はねの おくすり ♥ +1');ui(true);
       }
       if(!trip.found&&b.timer>=5){
         const want={usagi:'flower',risu:'berry',drop:'stone',mokodon:'donguri'}[b.kind];
@@ -1289,26 +1323,26 @@
       if(bud.welcome>0){
         bud.welcome-=dt;
         const c=Math.cos(A.yaw),s=Math.sin(A.yaw);
-        want.set(p.x+1.12*c-.23*s,0,p.z-1.12*s-.23*c);
+        want.set(p.x-.84*c-.43*s,0,p.z+.84*s-.43*c);
       }
       const dv = tmp2.copy(want).sub(r.position).setY(0), dd = dv.length(), moving = dd > .35;
       if (dd > 12) r.position.copy(want);
       else if (moving) { r.position.addScaledVector(dv.normalize(), Math.min(dd, (2.6 + dd * 1.8) * dt)); const fy = Math.atan2(dv.x, dv.z); let dy = fy - r.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); r.rotation.y += dy * Math.min(1, dt * 8); }
-      if(bud.welcome>0)r.rotation.y=A.yaw-.23;
+      if(bud.welcome>0)r.rotation.y=A.yaw+.23;
       r.position.y = 0; keepIn(r.position, .3, true);
       B.update(dt, t, moving);
       const D = OT.DEFS[bud.kind];
       if(P.hp>0&&!ending)fieldHelp(dt,p,bud);
       if (D.help === 'heal') {   // けがを している時だけ じかんが すすむ
         if (P.hp > 0 && P.hp < P.max) { bud.helpT -= dt; if (bud.helpT <= 0) { bud.helpT = 14; P.hp++; B.hop(); X.hearts(2); Sound.pop(); X.plus('ふわふわ〜 ハート +1', tmp2.set(r.position.x, 1.1, r.position.z).clone()); ui(true); } }
-      } else if (D.help === 'slow') {   // きのこのこ: ねばねばの こな
+      } else if (D.help === 'slow') {   // クチキバネ: ねばねばの こな
         bud.helpT -= dt;
         const tg = alive(A.target) && A.target.aggro ? A.target : null;
         if (bud.helpT <= 0 && tg && r.position.distanceTo(tg.pos) < 8) {
           bud.helpT = 9; B.hop(); tg.slowT = 4; X.sparks(6, tmp2.set(tg.pos.x, tg.def.cy + .4, tg.pos.z).clone()); Sound.tone(300, .25, 'triangle', .08, 200);
           X.plus('ねばねばの こな〜', tmp2.set(r.position.x, 1, r.position.z).clone());
         }
-      } else if (D.help === 'cheer') {   // ちびもこ: おうえんで こうげきが つよく なる
+      } else if (D.help === 'cheer') {   // ホロロク: おうえんで こうげきが つよく なる
         bud.helpT -= dt; cheerT = Math.max(0, cheerT - dt);
         const tg = alive(A.target) && A.target.aggro ? A.target : null;
         if (bud.helpT <= 0 && tg && r.position.distanceTo(tg.pos) < 10) {
@@ -1319,9 +1353,9 @@
         bud.helpT -= dt;
         const tg = alive(A.target) && A.target.aggro ? A.target : null;
         if (bud.helpT <= 0 && tg && r.position.distanceTo(tg.pos) < 9) {
-          const bump = D.help === 'bump';   // モコドン: つのの たまで ドーン(おそいけど つよい)
+          const bump = D.help === 'bump';   // マルノコガイ: からの たまで ドーン(おそいけど つよい)
           bud.helpT = bump ? 8 : 3.2; B.hop(); Sound.tone(bump ? 300 : 900, .12, 'sine', .08, bump ? 500 : 1400);
-          const bc = D.help === 'acorn' ? '#a8693a' : bump ? '#f6dcb6' : '#7fd3f7';   // どんぐり / つのの たま / 水の たま
+          const bc = D.help === 'acorn' ? '#a8693a' : bump ? '#f6dcb6' : '#7fd3f7';   // どんぐり / からの たま / 水の たま
           const m = new T.Mesh(new T.SphereGeometry(bump ? .24 : D.help === 'acorn' ? .13 : .14, 12, 8), new T.MeshStandardMaterial({color: bc, emissive: bc, emissiveIntensity: D.help === 'shot' ? .6 : .25, roughness: .3}));
           m.position.set(r.position.x, .7, r.position.z); scene.add(m);
           const v = tmp.set(tg.pos.x, tg.y + tg.def.cy, tg.pos.z).sub(m.position).normalize().multiplyScalar(bump ? 9 : 11).clone();
@@ -1330,7 +1364,7 @@
         }
       }
     }
-    A.otomo = () => ({wild: wild.map(w => ({k: w.k, gone: w.gone, pos: [+w.B.root.position.x.toFixed(1), +w.B.root.position.z.toFixed(1)]})), with: bud && bud.kind});
+    A.otomo = () => ({wild: wild.map(w => ({k:w.k,gone:w.gone,glb:!w.B.placeholder,pos:[+w.B.root.position.x.toFixed(1),+w.B.root.position.z.toFixed(1)]})),with:bud&&bud.kind,glb:!!bud&&!bud.B.placeholder});
 
     // ---- 行くたびに かわるもの ----
     let rng = Math.random;
@@ -1366,10 +1400,10 @@
       // ちびもこ と めずらしい子
       mons.forEach(m => {
         if (m.temp) return;
-        if (m.kind === 'chibimoko') { const id = pick(CHIBI_POOL), a = AREAS.find(q => q.id === id); const [x, z] = spotIn(a, 2, used); m.home = a; m.hx = x; m.hz = z; }
+        
         if (m.def.rare) {
           m.away = rng() > (fast() ? .55 : .3);
-          const id = pick(['hana', 'lake', 'hill', 'spring', 'river']), a = AREAS.find(q => q.id === id); const [x, z] = spotIn(a, 2, used); m.home = a; m.hx = x; m.hz = z;
+          const id = R.entries[m.kind]?.positions[0][0]||'windmeadow', a = AREAS.find(q => q.id === id); const [x, z] = spotIn(a, 2, used); m.home = a; m.hx = x; m.hz = z;
           m.parts.root.visible = !m.away && !m.gone; m.shadow.visible = m.parts.root.visible; m.seen = false;
         }
       });
@@ -1437,6 +1471,7 @@
     A.sky = () => ({phase: sky ? sky.name : null, weather: weather.name});
 
     A.enter = function (role) {
+      loadBeastNear(0,32);
       linkHearts=perfectT=counterT=hitCd=0;cueM=null;routeMark=null;renderRouteMark();
       roleId = hasRole(role) ? role : 'power'; const ad = advData(); ad.role = roleId;
       ad.seen = ad.seen || {}; ad.chests = ad.chests || {}; ad.seen.camp = 1;
@@ -1451,7 +1486,7 @@
       saveLook(); applySky();
       if (Look && !lite) lineUndo = Look.outline(T, me.root, {thick: .022});
       me.root.position.set(world.start.x, 0, world.start.z); me.root.rotation.y = Math.PI; me.setState('idle');
-      const G = gear(); P = {hp: 5 + G.hp, max: 5 + G.hp, spd: G.spd, inv: 0, atk: null, queue: false, dodge: null, dodgeCd: 0, kb: new T.Vector3(), skillCd: 0, god: false, guardT: 0};
+      const G = gear(), totalHp=5+G.hp+level().hp; P = {hp: totalHp, max: totalHp, spd: G.spd, inv: 0, atk: null, queue: false, dodge: null, dodgeCd: 0, kb: new T.Vector3(), skillCd: 0, god: false, guardT: 0};
       trip = {items: {}, wins: [], firstWins: [], newPlaces: [], chests: 0, rare: false, weather: weather.name, met: [], used: {}, omaUsed: false, hunts: [], broke: [], strong: []}; area = null; downT = 0;
       const bk = G.on['ぶき']; W.grp.scale.setScalar((knows('ring') ? 1.25 : 1) * (1 + (bk ? +bk.slice(-1) : 0) * .06));   // いい ぶきほど すこし おおきい
       shield.visible = false; bigRing.visible = false; ringT = -1;
@@ -1470,7 +1505,7 @@
       if(bud&&trip.newPlaces.length+trip.wins.length+Object.keys(trip.items).length>0 && g.Journal) {
         try { g.Journal.bond(X.s(),bud.kind); } catch (e) { console.warn('おともの きろく', e); }
       }
-      effects.clear();grove.root.visible=false;feedWild=null;feedM=null;feedUi(null);
+      effects.clear();grove.root.visible=false;clearWild();feedM=null;feedUi(null);
       bud = null;
       if($('forestCue'))$('forestCue').hidden=true;cueM=null;routeMark=null;renderRouteMark();
       A.active = false; A.paused = false; A.holdAtk = false; world.group.visible = false; monLayer.visible = false; W.grp.visible = false;
@@ -1483,7 +1518,7 @@
     };
     A.state = () => {
       const t = A.target;
-      return {pPos: [me.root.position.x, me.root.position.z], yaw: A.yaw, pHp: P.hp, pMax: P.max, lock: A.lock, role: roleId, style: styleId, skillCd: P.skillCd, guardT: P.guardT, met: trip.met.slice(), used: Object.assign({}, trip.used), omaUsed: trip.omaUsed, waza: WAZA.filter(w => knows(w.id)).map(w => w.id),
+      return {pPos: [me.root.position.x, me.root.position.z], yaw: A.yaw, pHp: P.hp, pMax: P.max, level:level(),basePower:power(),counter:counterT, lock: A.lock, role: roleId, style: styleId, skillCd: P.skillCd, guardT: P.guardT, met: trip.met.slice(), used: Object.assign({}, trip.used), omaUsed: trip.omaUsed, waza: WAZA.filter(w => knows(w.id)).map(w => w.id),
         area: area && area.id, routeMark: routeMark?.id || null, gateOpen: gateOpen(), items: trip.items, wins: trip.wins.slice(), newPlaces: trip.newPlaces.slice(), chests: trip.chests, rare: trip.rare,
         bigs: ARENAS.map(a => ({id: a.arena, open: !a.closed, stand: !g.Woodland && !MONS[a.arena].proto && !kitOk(MONS[a.arena])})),
         gear: gear(), hunt: Care.hunt ? Care.hunt(X.s()) : null, strongs: mons.filter(q => q.strong).map(q => q.kind),
@@ -1541,7 +1576,7 @@
       const k=bud.kind,p=me.root.position;
       effects.pop(bud.B.root.position,'friend',lite);effects.pop(p,'friend',lite);
       const target=nearest(12,m=>m.aggro&&m.st!=='weary');
-      const labels={kinoko:'きのこヒール',usagi:'おはなの いやし',sheep:'もこもこバリア',chibimoko:'ゆうきの まもり',ookami:'とおぼえ',drop:'みずの わっか',risu:'どんぐりシャワー',mokodon:'つのアタック'};
+      const labels={kinoko:'はねの いやし',usagi:'おはなの いやし',sheep:'わたげバリア',chibimoko:'ゆうきの まもり',ookami:'ひかりの わな',drop:'みずの わっか',risu:'どんぐりシャワー',mokodon:'からアタック'};
       if(k==='kinoko'||k==='usagi'){P.hp=Math.min(P.max,P.hp+2);effects.pop(p,'heal',lite);ui(true)}
       else if(k==='sheep'||k==='chibimoko'||!target)P.guardT+=3;
       else if(k==='ookami'||k==='drop'){
@@ -1630,7 +1665,7 @@
     A.toggleLock = function () { A.lock = !A.lock; ui(); };
     A.camDrag = function (dx, dy) { A.yaw -= dx * .008; A.pitch = Math.max(.12, Math.min(1.05, A.pitch + dy * .005)); if (A.lock && Math.abs(dx) > 3) { A.lock = false; ui(); } };
     A.leave = function () { if (A.active && !ending) goHomeNow(); };
-    function goHomeNow() { ending = true; A.holdAtk = false; X.onExit({items: trip.items, wins: trip.wins, firstWins: trip.firstWins, newPlaces: trip.newPlaces.map(id => AREAS.find(a => a.id === id).name), chests: trip.chests, rare: trip.rare, otomo: trip.otomo || null, kiraJoin: !!trip.kiraJoin, opened: !!trip.opened, met: trip.met.slice(), used: Object.assign({}, trip.used), hunts: trip.hunts.slice(), broke: trip.broke.slice(), strong: trip.strong.slice(), ran: !Object.keys(trip.items).length && !trip.wins.length && !trip.newPlaces.length && !trip.otomo}); }
+    function goHomeNow() { ending = true; A.holdAtk = false; X.onExit({items: trip.items, wins: trip.wins, firstWins: trip.firstWins, newPlaces: trip.newPlaces.map(id => AREAS.find(a => a.id === id).name), chests: trip.chests, rare: trip.rare, otomo: trip.otomo || null, kiraJoin: !!trip.kiraJoin, opened: !!trip.opened, met: trip.met.slice(), used: Object.assign({}, trip.used), hunts: trip.hunts.slice(), broke: trip.broke.slice(), strong: trip.strong.slice(), xp:trip.xp||0, ran: !Object.keys(trip.items).length && !trip.wins.length && !trip.newPlaces.length && !trip.otomo && !trip.xp}); }
 
     function moveDir() {
       const ix = A.input.x, iy = A.input.y, f = new T.Vector3(-Math.sin(A.yaw), 0, -Math.cos(A.yaw)), r = new T.Vector3(Math.cos(A.yaw), 0, -Math.sin(A.yaw));
@@ -1652,7 +1687,7 @@
 
     function hurtPlayer(from, kb) {
       if(P.dodge&&!P.dodge.perfect&&P.dodge.t<.29&&P.inv<=0&&!ending&&P.hp>0){
-        P.dodge.perfect=true;perfectT=.28;counterT=2;charge();
+        P.dodge.perfect=true;perfectT=.28;counterT=level().counter?2.5:0;charge();
         effects.pop(me.root.position,'guard',lite);X.plus('ぴったり！',me.root.position.clone().setY(1.6));Sound.pick();
         g.Net?.recordAction?.('dodge',1);
       }
@@ -1681,7 +1716,7 @@
       if (!alive(m)) return;
       wake(m);
       if(hitCd<=0){charge();hitCd=.32}
-      if(counterT>0){counterT=0;dmg*=1.5;effects.pop(m.pos,'weak',lite)}
+      if(counterT>0&&level().counter){counterT=0;dmg*=1.55;effects.pop(m.pos,'weak',lite);X.plus('はんげき！',m.pos.clone().setY(m.def.cy+1));}
       dmg *= m.slowT > 0 ? 1.3 : 1;
       if (m.st === 'tired' || m.st === 'dizzy') dmg *= 1.5;
       const hard = m.st === 'shell' || m.st === 'windshell';   // かたくなっている
@@ -1742,9 +1777,12 @@
       feedM=near;
       if(!near&&feedWild){
         const D=OT.DEFS[feedWild.k],n=OT.data(X.s()).fr[feedWild.k]||0;
-        const b=$('feedBtn'),txt=X.itemName(D.likes)+'を あげる '+n+'/'+OT.NEED;
-        if(feedLbl!==txt){feedLbl=txt;b.textContent=txt;}
-        b.classList.toggle('none',!(X.s().bag[D.likes]>0));b.hidden=false;
+        const b=$('feedBtn'),has=X.s().bag[D.likes]>0;
+        const title=D.name+' '+n+'/'+OT.NEED;
+        const action=X.itemName(D.likes)+(has?'を あげる':'が すき！');
+        const txt=title+' '+action;
+        if(feedLbl!==txt){feedLbl=txt;b.replaceChildren(title,document.createElement('br'),action);}
+        b.classList.toggle('none',!has);b.hidden=false;
       }else feedUi(near);
     }
     A.feed = () => {
@@ -1798,12 +1836,12 @@
     function defeated(m) {
       const s = X.s(), give = (k, n) => { for (let i = 0; i < n; i++) { Care.take(s, k); spawnDrop(m, k, i); } trip.items[k] = (trip.items[k] || 0) + n; };
       m.def.drops.forEach(([k, n, p]) => { if (p == null || Math.random() < p + .15 * s.stage) give(k, n); });
-      const ad = advData(); ad.wins[m.kind] = (ad.wins[m.kind] || 0) + 1; meet(m.kind);
+      const ad = advData(); ad.wins[m.kind] = (ad.wins[m.kind] || 0) + 1; meet(m.kind,!m.temp&&!m.owner); if(!m.temp&&!m.owner)xp('win',m.kind);
       if(m.def.boss||m.kind==='mokodon')memory('boss',m.def.name+'に かったよ！');
       if (m.kira) give('goldleaf', 2);
       if (m.strong) { ad.strong = ad.strong || {}; ad.strong[m.kind] = (ad.strong[m.kind] || 0) + 1; trip.strong.push(m.kind); if (m.def.mat) give(m.def.mat, 2); give('rainbow', 1); }
       trip.wins.push(m.kind); Care.ev(s, 'win:' + m.kind);
-      if (Care.huntCheck) { const H = Care.huntCheck(s); if (H) { trip.hunts.push(H.id); setTimeout(() => { X.banner('かりの いらい クリア！ ' + '★'.repeat(H.star) + ' ' + H.text, 3.5); Sound.grow(); }, 1200); } }
+      if (Care.huntCheck) { const H = Care.huntCheck(s); if (H) { trip.hunts.push(H.id); xp('hunt',H.id); setTimeout(() => { X.banner('かりの いらい クリア！ ' + '★'.repeat(H.star) + ' ' + H.text, 3.5); Sound.grow(); }, 1200); } }
       if (ad.wins[m.kind] === 1) trip.firstWins.push(m.kind);
       m.respawnAt = m.temp ? Infinity : Date.now() + 1000 * m.def.respawn[fast() ? 0 : 1];
       if (m.kind !== 'chibimoko') { X.say('やったー！', 2); me.doAct('happy'); Sound.grow(); }
@@ -1822,7 +1860,7 @@
 
     A.update = function (dt) {
       if (!A.active || A.paused) return;
-      hitCd-=dt;counterT-=dt;if(perfectT>0){perfectT-=dt;dt*=.47}
+      hitCd-=dt;counterT-=dt;const ct=$('advCounter');if(ct)ct.hidden=!(counterT>0);if(perfectT>0){perfectT-=dt;dt*=.47}
       pollPad(); keysToInput();
       if (A.holdAtk) A.attack();
       const p = me.root.position, sz = size(), now = Date.now();
@@ -1882,6 +1920,7 @@
         const first = !area, ad0 = advData(); area = ar;
         if (!ad0.seen[ar.id] && !ar.side) { ad0.seen[ar.id] = 1; trip.newPlaces.push(ar.id); X.firstVisit(); Sound.catch_(); if (me.boing) me.boing(3); }
         else if (!first) X.banner(ar.name, 1.8);
+        if(BEAST_GUIDE[ar.id]&&!trip.met.some(k=>MONS[k]?.name===BEAST_GUIDE[ar.id])) X.banner(BEAST_GUIDE[ar.id]+'の けはい…',2.1);
         if (routeMark === ar) { routeMark = null; renderRouteMark(); }
         hud();if(ar.id==='field')memory('walk');
       }
@@ -1913,8 +1952,10 @@
       if (gateOpen() && world.gate.visible) { world.gate.scale.y = Math.max(0, world.gate.scale.y - dt); if (world.gate.scale.y <= 0) world.gate.visible = false; }
 
       // ---- モンスター ----
+      if((A._beastNearT=(A._beastNearT||0)-dt)<=0){loadBeastNear(p.x,p.z);A._beastNearT=.55;}
       for (const m of mons) {
         if (m.away) continue;
+        if(m.def.beast&&!g.ForestBeasts?.ready(m.def.beastId||m.kind)){m.parts.root.visible=m.shadow.visible=false;continue;}
         if (m.gone) { if (now >= m.respawnAt && Math.hypot(p.x - m.hx, p.z - m.hz) > 16) spawnMon(m); continue; }
         const far = !m.aggro && Math.hypot(p.x - m.pos.x, p.z - m.pos.z) > 50;   // とおくの子は 止めて かくす(タブレットに やさしく)
         if (far !== !!m.far) { m.far = far; m.parts.root.visible = !far; m.shadow.visible = !far; }
@@ -1923,9 +1964,9 @@
         if(world.book && world.book.ready){
           const inSight=m.aggro || Math.hypot(p.x-m.pos.x,p.z-m.pos.z)<28;
           m.parts.root.visible=m.shadow.visible=inSight;
-        }
-        if (alive(m) && !m.metOk && Math.hypot(p.x - m.pos.x, p.z - m.pos.z) < 12) { m.metOk = true; meet(m.kind); }
-        if (m.def.rare && !m.seen && Math.hypot(p.x - m.pos.x, p.z - m.pos.z) < 13) { m.seen = true; trip.rare = true; memory('rare'); X.banner('めずらしい キラもこ！', 2.4); Sound.catch_(); }
+        } else if(m.def.beast) {m.parts.root.visible=m.shadow.visible=true;}
+        if (alive(m) && !m.metOk && Math.hypot(p.x - m.pos.x, p.z - m.pos.z) < 12) { m.metOk = true; meet(m.kind,!m.temp&&!m.owner); }
+        if (m.def.rare && !m.seen && Math.hypot(p.x - m.pos.x, p.z - m.pos.z) < 13) { m.seen = true; trip.rare = true; memory('rare'); X.banner('めずらしい '+m.def.name+'！', 2.4); Sound.catch_(); }
         if (m.slowT > 0) m.slowT -= dt;
         monsterStep(m, dt * (m.slowT > 0 ? .5 : 1), p);
       }
@@ -2123,7 +2164,7 @@
     // かさならない。小さい子は おしかえし、大きい子(big)は じぶんが よける。とんでいる時は しない
     function sepStep(p, sz) {
       const pr = .35 * sz, near = [];
-      for (const m of mons) { if (m.gone || m.away || m.far || m.y > .5) continue; if (Math.abs(p.x - m.pos.x) > 6 || Math.abs(p.z - m.pos.z) > 6) continue; near.push(m); }
+      for (const m of mons) { if (m.gone || m.away || m.far || m.y > .5 || (m.def.beast&&!g.ForestBeasts?.ready(m.def.beastId||m.kind))) continue; if (Math.abs(p.x - m.pos.x) > 6 || Math.abs(p.z - m.pos.z) > 6) continue; near.push(m); }
       for (const m of near) {
         const dx = m.pos.x - p.x, dz = m.pos.z - p.z, d = Math.hypot(dx, dz), mm = m.def.r * (m.st === 'down' ? .8 : 1) + pr;
         if (d >= mm) continue;
@@ -2199,7 +2240,11 @@
           break;
         case 'windcharge':
           if (m.t < .7) look(8); angry = true; shake = Math.sin(m.t * 40) * .04; lean = -.15;
-          if (m.t < dt * 1.5) { say(m, '！', 1); Sound.no(); }
+          if (m.t < dt * 1.5) {
+            say(m,R.places[D.beastId]||'！',1.3);Sound.no();
+            if(m.kind==='mugitsuno')effects.pop(m.pos,'step',lite,.86,m.yaw);
+          }
+          if(m.kind==='mugitsuno')lean=.21*Math.min(1,m.t*2.05);
           m.dir.set(Math.sin(m.yaw), 0, Math.cos(m.yaw));
           m.lane.scale.set(2.2, 11, 1); m.lane.position.set(0, .02, 5.5); m.laneG.visible = true; m.laneG.position.copy(m.pos).setY(0); m.laneG.rotation.y = m.yaw; blink(m.lane);
           if (m.t > 1.15 / Math.sqrt(hard)) setM(m, 'charge');
@@ -2208,8 +2253,26 @@
           lean = .25; walk = 2;
           m.pos.addScaledVector(m.dir, 8.5 * hard * dt);
           if (dist < D.r + .3) hurtPlayer(m.pos, 1);
-          const wall = keepIn(m.pos, D.r, true);
+          const wall = keepIn(m.pos, D.r, true, D.big);
           if (wall || m.t > 1.3) { setM(m, wall ? 'dizzy' : 'idle'); if (wall) { if(m.kind==='mokodon'){m.t=-1;charge();effects.pop(m.pos,'weak',lite)} say(m, 'ふらふら', 1.6); Sound.kick(); X.shake(); } }
+          break;
+        }
+        case 'windlunge':
+          if(m.t<.58)look(6);
+          crouch=Math.min(1,m.t*2.7);lean=.19*crouch;
+          if(m.t<dt*1.5){say(m,'しぶきが あがる！',1.4);Sound.splash();}
+          m.dir.set(Math.sin(m.yaw),0,Math.cos(m.yaw));
+          m.lane.scale.set(1.8,5.2,1);m.lane.position.set(0,.025,2.6);m.laneG.visible=true;
+          m.laneG.position.copy(m.pos).setY(0);m.laneG.rotation.y=m.yaw;blink(m.lane);
+          if(m.t>1.03){setM(m,'lunge');Sound.splash();effects.pop(m.pos,'slow',lite,.47);}
+          break;
+        case 'lunge': {
+          walk=2;lean=-.075;
+          m.pos.addScaledVector(m.dir,8.15*dt);
+          m.y=Math.max(0,.5*Math.sin(Math.PI*m.t/.57));
+          const wall=keepIn(m.pos,D.r,true,D.big);
+          if(Math.hypot(p.x-m.pos.x,p.z-m.pos.z)<D.r+.38)hurtPlayer(m.pos,1);
+          if(m.t>.57||wall){m.y=0;setM(m,'land');}
           break;
         }
         case 'windjump':
@@ -2253,9 +2316,12 @@
         case 'throw': arms = Math.max(0, 1 - m.t * 2); if (m.t > 1.3) setM(m, 'idle'); break;
         case 'windspin':
           look(6); crouch = Math.min(1, m.t * 1.6); arms = .6; angry = true;
-          if (m.t < dt * 1.5) say(m, '！', 1);
+          if (m.t < dt * 1.5) {
+            say(m,D.beastId==='yorunui'?'しっぽが ひかった！':'！',1.3);
+            if(D.beastId==='yorunui')effects.pop(m.pos,'boss',lite,.4);
+          }
           m.ring.visible = true; m.ring.scale.setScalar(D.spinR); m.ring.position.set(m.pos.x, .02, m.pos.z); blink(m.ring);
-          if (m.t > .9 / Math.sqrt(hard)) setM(m, 'spin');
+          if (m.t > (D.beastId==='yorunui'?1.2:.9) / Math.sqrt(hard)) setM(m, 'spin');
           break;
         case 'spin':
           m.spin += dt * 16; arms = 1;
@@ -2316,9 +2382,15 @@
           }
           break;
       }
-      if (m.st !== 'down' && m.st !== 'charge') keepIn(m.pos, D.r, true, D.big);
+      if (m.st !== 'down' && m.st !== 'charge' && m.st !== 'lunge') keepIn(m.pos, D.r, true, D.big);
       // 見た目
-      if(g.Woodland){
+      if(D.beast){
+        if(!m.parts.root.visible)return;
+        if(m.parts.waiting){
+          const part=g.ForestBeasts?.make(T,D.beastId||m.kind,D);if(!part){m.shadow.visible=false;return;}
+          monLayer.remove(m.parts.root);m.parts=part;monLayer.add(part.root);
+        }
+      } else if(g.Woodland){
         if(!m.parts.root.visible)return;
         // 遠い子は軽い形。境界を行き来しても何度も切り替わらないようにする。
         const low=lite||(!m.aggro&&dist>(m.parts.low?13:17));
@@ -2344,6 +2416,12 @@
         const want = m.st === 'down' ? 'death' : /throw|stomp/.test(m.st) ? 'cast_fireball' : walk || m.st === 'charge' ? 'fly_forward' : 'hover_idle';
         if (mo.kitAnim !== want) { mo.kitAnim = want; mo.kit.setAnimation(want); }
         mo.kit.update(dt);
+      }
+      if(mo.beast){
+        const clip=m.st==='friend'?'cheer':m.st==='down'?'down':/^wind|intro/.test(m.st)?'guard':walk?'walk':'idle';
+        mo.pose(clip,dt*(walk>1?1.68:1));
+        if(!m.y&&!D.fly)mo.body.position.y*=.26;
+        mo.feedback(clip,Math.min(1,m.hitFlash/.13),m.slowT>0,t);
       }
       if (mo.kinokoGLB) {
         const clip=m.st==='friend'?'cheer':m.aggro&&!walk?'guard':walk?'walk':'idle';
@@ -2398,8 +2476,7 @@
     }
 
     // ---- 画面(ハート・ねらっている相手・ちず・ボタン・スティック) ----
-    let lastHearts = -1, lastTarget = null;
-    const HEART = (on) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" fill="' + (on ? '#ff6f91' : 'rgba(255,255,255,.45)') + '"/></svg>';
+    let lastVitals='', lastTarget=null;
     function hpUi() {
       const t = alive(A.target) ? A.target : null, box = $('advMon');
       if (t !== lastTarget) { lastTarget = t; box.hidden = !t; if (box.classList) box.classList.toggle('big', !!(t && t.def.big)); if (t) $('advMonName').textContent = (t.strong ? 'つよい ' : t.kira ? 'キラ' : '') + t.def.name + (t.stand && t.def.big ? '（かりの すがた）' : t.def.boss ? '（' + t.def.sub + '）' : ''); }
@@ -2419,7 +2496,14 @@
     }
     function ui(force) {
       if (!P) return;
-      if (force || lastHearts !== P.hp) { lastHearts = P.hp; let h = ''; for (let i = 0; i < P.max; i++) h += HEART(i < P.hp); $('advHearts').innerHTML = h; $('advHearts').setAttribute('aria-label', 'のこり ハート ' + P.hp); }
+      const lv=level(), hp=Math.max(0,P.hp), vitals=[hp,P.max,lv.xp].join('/');
+      if(force||lastVitals!==vitals){
+        lastVitals=vitals;$('advLv').textContent='Lv.'+lv.lv;$('advHpValue').textContent=hp+' / '+P.max;
+        const hpBar=$('advHpTrack'),xpBar=$('advXpTrack');
+        hpBar.querySelector('i').style.width=100*hp/P.max+'%';hpBar.setAttribute('aria-valuemax',P.max);hpBar.setAttribute('aria-valuenow',hp);
+        hpBar.classList.toggle('is-low',hp*3<=P.max);
+        xpBar.querySelector('i').style.width=100*lv.progress/lv.max+'%';xpBar.setAttribute('aria-valuemax',lv.max);xpBar.setAttribute('aria-valuenow',lv.progress);
+      }
       $('lockBtn').setAttribute('aria-pressed', String(A.lock));
       $('skillLbl').textContent = ROLES[roleId].role; $('skillBtn').style.setProperty('--rc', ROLES[roleId].col);
       const ub = $('useBtn'), sv = X.s();
@@ -2454,7 +2538,7 @@
       const p=me.root.position,here=areaAt(p.x,p.z),name=here?.name||'もりの みち';
       $('mapNow').textContent='いまここ　'+name;
       $('mapInfo').textContent=all.filter(a=>seen[a.id]).length+' / '+all.length+' かしょ　'+weather.name;
-      $('mapAdvice').textContent=routeMark?'しるし：'+routeMark.name:'みちを はずれても あそべるよ。★ は たからばこ';
+      $('mapAdvice').textContent=routeMark?'しるし：'+routeMark.name:'✦ は あたらしい いきものの すみか';
       cv.setAttribute('aria-label','いまここ '+name+'。いった ばしょ '+all.filter(a=>seen[a.id]).map(a=>a.name).join('、'));
       const left=Math.min(...nodes.map(a=>a.x-a.r)),right=Math.max(62,...nodes.map(a=>a.x+a.r));
       const top=Math.min(...nodes.map(a=>a.z-a.r)),bottom=Math.max(...nodes.map(a=>a.z+a.r));
@@ -2580,7 +2664,7 @@
       if(routeBox){
         for(const id of ROUTE_MARKS){
           const here=AREAS.find(a=>a.id===id);
-          const b=document.createElement('button');b.type='button';b.dataset.mark=id;b.textContent=here.name;
+          const b=document.createElement('button');b.type='button';b.dataset.mark=id;b.textContent=here.name;if(BEAST_GUIDE[id]){b.classList.add('new-beast-stop');b.title=BEAST_GUIDE[id];}
           b.setAttribute('aria-pressed','false');
           b.addEventListener('click',e=>{e.stopPropagation();routeMark=area===here?null:here;renderRouteMark();Sound.pop();mapOpen(false)});
           routeBox.append(b);
@@ -2675,7 +2759,8 @@
       const wz = WAZA.filter(x => knows(x.id)).map(x => x.name), sv = X.s(), extra = [];
       if (sv.bag.dango || sv.bag.kindango) extra.push('おだんご ' + ((sv.bag.dango || 0) + (sv.bag.kindango || 0)));
       if (sv.bag.omamori) extra.push('おまもり ' + sv.bag.omamori);
-      $('pickStyle').textContent = 'たたかいかた: ' + ST.label + (w.kirikabu ? '　・キリカブンに かった ' + w.kirikabu : w.mokodon ? '　・おくのもりに いける' : '') + (wz.length ? '　・わざ: ' + wz.join('・') : '') + (extra.length ? '　・もっていく: ' + extra.join('・') : '') + (Object.keys(gear().on).length ? '　・そうび: ' + Object.values(gear().on).map(k => Care.ITEMS[k].name).join('・') : '');
+      $('pickStyle').textContent = 'たたかいかた: ' + ST.label + (w.kirikabu ? '　・'+MONS.kirikabu.name+'に かった ' + w.kirikabu : w.mokodon ? '　・おくのもりに いける' : '') + (wz.length ? '　・わざ: ' + wz.join('・') : '') + (extra.length ? '　・もっていく: ' + extra.join('・') : '') + (Object.keys(gear().on).length ? '　・そうび: ' + Object.values(gear().on).map(k => Care.ITEMS[k].name).join('・') : '');
+      X.showLevel($('pickLevel'));
       pickGo = () => { box.hidden = true; onGo(rSel); };
       pickNo = () => { box.hidden = true; if (onCancel) onCancel(); };
       draw(); box.hidden = false;

@@ -141,6 +141,18 @@
         grassColor=mix(grassColor,grassColor*vec3(1.48,1.14,.89)+vec3(.12,.061,0.),turf);
         vec3 base=mix(grassColor,dirt*vec3(.96,1.,1.06),path*(1.-.35*turf));
         base*=mix(tint,vec3(1.),path*.54);
+        if(span<100.){
+          // 風車の原っぱははちみつ色、池のまわりは青緑、撮影の小道はやわらかい花色。
+          float lawn=1.-smoothstep(2.5,10.,length(p-vec2(-6.,4.)));
+          float creek=1.-smoothstep(3.,8.5,length(p-vec2(9.,-4.)));
+          float flowerwalk=1.-smoothstep(1.,5.,length((p-vec2(-9.,-5.))*vec2(1.,.75)));
+          float gray=dot(base,vec3(.27,.60,.13));
+          vec3 meadowGrass=mix(base,vec3(gray*.80+.09,gray+ .055,gray*.61+.065),.39);
+          meadowGrass=mix(meadowGrass,meadowGrass*vec3(1.16,1.05,.91),lawn*.65);
+          meadowGrass=mix(meadowGrass,meadowGrass*vec3(.83,.99,1.18),creek*.65);
+          vec3 quietPath=mix(base,base*vec3(1.12,.95,1.05)+vec3(.024,0.,.015),flowerwalk*.53);
+          base=mix(meadowGrass,quietPath,path);
+        }
         // 風で動く木漏れ日
         // 雲の広場への通路を七色に。もとの道の中心線を使い通行範囲はそのまま。
         vec2 pathStart=vec2(-28.,30.8), delta=vec2(-8.5,5.2);

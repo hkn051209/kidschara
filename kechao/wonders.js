@@ -355,8 +355,9 @@ function woods(T,scene,camera) {
 function outing(T,F) {
   const K=kit(T,F.group),{mesh,box,orb,groupAt}=K;
   const mill=groupAt(-7.1,0,3.1);
-  mesh(new T.CylinderGeometry(.83,1.16,3.02,14),'#ffda99',0,1.5,0,mill);
-  mesh(new T.ConeGeometry(1.33,1.24,14),'#b75039',0,3.47,0,mill);
+  mill.rotation.y=.33;
+  mesh(new T.CylinderGeometry(.83,1.16,3.02,14),'#edd4a4',0,1.5,0,mill);
+  mesh(new T.ConeGeometry(1.33,1.24,14),'#6b8564',0,3.47,0,mill);
   box('#8e482c',0,.55,1.045,.63,1.13,.15,mill);
   for(const side of [-1,1]){
     orb('#723929',.69*side,1.3,.717,.197,.255,.083,mill).rotation.y=.73*side;
@@ -369,15 +370,51 @@ function outing(T,F) {
     const q=groupAt(0,0,0,rotor);q.rotation.z=j*Math.PI/2;
     box('#875029',0,.96,0,.095,1.98,.117,q);
     box('#ffefd2',.231,1.27,0,.4,1.38,.07,q);
-    box('#db8250',.23,1.79,.043,.404,.14,.02,q);
+    box('#d7a267',.23,1.79,.043,.404,.14,.02,q);
   }
   orb('#f9ad39',0,0,.08,.21,.21,.13,rotor);
   F.colliders.push({x:-7.1,z:3.1,r:1.1});
+  // 風車の軒下に、手紙の投函口と花。これらは風車の既存当たり判定内。
+  box('#a26143',.67,.64,.74,.35,.39,.33,mill);
+  box('#d88868',.67,.868,.79,.49,.087,.47,mill);
+  box('#754b36',.67,.75,.917,.22,.039,.019,mill);
+  box('#fff0c7',.67,.655,.916,.12,.073,.021,mill).rotation.z=.1;
+  const millFlowers=[];
+  for(let j=0;j<13;j++){
+    const a=-.88+j*.151,x=Math.sin(a)*.89,z=Math.cos(a)*.91;
+    millFlowers.push([j%3?'#809d62':'#537954',x,.115,z,.092,.129,.084]);
+    millFlowers.push([['#f6bf77','#f4dbab','#e7a0a8'][j%3],x,.239+(j%3)*.04,z,.058,.062,.059]);
+  }
+  bunch(T,mill,millFlowers);
+
   // 浅い小川と、どこからでも渡れる低い板橋。水面も地面のタップを遮らない。
-  const brook=groupAt(12,.021,-5);brook.rotation.y=-.19;
-  const water=box('#46bccc',1,.003,0,8,.032,1.39,brook);
-  water.material.transparent=true;water.material.opacity=.85;water.material.depthWrite=false;
-  const planks=groupAt(1.7,.02,0,brook);
+  const h=g.Field.BROOK;
+  const brook=groupAt(h.x,.021,h.z);brook.rotation.y=h.yaw;
+  const water=mesh(new T.PlaneGeometry(2*h.halfLength,2*h.halfWidth),'#5abbb1',h.mid,0,0,brook);
+  water.rotation.x=-Math.PI/2;water.userData.noLine=true;
+  water.material=new T.ShaderMaterial({
+    uniforms:T.UniformsUtils.merge([T.UniformsLib.fog,{time:{value:0}}]),fog:true,
+    vertexShader:`varying vec2 coord;varying vec2 worldXZ;
+      #include <fog_pars_vertex>
+      void main(){coord=uv;worldXZ=(modelMatrix*vec4(position,1.)).xz;
+      vec4 mvPosition=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;
+      #include <fog_vertex>
+      }`,
+    fragmentShader:`uniform float time;varying vec2 coord;varying vec2 worldXZ;
+      #include <fog_pars_fragment>
+      void main(){
+        if(length(worldXZ-vec2(9.,-5.))<2.98)discard;
+        float side=smoothstep(.59,1.,abs(coord.y-.5)*2.+sin(coord.x*52.)*.04);
+        float bend=sin(coord.x*38.-time*1.3+sin(coord.y*16.)*.94);
+        float wisps=smoothstep(.82,.99,sin(coord.y*86.+sin(coord.x*32.-time)*.8))*smoothstep(.5,.95,bend);
+        vec3 col=mix(vec3(.078,.37,.40),vec3(.34,.57,.43),side)+wisps*vec3(.16,.20,.18);
+        gl_FragColor=vec4(col,1.);
+        #include <tonemapping_fragment>
+        #include <encodings_fragment>
+        #include <fog_fragment>
+      }`
+  });
+  const planks=groupAt(h.bridgeX,.02,0,brook);
   for(let i=-3;i<=3;i++)box(i%2?'#bd713c':'#eab375',0,.027,i*.31,1.58,.072,.3,planks);
   for(const x of [-.81,.81]){
     for(const z of [-1,1])box('#96633b',x,.24,z,.115,.58,.115,planks);
@@ -398,14 +435,25 @@ function outing(T,F) {
   }
   bunch(T,F.group,pebbles);
   const fish=fins(T,K,0,0,F.group);
-  const gate=groupAt(-11.3,0,-8.9);gate.scale.y=1.38;
+  const gate=groupAt(-11.3,0,-8.9);gate.scale.y=1.58;
   mesh(new T.TorusGeometry(1.62,.16,7,24,Math.PI),'#805732',0,.12,0,gate);
   const arch=[];
   for(let j=0;j<26;j++){
     const a=Math.PI*j/25;arch.push([j%3?'#58934b':'#84c34d',Math.cos(a)*1.62,.17+Math.sin(a)*1.62,0,.27,.26,.23]);
     if(j%2)arch.push([j%4===1?'#fff1ad':'#ff93a4',Math.cos(a)*1.62,.15+Math.sin(a)*1.62,.23,.12,.12,.095]);
   }
+  // アーチの表と裏に花、てっぺんだけ淡いクリームのリボン。
+  for(let j=0;j<21;j++){
+    const a=Math.PI*j/20;
+    arch.push([['#efd4c8','#f2ba99','#fff1cf'][j%3],Math.cos(a)*1.58,.16+Math.sin(a)*1.61,-.19,.15,.122,.083]);
+    if(j%4===0)arch.push(['#fff1cf',Math.cos(a)*1.63,.17+Math.sin(a)*1.61,.29,.09,.078,.078]);
+  }
   bunch(T,gate,arch);
+  orb('#ffe8b3',0,1.71,.27,.105,.082,.052,gate);
+  const knot1=orb('#f9d397',-.17,1.74,.25,.143,.065,.038,gate);
+  const knot2=orb('#f9d397',.17,1.74,.25,.143,.065,.038,gate);
+  knot1.rotation.z=-.41;knot2.rotation.z=.41;
+
   // 小さな飛び石と花がアーチの先のたからばこまで続く。
   const trail=[],seeds=[];
   for(let i=0;i<19;i++){
@@ -429,7 +477,7 @@ function outing(T,F) {
     const near=Math.hypot(p.x+11.3,p.z+8.9)<1.7;
     if(near&&!seen)record('path');
     seen=near;
-    water.material.emissive.setRGB(.013,.03+.02*Math.cos(t),.066);
+    water.material.uniforms.time.value=t;
   };
 }
 function room(T,grp,win,pane,folds){

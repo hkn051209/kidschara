@@ -5,6 +5,67 @@
   const HOUSE = [0, 15];
   function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
+  const BROOK={x:12,z:-5,yaw:-.19,mid:1,halfLength:4,halfWidth:.695,bridgeX:1.7,bridgeHalf:.79};
+  function waterAt(x,z,r=.0,fixed=false){
+    if(Math.hypot(x-9,z+5)<3+r)return 'pond';
+    const dx=x-BROOK.x,dz=z-BROOK.z,c=Math.cos(BROOK.yaw),s=Math.sin(BROOK.yaw);
+    const u=dx*c-dz*s,v=dx*s+dz*c;
+    if(Math.abs(u-BROOK.mid)>BROOK.halfLength+r||Math.abs(v)>BROOK.halfWidth+r)return '';
+    if(Math.abs(u-BROOK.bridgeX)<=Math.max(.2,BROOK.bridgeHalf-r))return '';
+    if(fixed&&Math.abs(x-15.7)<=Math.max(.19,.64-r)&&z>=-5.42&&z<=-3.09)return '';
+    return 'brook';
+  }
+  function deckHeight(x,z,fixed){
+    const dx=x-BROOK.x,dz=z-BROOK.z,c=Math.cos(BROOK.yaw),s=Math.sin(BROOK.yaw);
+    const u=dx*c-dz*s,v=dx*s+dz*c;
+    if(Math.abs(u-BROOK.bridgeX)<BROOK.bridgeHalf&&Math.abs(v)<1.2)return .125*Math.min(1,(1.2-Math.abs(v))/.27);
+    if(fixed&&Math.abs(x-15.7)<.64&&z>=-5.45&&z<=-3.08)return .15*Math.min(1,(z+5.45)/.29,(-3.08-z)/.29);
+    return 0;
+  }
+  function lineWater(ax,az,bx,bz,r,fixed){
+    const steps=Math.max(1,Math.ceil(Math.hypot(bx-ax,bz-az)/.18));
+    for(let j=1;j<=steps;j++){const t=j/steps;if(waterAt(ax+(bx-ax)*t,az+(bz-az)*t,r,fixed))return true;}
+    return false;
+  }
+  function pathTo(p,x,z,colliders,r,fixed){
+    const grid=.4,root=[Math.round(p.x/grid),Math.round(p.z/grid),null],
+      list=[root],seen=new Set([root[0]+128*root[1]]);
+    let last=null;
+    // Half-unit grid finds the bridge even when the first tap is diagonally across the brook.
+    for(let j=0;j<list.length&&j<9400;j++){
+      const q=list[j],a=q[0]*grid,b=q[1]*grid;
+      if(Math.hypot(a-x,b-z)<=.56&&!lineWater(a,b,x,z,r,fixed)){last=q;break;}
+      for(const [ddx,ddz] of [[0,1],[1,0],[0,-1],[-1,0]]){
+        const ix=q[0]+ddx,iz=q[1]+ddz,X=ix*grid,Z=iz*grid,k=ix+128*iz;
+        if(seen.has(k))continue;seen.add(k);
+        if(Math.hypot(X,Z)>18.38||waterAt(X,Z,r,fixed)||
+            colliders.some(o=>Math.hypot(X-o.x,Z-o.z)<o.r+r+.03)) continue;
+        if(lineWater(a,b,X,Z,r,fixed))continue;
+        list.push([ix,iz,q]);
+      }
+    }
+    if(!last)return null;
+    const path=[[x,z]];while(last[2]){path.unshift([last[0]*grid,last[1]*grid]);last=last[2];}
+    const cleaned=[],walkable=(a,b)=>!lineWater(a[0],a[1],b[0],b[1],r,fixed)&&!colliders.some(o=>{
+      const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz||1,t=Math.min(1,Math.max(0,((o.x-a[0])*dx+(o.z-a[1])*dz)/l));
+      return Math.hypot(a[0]+dx*t-o.x,a[1]+dz*t-o.z)<o.r+r;
+    });
+    let at=[p.x,p.z];
+    for(let j=0;j<path.length;){
+      let k=j;while(k+1<path.length&&walkable(at,path[k+1]))k++;
+      at=path[k];cleaned.push(at);j=k+1;
+    }
+    return cleaned;
+  }
+  function keepDry(p,x,z,r,fixed){
+    if(!lineWater(x,z,p.x,p.z,r,fixed))return true;
+    // One-axis sliding allows walking along the bank, not through it.
+    if(!lineWater(x,z,p.x,z,r,fixed))p.z=z;
+    else if(!lineWater(x,z,x,p.z,r,fixed))p.x=x;
+    else {p.x=x;p.z=z;}
+    return false;
+  }
+
   function build(T, chara, opt = {}) {
     const grp = new T.Group();
     // V2 = 12-12 の 見た目(まだらの 地面・土の 小道・木の ばらつき・森の かべ)。opt.v === 1 は 見くらべ用の 前の 見た目
@@ -85,14 +146,26 @@
         t.visible=!(u>.06&&u<len+.63&&side<1.39*t.scale.x+.22&&p.y+.53+(cam.y-.53)*u/len<3.6*t.scale.x);
       }
     }
+    const treeBall = new T.SphereGeometry(1,13,10), branchGeo=new T.CylinderGeometry(.075,.134,.92,7);
+    let treeIndex=0;
     const tree = (x, z, s = 1, apples, lf = M.leaf, lf2 = M.leaf2) => {
       if (V2) { s *= .8 + rnd() * .5; if (lf === M.leaf) [lf, lf2] = LEAVES[Math.floor(rnd() * LEAVES.length)]; }
       const t = new T.Group(); t.position.set(x, 0, z); t.scale.setScalar(s); if (V2) t.rotation.y = rnd() * 6.28; grp.add(t);
       canopy.push(t);
       add(new T.CylinderGeometry(.18, .26, 1.6, 10), M.trunk, 0, .8, 0, t);
-      add(new T.SphereGeometry(1.05, 18, 14), lf, 0, 2.05, 0, t);
-      add(new T.SphereGeometry(.75, 16, 12), lf2, .55, 1.75, .25, t);
-      add(new T.SphereGeometry(.7, 16, 12), lf, -.5, 1.8, -.2, t);
+      const kind=treeIndex++%3;
+      if(V2){
+        const l=add(branchGeo,M.trunk,.36,1.13,.06,t);l.rotation.z=-.74;
+        const q=add(branchGeo,M.trunk,-.33,1.16,-.06,t);q.rotation.z=.66;
+        const c0=add(treeBall,lf,0,2.26+(kind===2?.24:0),-.05,t);c0.scale.set(.88,kind===2?1.16:.83,.80);
+        for(const [x,y,z,k,m] of [[-.65,1.85,.06,.67,lf2],[.62,1.82,.12,.76,lf2],[-.16,1.78,.61,.64,lf],[.34,2.28,-.38,.57,lf],[-.42,2.33,-.4,.52,lf]]){
+          const c=add(treeBall,m,x,y,z,t);c.scale.set(k*(kind===1?1.17:1),k*(kind===2?1.13:.86),k*.94);
+        }
+      }else{
+        add(new T.SphereGeometry(1.05,18,14),lf,0,2.05,0,t);
+        add(new T.SphereGeometry(.75,16,12),lf2,.55,1.75,.25,t);
+        add(new T.SphereGeometry(.7,16,12),lf,-.5,1.8,-.2,t);
+      }
       colliders.push({x, z, r: .55 * s});
       if (V2) tuftAt(x, z, 6, .35 * s, .95 * s);
       if (apples) { const ap = new T.Group(); t.add(ap); [[.5, 1.7, .75], [-.55, 2.1, .6], [.2, 2.55, .7], [-.3, 1.55, .8]].forEach(p => add(new T.SphereGeometry(.12, 12, 10), M.apple, ...p, ap)); t.userData.fruit = ap; }
@@ -139,6 +212,36 @@
     // 池
     flat(add(new T.CircleGeometry(3.3, 36), std('#cde9c0'), 9, .01, -5));
     const pond = flat(add(new T.CircleGeometry(3, 36), M.water, 9, .02, -5));
+    if(V2){
+      // 絵本の池：平面1枚の上に、水底の色・ゆれる反射・岸の明るい縁を描く。
+      pond.material=new T.ShaderMaterial({
+        uniforms:T.UniformsUtils.merge([T.UniformsLib.fog,{time:{value:0}}]),fog:true,
+        vertexShader:`varying vec2 coord;
+          #include <fog_pars_vertex>
+          void main(){coord=uv;vec4 mvPosition=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;
+          #include <fog_vertex>
+          }`,
+        fragmentShader:`uniform float time;varying vec2 coord;
+          #include <fog_pars_fragment>
+          void main(){
+            vec2 p=coord-.5;
+            float rim=smoothstep(.24,.515,length(p)+.009*sin(30.*atan(p.y,p.x)));
+            vec3 c=mix(vec3(.042,.32,.36),vec3(.30,.57,.47),rim);
+            float a=sin(p.x*34.+sin(p.y*13.+time*.61)*1.2+time*.73);
+            float b=sin(p.y*41.+sin(p.x*19.-time*.36)+time*.57);
+            float ca=smoothstep(.70,.999,a*b);
+            float stripe=smoothstep(.83,.996,sin(p.y*92.+sin(p.x*27.+time)*.76));
+            float streak=smoothstep(.64,.91,sin(p.x*36.-time*.97+sin(p.y*15.)*3.));
+            c+=ca*vec3(.13,.19,.12)*(.6+.4*rim);
+            c+=stripe*streak*(1.-rim)*vec3(.17,.22,.17);
+            gl_FragColor=vec4(c,1.);
+            #include <tonemapping_fragment>
+            #include <encodings_fragment>
+            #include <fog_fragment>
+          }`
+      });
+      pond.userData.noLine=true;
+    }
     [[8, -4], [10.2, -6], [9.3, -3.4]].forEach(([x, z]) => flat(add(new T.CircleGeometry(.32, 14, .4, 5.6), std('#6fbf73'), x, .03, z)));
     colliders.push({x: 9, z: -5, r: 3.1});
     if (V2) for (let i = 0; i < 22; i++) { const a = i / 22 * 6.28 + rnd() * .2; if (rnd() < .35) continue; tuftAt(9 + Math.cos(a) * 3.35, -5 + Math.sin(a) * 3.35, 3, 0, .35); }
@@ -379,7 +482,7 @@
       [-1, 1].forEach(s => { add(new T.SphereGeometry(.035, 8, 6), std('#2a1d18', .3), s * .09, .33, .23, c); });
       [-1, 1].forEach(s => { const a = add(new T.CylinderGeometry(.012, .012, .22, 5), std('#c9a77e'), s * .1, .58, 0, c); a.rotation.z = -s * .4; add(new T.SphereGeometry(.04, 8, 6), std('#ffd166'), s * .16, .69, 0, c); });
       const a0 = i * 2.1;
-      c.position.set(Math.cos(a0) * 8, 0, Math.sin(a0) * 8 - 2);
+      c.position.set(i===0?7.72:Math.cos(a0)*8,0,i===0?-1.52:Math.sin(a0)*8-2);
       const cr = {kind: 'critter', id: 'fluff' + i, obj: c, pos: c.position, r: .5, body, goal: c.position.clone(), wait: 0, tired: 0, flee: 0, t: rnd() * 10, gone: false};
       critters.push(cr); pick.push(cr);
     }
@@ -409,6 +512,7 @@
   // 生える・にげるなど毎フレームの動き
   function update(F, dt, ctx) {
     const {now, avail, me, chasing} = ctx;
+    if(F.pond.material.uniforms?.time) F.pond.material.uniforms.time.value=(now%120000)/1000;
     for (const s of F.spots) {
       const on = avail(s.id);
       if (s.obj.userData.fruit) s.obj.userData.fruit.visible = on; else s.obj.visible = on;
@@ -436,12 +540,13 @@
       }
       if (speed > 0) {
         const vx = c.goal.x - c.pos.x, vz = c.goal.z - c.pos.z, l = Math.hypot(vx, vz) || 1;
+        const x=c.pos.x,z=c.pos.z;
         c.pos.x += vx / l * speed * dt; c.pos.z += vz / l * speed * dt;
-        push(c.pos, F.colliders, .3);
+        push(c.pos, F.colliders, .3); keepDry(c.pos,x,z,.22,false);
         c.obj.rotation.y = Math.atan2(vx, vz);
       }
       c.body.position.y = .28 + (speed > 0 ? .18 * Math.abs(Math.sin(c.t * (speed > 1.5 ? 12 : 7))) : .02 * Math.sin(c.t * 3));
     }
   }
-  g.Field = {build, update, push, R};
+  g.Field = {build, update, push, R, BROOK, waterAt, lineWater, pathTo, keepDry, deckHeight};
 })(typeof window !== 'undefined' ? window : globalThis);

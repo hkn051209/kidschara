@@ -394,8 +394,9 @@ nav#homeNav #advBtn,#pickGo,#homeBtn{background:linear-gradient(#96ead3,#6bcbb9)
 #trails button.done:after{content:'✓';color:#fff;background:#187650;position:absolute;border-radius:50%;font-size:12px;width:17px;top:-4px;right:-3px}
 @media(max-height:330px) and (orientation:landscape){#atlas #mapAdvice{display:none}#atlas footer{flex-direction:row;gap:4px}}
 @media(orientation:landscape) and (max-height:505px){#atlas{width:min(100%,202vh);grid-template-columns:minmax(0,1fr) clamp(154px,27vw,206px)}}
+.recipeTrail{grid-column:1/-1;color:#69492f!important;line-height:1.55;overflow-wrap:anywhere;padding:3px 0}
 </style>
-<link rel="stylesheet" href="nature.css"><style id="roomUiUpdate">
+<link rel="stylesheet" href="nature.css?v=outing-20261215"><style id="roomUiUpdate">
 #stage:not([data-scene="adv"]) #advUI,#stage[data-scene="adv"] #topBar,
 #stage[data-scene="adv"] + #homeNav{display:none!important}
 #stage.is-changing #fade{pointer-events:auto}
@@ -426,8 +427,20 @@ nav#homeNav button img.ico{width:32px;height:32px}
 @media(max-height:450px){#panel{max-height:92%;max-width:485px}.careHandle{display:none}}
 </style>
 <link rel="stylesheet" href="drawer.css?v=ehon-20261215">
+<link rel="stylesheet" href="adventure-level.css?v=20261215">
 <link rel="stylesheet" href="adventure-hud.css?v=ehon-20261215">
-<link rel="stylesheet" href="forest-book.css?v=ehon-20261215">
+<link rel="stylesheet" href="forest-book.css?v=forest-craft-20261215">
+<link rel="stylesheet" href="room-talk.css?v=20261215">
+<style>
+#stage #advUI #atlas #mapRouteChoices button.new-beast-stop:not([aria-pressed=true]) {border-color:#c68a51;background:#fff0ce;color:#65412b}
+#stage #advUI #atlas #mapRouteChoices button.new-beast-stop[aria-pressed=true] {border-color:#63402c;background:#f3c378;color:#39281a}
+#mapRouteChoices button.new-beast-stop::before {content:"✦ ";color:#91602d}
+@media (max-width:380px) and (orientation:portrait) {
+  #stage #advUI #atlas #mapRouteChoices {grid-template-columns:repeat(4,minmax(0,1fr));}
+  #stage #advUI #atlas #mapRouteChoices button {font-size:12px;line-height:1.2;word-break:normal;text-wrap:balance;}
+}
+
+</style>
 </head>
 <body>
 <div id="stage" data-scene="home">
@@ -436,9 +449,10 @@ nav#homeNav button img.ico{width:32px;height:32px}
   <div id="load">よみこみちゅう…</div>
   <div class="top" id="topBar">
     <button id="faceBtn" aria-expanded="false"><span class="dot"></span><span><span id="nameTxt"></span> <small id="stageTxt"></small></span><span class="warn"></span></button>
-    <div class="topR"><button id="camBtn" aria-label="もとの ながめに もどす" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg></button><button id="shotBtn" aria-label="しゃしんを とる"><img class="ico" src="icons/camera.svg" alt="" aria-hidden="true"></button><button id="moreBtn" aria-label="そのほか" aria-expanded="false">⋯</button></div>
+    <div class="topR"><button id="camBtn" aria-label="もとの ながめに もどす" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg></button><button id="shotBtn" aria-label="しゃしんを とる"><img class="ico" src="icons/camera.svg" alt="" aria-hidden="true"></button><button id="roomTalkBtn" type="button" aria-haspopup="dialog" aria-label="はなしかける"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v4m-3 0h6"/></svg></button><button id="moreBtn" aria-label="そのほか" aria-expanded="false">⋯</button></div>
   </div>
   <div id="banner" style="opacity:0"></div>
+  <div id="levelToast" role="status" hidden><b></b><span></span></div>
   <div id="storyNews" role="status" hidden></div>
   <div id="hint"></div>
   <button id="drawerHandle" type="button" aria-controls="panel" aria-expanded="false"><img src="icons/adventure.svg" alt=""><span>もちもの</span><span class="drawerChevron" aria-hidden="true"></span></button>
@@ -456,7 +470,7 @@ nav#homeNav button img.ico{width:32px;height:32px}
     <div class="meter"><span><img class="mico" src="icons/status-mood.svg" alt="" aria-hidden="true">きげん</span><div class="bar"><i id="mMood"></i></div></div>
     <div class="meter"><span><img class="mico" src="icons/status-sleep.svg" alt="" aria-hidden="true">ねむけ</span><div class="bar"><i id="mSleepy"></i></div></div>
     <div class="meter"><span><img class="mico" src="icons/status-bond.svg" alt="" aria-hidden="true">なかよし</span><div class="hearts" id="mBond"></div></div>
-    </div><div class="wish" id="pWish"></div></section>
+    </div><div class="levelCard" id="homeLevel"></div><div class="wish" id="pWish"></div></section>
     <section id="careBag" role="tabpanel" aria-labelledby="tabBag" hidden><div class="bag" id="pBag" role="list"></div><div class="wish hunt" id="pHunt"></div></section>
     <section id="careBuddy" role="tabpanel" aria-labelledby="tabBuddy" hidden><div class="bag otomo" id="pOtomo"></div></section>
     </div>
@@ -515,13 +529,13 @@ nav#homeNav button img.ico{width:32px;height:32px}
   </div>
   <div id="advUI" hidden>
     <div class="hud">
-      <div class="hudL"><div id="advHearts" role="img" aria-label="のこり ハート"></div><button id="useBtn" hidden></button><div class="hudRow"><button id="mapBtn" aria-label="ちずを ひらく" aria-expanded="false"><img class="ico" src="icons/map.svg" alt="" aria-hidden="true"></button><div id="advArea"></div></div><div id="advVisit" role="status" aria-live="polite"></div><button id="routeGoal" type="button" aria-label="しるしを ちずで みる" hidden></button></div>
+      <div class="hudL"><section id="advVital" aria-label="じぶんの つよさ"><div class="vLine"><b id="advLv">Lv.1</b><span id="advHpValue">5 / 5</span></div><div id="advHpTrack" class="lifePipe" role="progressbar" aria-label="じぶんの たいりょく" aria-valuemin="0" aria-valuemax="5" aria-valuenow="5"><i></i></div><div id="advXpTrack" class="xpPipe" role="progressbar" aria-label="つぎの レベルまで" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"><i></i></div></section><button id="useBtn" hidden></button><div class="hudRow"><button id="mapBtn" aria-label="ちずを ひらく" aria-expanded="false"><img class="ico" src="icons/map.svg" alt="" aria-hidden="true"></button><div id="advArea"></div></div><div id="advVisit" role="status" aria-live="polite"></div><button id="routeGoal" type="button" aria-label="しるしを ちずで みる" hidden></button></div>
       <div class="monbar" id="advMon" hidden><span id="advMonName"></span><div class="bar"><i id="advMonHp"></i></div></div>
       <div class="hudR"><button id="runBtn"><img class="ico" src="icons/home.svg" alt="" aria-hidden="true"><span>かえる</span></button><button id="shotBtn2" aria-label="しゃしんを とる"><img class="ico" src="icons/camera.svg" alt="" aria-hidden="true"></button><button id="dbgBtn" hidden aria-expanded="false">しらべる</button></div>
     </div>
     <div id="dbgPanel" hidden>
       <b>しらべる(ためし版だけ)</b>
-      <div class="dbgRow"><button data-d="spawn:chibimoko">ちびもこを よぶ</button><button data-d="spawn:mokodon">モコドンを よぶ</button><button data-d="spawn:kirikabu">キリカブンを よぶ</button></div>
+      <div class="dbgRow"><button data-d="spawn:chibimoko">ホロロクを よぶ</button><button data-d="spawn:mokodon">マルノコガイを よぶ</button><button data-d="spawn:kirikabu">ツリネグモを よぶ</button></div>
       <div class="dbgRow"><button data-d="clear">ぜんぶ けす</button><button data-d="revive">ぜんぶ もどす</button><button data-d="god" id="dbgGod">むてき</button><button data-d="gate" id="dbgGate">とびら</button></div>
       <div class="dbgRow"><button data-d="time" id="dbgTime">じかん</button><button data-d="weather" id="dbgWeather">てんき</button><button data-d="rare">キラもこを よぶ</button><button data-d="otomo">おともの子を よぶ</button></div>
       <div class="dbgRow"><button data-d="big">だいボスの ひろばへ</button></div>
@@ -531,6 +545,7 @@ nav#homeNav button img.ico{width:32px;height:32px}
     </div>
     <button id="forestCue" hidden></button><div id="mapBig" hidden role="dialog" aria-label="ぼうけんの ちず"><section id="atlas"><header><strong>ぼうけんの ちず</strong><p id="mapInfo"></p><b id="mapNow"></b><small id="mapAdvice"></small><div id="mapRouteChoices" aria-label="ちずに しるしを つける"></div></header><canvas id="advMapBig" role="img"></canvas><footer><b>？ まだの ばしょ</b><b><em>★</em> たから</b><b>！ ボス</b><button type="button">とじる</button></footer></section></div>
     <div id="advBanner" aria-live="polite"></div>
+    <span id="advCounter" hidden>いま！ はんげき</span>
     <div id="stickBase" aria-hidden="true"><div id="stickKnob"></div></div>
     <div id="fingerDemo" aria-hidden="true"><svg viewBox="0 0 48 48" width="56" height="56"><path d="M18 6c2.2 0 4 1.8 4 4v13l2-.4c1.4-.3 2.8.4 3.4 1.7l.3.6 1.8-.3c1.6-.3 3.1.6 3.6 2.1l.2.6 1-.1c2.2-.2 4.1 1.6 4.1 3.8V36c0 5-4 9-9 9h-5.6c-3 0-5.8-1.6-7.4-4.2L8.3 32c-1-1.7-.6-3.9 1-5 1.6-1.2 3.9-.9 5.1.7l-.4.1V10c0-2.2 1.8-4 4-4z" fill="#fff7ea" stroke="#684632" stroke-width="2.6" stroke-linejoin="round"/></svg></div>
     <div class="abtns">
@@ -545,7 +560,7 @@ nav#homeNav button img.ico{width:32px;height:32px}
   <div id="advPick" hidden>
     <h3>もりへ ぼうけん！ なにを もっていく？</h3>
     <div class="row" id="pickRoles"></div>
-    <p><span id="pickDesc"></span><br><span id="pickStyle"></span></p>
+    <p><span id="pickDesc"></span><br><span id="pickStyle"></span></p><div id="pickLevel" class="levelCard"></div>
     <div class="go"><button id="pickNo">やめる</button><button id="pickGo">しゅっぱつ！</button></div>
   </div>
   <div id="fade"></div>
@@ -561,26 +576,40 @@ nav#homeNav button img.ico{width:32px;height:32px}
   <button id="homeBtn"><img class="ico" src="icons/home.svg" alt="" aria-hidden="true">かえる</button>
   <div class="found" role="status" aria-live="polite"><b>みつけたもの</b><span id="foundTxt">まだ ないよ</span></div>
 </nav>
+<dialog id="roomTalkDialog" aria-labelledby="roomTalkTitle">
+  <header><h2 id="roomTalkTitle">はなしかける</h2><button id="roomTalkCancel" type="button" aria-label="とじる">×</button></header>
+  <p id="roomTalkInfo" role="status"></p>
+  <button id="roomTalkLocal" type="button" hidden>🎙 この きかいで はなす</button>
+  <button id="roomTalkStop" type="button" hidden>マイクを とめる</button>
+  <form id="roomTalkForm"><input id="roomTalkText" type="text" maxlength="32" autocomplete="off" aria-label="はなす ことば" placeholder="ことばを かく"><button type="submit">はなす</button></form>
+  <div id="roomTalkSamples" aria-label="ためせる ことば"><button type="button">おはよう</button><button type="button">あそぼ</button><button type="button">ただいま</button><button type="button">だいすき</button><button type="button">おやすみ</button></div>
+  <details id="roomTalkBrowser" hidden><summary>🎙 ブラウザの マイクを つかう</summary>
+    <p>ブラウザの音声認識に声が送られる場合があります。ゲームには音声や言葉は残りません。お子さんはおうちの人と一緒に使ってね。</p>
+    <button id="roomTalkRemote" type="button">マイクで はなす</button>
+    <div id="roomTalkConfirm" hidden><p>今だけマイクを使います。続けますか？</p><button id="roomTalkAccept" type="button">いまだけ つかう</button></div>
+  </details>
+</dialog>
 <script src="vendor/three.min.js"></script>
 <script src="vendor/GLTFLoader.js"></script>
 <script src="vendor/model_loader.js"></script>
 <script src="chara.js"></script>
 <script src="store.js"></script>
-<script src="care.js?v=room-20261214"></script>
-<script src="furniture.js?v=ehon-20261215"></script>
+<script src="forest-roster.js?v=forest-craft-20261215"></script>
+<script src="care.js?v=house-expand-20261215"></script>
+<script src="furniture.js?v=house-expand-20261215"></script>
 <script src="critter.js"></script>
-<script src="wonders.js?v=ehon-20261215"></script>
+<script src="wonders.js?v=outing-20261215"></script>
 <script src="journal.js"></script>
 <script src="effects.js"></script>
 <script src="home.js?v=ehon-20261215"></script>
 <script src="scenery.js"></script>
-<script src="storybook.js?v=ehon-20261215"></script>
-<script src="field.js?v=ehon-20261215"></script>
+<script src="storybook.js?v=outing-20261215"></script>
+<script src="field.js?v=outing-20261215"></script>
 <script src="sound.js"></script>
 <script src="look.js"></script>
 <script src="net.js"></script>
 <script src="kinoko-model.js?v=ehon-20261215"></script>
-<script src="otomo.js?v=ehon-20261215"></script>
+<script src="otomo.js?v=forest-craft-20261215"></script>
 <script src="visit.js"></script>
 <script src="forest/round-tree.js"></script>
 <script src="forest/pine-tree.js"></script>
@@ -591,11 +620,19 @@ nav#homeNav button img.ico{width:32px;height:32px}
 <script src="forestglue.js"></script>
 <script src="boss/fire-dragon.js"></script>
 <script src="woodland.js?v=ehon-20261215"></script>
-<script src="adventure.js?v=ehon-20261215"></script>
+<script src="forest-asset-overrides.js?v=1"></script>
+<script src="beast-models.js?v=forest-craft-20261215"></script>
+<script src="adventure-level.js?v=20261215"></script>
+<script src="adventure.js?v=forest-level-20261215"></script>
 <script src="aquatic-shapes.js"></script>
 <script src="aquarium.js"></script>
-<script src="nature.js?v=room-20261214"></script>
-<script src="main.js?v=ehon-20261215"></script>
+<script src="nature.js?v=forest-level-20261215"></script>
+<script src="room-talk.js?v=20261215"></script>
+<link rel="stylesheet" href="house-expansion-ui.css?v=20261215">
+<script src="addition-rooms.js?v=20261215"></script>
+<script src="house-sleep.js?v=20261215"></script>
+<script src="house-expansion-ui.js?v=20261215"></script>
+<script src="main.js?v=forest-level-20261215"></script>
 <script src="savetransfer.js?v=room-20261214"></script>
 <script src="pwa.js"></script>
 </body>

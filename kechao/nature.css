@@ -58,3 +58,85 @@
 #nature .aquaview canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #nature .aquaview main{background:#163639;overflow:hidden}
 @media(max-width:510px){#nature .aquaview button{padding:3px 6px;font-size:13px}}
+
+/* みずべの釣り手帳。虫取り・水槽・通常の図鑑には変更を加えない。 */
+#nature:not(.watching) section:is(.shores,.angling,.landed) {
+  background:linear-gradient(170deg,#fffdf0,#fff1d5);padding:10px;gap:10px;color:#244f48;
+}
+#nature:not(.watching) .shores main {
+  background:transparent;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+  justify-items:center;align-items:center;padding:6px;overflow:auto;
+}
+#nature:not(.watching) .shores button.spot {
+  width:100%;max-width:415px;font-size:19px;gap:6px;box-shadow:0 3px #b78c5d;
+  background:#fffdf4;border:2px solid #caa06e;padding:6px 6px 8px;
+}
+#nature .shores .spot canvas {height:auto;max-height:46vh;object-fit:cover}
+#nature:not(.watching) section.shores {height:auto;max-height:100%}
+#nature:not(.watching) .shores header button {margin-bottom:3px}
+#nature .angling main {isolation:isolate;overflow:hidden;cursor:pointer}
+#nature .angling main:after {
+  position:absolute;content:'';inset:0;pointer-events:none;border-radius:inherit;
+  box-shadow:inset 0 0 0 1.4px #245c4d65,inset 0 0 25px #05373458;
+}
+#nature .angling header {gap:5px;padding:0}
+#nature .angling header small {font-size:13px;line-height:1.3;color:#765536;margin-top:2px}
+#nature .angling header strong {font-size:clamp(16px,4.8vw,22px)}
+#nature .angling header>button {padding:3px 10px}
+#nature .fishingSteps {
+  display:flex;flex:none;align-items:center;justify-content:center;gap:7px;
+  font-size:14px;font-weight:700;color:#75593a;line-height:1.1;
+}
+#nature .fishingSteps b {
+  flex:1;display:flex;align-items:center;justify-content:center;gap:6px;
+  padding:5px 0;background:#f7eace;border-radius:12px;
+}
+#nature .fishingSteps b:before {
+  display:inline-grid;place-items:center;background:#fffbeb;border-radius:50%;width:18px;height:18px;font-size:12px;color:#5d4228;
+}
+#nature .fishingSteps b:first-child:before {content:'1'}
+#nature .fishingSteps b:nth-child(2):before {content:'2'}
+#nature .fishingSteps b:last-child:before {content:'3'}
+#nature [data-cast=ready] b:first-child,
+#nature [data-cast=wait] b:nth-child(2),
+#nature [data-cast=win] b:last-child {background:#236b5e;color:white}
+#nature [data-cast=bite] b:last-child {background:#ba4523;color:white}
+#nature .angling footer {min-height:57px;flex-wrap:nowrap;padding:0 1px 3px;gap:5px}
+#nature .angling footer span {flex:1;max-width:360px;font-size:clamp(14px,4.25vw,19px);text-wrap:balance}
+#nature:not(.watching) .angling footer button.yes {
+  flex:0 0 min(42%,235px);min-height:54px;font-size:clamp(17px,4.9vw,21px);
+  background:linear-gradient(#348474,#206252);color:#fffef7;border:2px solid #1b5e4f;
+  box-shadow:inset 0 2px #ffffff42,0 3px #18473b;border-radius:18px;opacity:1;padding-inline:6px
+}
+#nature:not(.watching) .angling footer button.yes:disabled {
+  background:#e4e9da;color:#425f53;border-color:#aec3a3;box-shadow:0 2px #97ae93;
+}
+#nature:not(.watching) .angling[data-cast=bite] footer button.yes {
+  background:linear-gradient(#ffc950,#ffac36);color:#64250e;box-shadow:0 3px #9d502b,inset 0 2px #fffadb;
+  border:2px solid #b8542c;font-size:21px;
+}
+#nature .angling[data-cast=bite] footer span {color:#a7371d}
+#nature:not(.watching) section.landed main {
+  background:radial-gradient(ellipse at top,#fffddc,#c6f2df 50%,#a5dedb);color:#214b43;
+}
+#nature .landed main canvas {filter:drop-shadow(0 5px 5px #18483835)}
+#nature .landed article {background:#fffdf0;border-radius:19px;padding:10px 14px}
+#nature .landed article small {margin-inline:auto}
+@media (orientation:portrait){
+ #nature:not(.watching) .shores main {grid-template-columns:minmax(0,1fr);gap:14px;padding:3px 3px 7px}
+ #nature:not(.watching) .shores .spot canvas {max-height:calc(50dvh - 134px)}
+ #nature .landed main canvas {width:min(88%,320px);max-height:35dvh;object-fit:contain}
+}
+@media (max-width:360px){
+ #nature .angling header>button {padding:3px 7px}
+ #nature .angling header small {font-size:12px}
+ #nature .angling .fishingSteps b {font-size:13px;gap:3px}
+}
+@media (max-height:510px){
+ #nature:not(.watching) section:is(.angling,.shores,.landed){padding:6px;gap:6px}
+ #nature .angling .fishingSteps {display:none}
+ #nature .angling footer {min-height:45px}
+ #nature:not(.watching) .angling footer button.yes {min-height:44px}
+ #nature .landed article {padding:4px 9px}
+ #nature:not(.watching) .shores .spot canvas {max-height:calc(100dvh - 220px)}
+}

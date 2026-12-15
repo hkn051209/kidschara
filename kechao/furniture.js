@@ -3,10 +3,10 @@
 (function (g) {
   // つくるのに いる そざいは care.js の RECIPES。r = ぶつかる はんけい
   const DEFS = {
-    caplamp: {name:'きのこの ランプ',r:0.42,desc:'タッチで あかりを つけたり けしたり',kind:'decor'},
-    meadowmat: {name:'おはなの ラグ',r:0.64,desc:'ふかふかの おはなで ひとやすみ',kind:'sit'},
-    gemclock: {name:'すいしょうの とけい',r:0.43,desc:'いまの じかんを おしえてくれる',kind:'decor'},
-    pocketboss: {name:'キリカブンの ぬいぐるみ',r:0.41,desc:'だいすきな 森のボスと あそぶ',kind:'play'},
+    caplamp: {name:'クチキバネの ランプ',r:0.42,desc:'はねの あかりを つけたり けしたり',kind:'decor'},
+    meadowmat: {name:'ワタマユの はなラグ',r:0.64,desc:'ふんわりした まゆの おはなで ひとやすみ',kind:'sit'},
+    gemclock: {name:'ミズカガミの とけい',r:0.43,desc:'みずいろの とけいが じかんを おしえるよ',kind:'decor'},
+    pocketboss: {name:'フタツメクラゲの ぬいぐるみ',r:0.41,desc:'ぎゅっとすると、ゆらゆら ゆれるよ',kind:'play'},
     slide:     {name: 'すべりだい',     r: 1.05, desc: 'のぼって しゅーっと すべる', kind: 'play'},
     swing:     {name: 'ブランコ',       r: 1.0,  desc: 'ゆらゆら こぐ', kind: 'play'},
     trampoline:{name: 'トランポリン',   r: .95,  desc: 'ぴょんぴょん はねる', kind: 'play'},
@@ -16,7 +16,13 @@
     toilet:    {name: 'トイレごや',     r: .75,  desc: 'ちいさな こや。なかは ないしょ', kind: 'toilet'},
     otomobed:  {name: 'おともの ベッド', r: .6,   desc: 'おともが まるくなって ねる', kind: 'buddy'},
     stool:     {name: 'きのこの いす',   r: .45,  desc: 'すわって ひとやすみ', kind: 'sit'},
-    bench:     {name: 'はなの ベンチ',   r: .8,   desc: 'おともと ならんで すわる', kind: 'sit'}
+    bench:     {name: 'はなの ベンチ',   r: .8,   desc: 'おともと ならんで すわる', kind: 'sit'},
+    starlamp: {name: 'おやすみの ほしランプ', r: 0.4, desc: 'ほしの あかりを つけたり けしたり', kind: 'decor'},
+    cloudpillow: {name: 'くもの まくら', r: 0.59, desc: 'ふわんと しずむ まくらで ひとやすみ', kind: 'sit'},
+    bookshelf: {name: 'おやすみの えほんだな', r: 0.6, desc: 'どんな おはなしが とびだすかな？', kind: 'decor'},
+    pinwheel: {name: 'にじの かざぐるま', r: 0.43, desc: 'くるくる まわして かぜあそび', kind: 'play'},
+    logseat: {name: 'もりの きりかぶ', r: 0.47, desc: 'ちょこんと すわって ひとやすみ', kind: 'sit'},
+    gemstand: {name: 'ほうせきの てんじだい', r: 0.46, desc: 'きらきら うかぶ ほうせきを ながめよう', kind: 'decor'}
   };
   const IDS = Object.keys(DEFS);
   const ease = (x) => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
@@ -51,43 +57,196 @@
       q.scale.y=zScale;q.rotation.x=Math.PI/2;return q;
     }
     if (['caplamp','gemclock','meadowmat','pocketboss'].includes(id)){
-      const {orb,box,gem,mesh,groupAt}=Wonders.kit(T,root);
+      const {orb,box,gem,mesh,groupAt}=K;
+      // 共通の半径、座る高さ、時計の針やタップ用の P は旧家具と同じ。
+      // 模様・羽・タッセルはまとめて描画して、小さな家具を並べても重くしない。
       if(id==='caplamp'){
-        orb('#ad6746',0,.09,0,.33,.096,.33);hoop(.289,.116,.024,gold);
-        for(const i of [-1,1])orb(mint,i*.14,.221,.117,.161,.066,.079).rotation.z=i*.59;
-        orb('#fff0c5',0,.43,0,.183,.402,.183);
-        P.cap=orb('#dc5d4f',0,.768,0,.43,.281,.43);
-        hoop(.389,.65,.041,milk);
-        for(let i=0;i<8;i++)orb('#fff4dc',.33*Math.cos(i*.785),.929,.33*Math.sin(i*.785),.066,.042,.066);
-        P.light=Look.glow(T,'#ffca4e',2.33,.51);P.light.position.y=.83;root.add(P.light);
-        P.on=true;P.cap.material.emissive.set('#bc4f16');
-      }else if(id==='meadowmat'){
-        for(let i=0;i<9;i++)orb(i%3?'#fa9379':'#ffba89',Math.cos(i*.698)*.39,.106,Math.sin(i*.698)*.39,.235,.097,.235);
-        orb('#ffbf50',0,.141,0,.371,.124,.369);hoop(.332,.181,.024,milk);
-        for(let i=0;i<12;i++)orb('#fff3bd',Math.cos(i*.524)*.264,.225,Math.sin(i*.524)*.264,.028,.021,.028);
-      }else if(id==='gemclock'){
-        add(toy(.67,.214,.427),woodD,0,.107,0);add(toy(.73,.067,.47),gold,0,.193,0);
-        gem('#379e92',0,.564,0,.478,.706,.279);
-        for(const i of [-1,1])gem('#a990d9',i*.234,.366,0,.179,.31,.179).rotation.z=-i*.4;
-        mesh(new T.TorusGeometry(.257,.027,7,24),'#ca8833',0,.63,.247);
-        mesh(new T.CircleGeometry(.26,28),'#fff0d4',0,.63,.25);
-        for(let i=0;i<12;i++)orb('#814e27',.217*Math.cos(i*.524),.63+.217*Math.sin(i*.524),.26,.014,.014,.014);
-        P.hour=groupAt(0,.63,.27);P.minute=groupAt(0,.63,.281);
-        box('#65412d',0,.061,0,.034,.129,.016,P.hour);
-        box('#3b8070',0,.086,0,.021,.18,.016,P.minute);
-        orb('#d0802b',0,.63,.3,.038,.038,.021);
-      }else{
-        const q=P.doll=groupAt(0,0,0);
-        orb('#995b42',0,.34,0,.328,.331,.241,q);orb('#f59061',0,.492,0,.327,.077,.247,q);orb('#358463',0,.686,0,.36,.291,.286,q);
-        orb('#49303a',0,.653,.168,.269,.185,.154,q);
-        for(let i=0;i<7;i++)gem('#7cc245',(i-3)*.085,.882+Math.cos(i)*.023,.139,.101,.163,.097,q).rotation.z=(3-i)*.25;
-        gem('#ffc04e',0,.867,.274,.064,.106,.04,q);bloom(0,.333,.245,.106,q);
-        for(const d of [-1,1]){
-          orb('#9a653d',d*.261,.902,0,.074,.229,.072,q).rotation.z=-d*.55;
-          orb('!#ffe175',d*.095,.668,.315,.036,.052,.023,q);
-          orb('#be7c43',d*.292,.332,.128,.135,.157,.125,q);
-          orb('#bf7847',d*.138,.123,.131,.141,.116,.141,q);
+        // クチキバネ：きのこの台に留まった、あめ色の羽の明かり。
+        orb(woodD,0,.069,0,.279,.071,.244);hoop(.223,.104,.018,gold,.85);
+        orb(milk,0,.244,0,.093,.179,.095);
+        orb('#a74c29',0,.342,0,.221,.068,.158);
+        const wings=[];
+        for (const i of [-1,1]){
+          wings.push(['#773e30',i*.204,.706,-.003,.147,.285,.075,-i*.57],
+            ['#eeac56',i*.195,.69,.029,.12,.243,.066,-i*.57],
+            ['#ffda8c',i*.196,.703,.072,.059,.187,.034,-i*.63],
+            ['#b94b23',i*.204,.529,0,.189,.115,.069,-i*.12],
+            ['#ff8126',i*.21,.511,.048,.158,.077,.055,-i*.17],
+            ['#fff1ad',i*.282,.521,.098,.031,.031,.013],
+            ['#6e422b',i*.058,.913,.042,.014,.121,.014,-i*.56],
+            ['#e59b53',i*.12,1.01,.042,.025,.028,.024]);
         }
+        g.Wonders.bunch(T,root,wings);
+        P.cap=orb('#ffcf6c',0,.616,.083,.105,.251,.111);
+        hoop(.096,.465,.018,woodD).position.z=.083;
+        P.light=Look.glow(T,'#ffbe36',1.88,.6);P.light.position.set(0,.638,.17);root.add(P.light);
+        P.on=true;P.cap.material.emissive.set('#e3691b');
+      }else if(id==='meadowmat'){
+        // ワタマユ：やわらかいわたを束ねた八重の花。
+        const petals=[];
+        for(let i=0;i<10;i++){
+          const a=i*Math.PI/5, x=Math.cos(a), z=Math.sin(a);
+          petals.push([i%2?'#e68557':'#f3b368',.411*x,.062,.411*z,.205,.062,.205],
+            [i%2?'#fff3d2':'#ffe5af',.385*x,.122,.385*z,.207,.088,.207],
+            ['#de783c',.292*x,.207,.292*z,.025,.017,.025]);
+        }
+        g.Wonders.bunch(T,root,petals);
+        orb('#f3aa4f',0,.14,0,.354,.105,.354);hoop(.321,.176,.011,woodD);
+        for(const i of [-1,1]){
+          orb('#5a3425',i*.095,.233,.071,.021,.017,.046);
+          orb('#e6694a',i*.165,.219,.112,.052,.012,.025);
+        }
+        orb('#eb733f',0,.228,.155,.042,.012,.031);
+      }else if(id==='gemclock'){
+        // ミズカガミ：波のように広がるひれと、光を映すしずく。
+        add(toy(.636,.14,.365),woodD,0,.07,0);add(toy(.564,.048,.329),gold,0,.153,0);
+        orb('#246d89',0,.44,0,.295,.315,.157);
+        for(const i of [-1,1]){
+          orb('#529eb6',i*.265,.433,-.025,.137,.254,.098).rotation.z=-i*.355;
+          gem('#88dfe5',i*.341,.545,.035,.072,.174,.052).rotation.z=-i*.39;
+          orb('#edf9fc',i*.35,.413,.06,.021,.024,.018);
+          orb('#79cdd2',i*.1,.722,.005,.096,.079,.072);
+        }
+        gem('#58b5c1',0,.796,0,.072,.141,.082);
+        mesh(new T.TorusGeometry(.223,.024,7,24),'#e8b04c',0,.449,.151);
+        mesh(new T.CircleGeometry(.222,28),'#ecfbf9',0,.449,.152);
+        const ticks=[];
+        for(let i=0;i<12;i++){
+          const r=i%3?.012:.021;
+          ticks.push([i%3?'#346177':'#ba6229',.182*Math.cos(i*Math.PI/6),.449+.182*Math.sin(i*Math.PI/6),.159,r,r,.009]);
+        }
+        g.Wonders.bunch(T,root,ticks);
+        P.hour=groupAt(0,.449,.172);P.minute=groupAt(0,.449,.192);
+        box('#6c3927',0,.052,0,.03,.121,.016,P.hour);
+        box('#155470',0,.072,0,.017,.164,.016,P.minute);
+        orb('#db8b29',0,.449,.208,.027,.027,.015);
+      }else{
+        // フタツメクラゲ：すみれ色の綿を入れた三つの房、二つの水色ボタン。
+        const q=P.doll=groupAt(0,0,0);
+        const trim=[];
+        for(let i=-1;i<=1;i++){
+          const z=i?-.07:.139;
+          trim.push(['#86416a',i*.15,.283,z,.04,.217,.04,i*.191],
+            ['#a95f8f',i*.179,.106,z,.103,.105,.098],
+            ['#c483ac',i*.179+.042,.088,z+.055,.056,.067,.055],
+            ['#d597b5',i*.179-.038,.109,z+.062,.049,.075,.047]);
+        }
+        orb('#75385c',0,.431,0,.227,.191,.211,q);
+        for(const i of [-1,1]){
+          orb('#432f46',i*.083,.431,.177,.083,.086,.05,q);
+          orb('!#64e3da',i*.083,.432,.208,.058,.061,.035,q);
+          orb('!#f9fcf4',i*.083-.018,.454,.239,.014,.017,.009,q);
+        }
+        orb('#f8bd73',0,.56,0,.397,.083,.382,q);
+        orb('#bd5571',0,.603,0,.378,.163,.364,q);
+        for(let i=0;i<12;i++){
+          const a=i*Math.PI/6,x=Math.cos(a),z=Math.sin(a);
+          trim.push(['#fcc171',x*.319,.565,z*.307,.084,.043,.079]);
+          if(i%2===1)trim.push(['#ffe2a0',x*.255,.722,z*.247,.043,.023,.044]);
+        }
+        g.Wonders.bunch(T,q,trim);
+      }
+    } else if(id === 'starlamp') {
+      // 木の台に、星形のすりガラス。光のスプライトはタップ判定から除く。
+      K.orb(woodD,0,.075,0,.286,.075,.26);hoop(.236,.096,.025,gold,.9);
+      add(new T.CylinderGeometry(.053,.081,.35,10),wood,0,.258,0);
+      for(const i of [-1,1])K.orb(mint,i*.119,.235,.018,.148,.061,.057).rotation.z=i*.47;
+      const shape=new T.Shape();
+      for(let i=0;i<10;i++){
+        const a=i*Math.PI/5,r=i%2?.199:.337;
+        shape[i?'lineTo':'moveTo'](r*Math.sin(a),r*Math.cos(a));
+      }
+      shape.closePath();
+      const star=new T.ExtrudeGeometry(shape,{depth:.098,bevelSize:.038,bevelThickness:.049,bevelSegments:3});
+      P.cap=add(star,std('#ffc655'),0,.666,-.049);
+      P.cap.material.emissive.set('#ed8b27');P.on=true;
+      for(const i of [-1,1]){
+        K.orb('#643425',i*.081,.68,.101,.019,.029,.009);
+        K.orb('#ef7a59',i*.124,.624,.101,.034,.016,.009);
+      }
+      K.mesh(new T.TorusGeometry(.041,.009,6,12,Math.PI),'#643425',0,.65,.103).rotation.z=Math.PI;
+      P.light=Look.glow(T,'#ffd15d',1.97,.47);
+      P.light.position.set(0,.694,-.135);P.light.raycast=()=>{};root.add(P.light);
+    } else if(id === 'cloudpillow'){
+      // 中央の座面と縁のふくらみを一緒にわずかに沈ませる。
+      const pillow=P.pillow=K.groupAt(0,0,0);
+      K.orb('#9ca6e0',0,.102,0,.52,.102,.397,pillow);
+      K.orb('#e9f6ff',0,.195,0,.493,.139,.369,pillow);
+      const fleece=[];
+      for(let i=0;i<10;i++){
+        const a=i*Math.PI/5;
+        fleece.push([i%2?'#eef8ff':'#c8e2fd',.41*Math.cos(a),.168,.293*Math.sin(a),.151,.121,.141]);
+      }
+      g.Wonders.bunch(T,pillow,fleece);
+      for(const i of [-1,1]){
+        K.orb('#574571',i*.122,.192,.421,.04,.013,.015,pillow).rotation.z=i*.13;
+        K.orb('#ffa693',i*.166,.153,.403,.043,.021,.013,pillow);
+      }
+      K.orb('#775984',0,.157,.407,.021,.024,.018,pillow);
+    } else if(id === 'bookshelf'){
+      // 丸い屋根と星色の引き出し。手前の絵本は独立した可動部。
+      add(toy(.952,.93,.089),std('#a16046'),0,.505,-.175);
+      for(const j of [-1,1]){
+        add(toy(.083,.942,.412),wood,j*.443,.471,0);
+        add(toy(.558,.093,.469),mint,j*.233,1.025,0).rotation.z=-j*.403;
+      }
+      for(const y of [.115,.456,.89])add(toy(.963,.072,.446),wood,0,y,0);
+      add(toy(.795,.245,.335),pastel('#e5966b'),0,.287,.052);
+      K.orb(gold,0,.287,.237,.06,.047,.044);
+      const covers=['#87c8aa','#e66e52','#7f71bb','#ffcb69','#68a5ce'];
+      covers.forEach((color,i)=>{
+        const h=[.334,.284,.359,.315,.302][i], book=K.groupAt((i-2)*.151,.497,.038);
+        if(i===2)P.book=book;
+        add(toy(.129,h,.26),std(color),0,h*.5,0,book);
+        K.box(milk,0,.076,.13,.101,.023,.009,book);
+        K.orb(gold,0,h*.708,.131,.027,.027,.009,book);
+      });
+      K.orb(gold,0,1.024,-.106,.057,.057,.028);
+    } else if(id === 'pinwheel'){
+      // 風を送るたびに四枚の折り紙が回る。棒と台座は固定。
+      K.orb(woodD,0,.078,0,.262,.078,.22);hoop(.185,.12,.017,gold,.83);
+      add(new T.CylinderGeometry(.037,.049,.754,10),wood,0,.502,0);
+      for(const i of [-1,1])K.orb(mint,i*.093,.24,.017,.121,.046,.059).rotation.z=i*.63;
+      const hub=P.rotor=K.groupAt(0,.852,.072);
+      const blade=new T.Shape();blade.moveTo(0,0);blade.lineTo(-.055,.163);
+      blade.quadraticCurveTo(-.053,.315,.212,.31);blade.lineTo(.122,.132);blade.closePath();
+      const fold=new T.ExtrudeGeometry(blade,{depth:.024,bevelThickness:.007,bevelSize:.006,bevelSegments:1,curveSegments:6});
+      ['#ef745e','#f6bb35','#63b38c','#7e9bdb'].forEach((c,i)=>{
+        const vane=K.groupAt(0,0,0,hub);vane.rotation.z=Math.PI*.5*i;
+        K.mesh(fold,c,0,0,0,vane);
+        K.orb(milk,.053,.197,.027,.025,.041,.009,vane).rotation.z=-.52;
+      });
+      K.orb(gold,0,0,.031,.078,.078,.051,hub);
+      K.orb(milk,0,0,.076,.035,.035,.019,hub);
+    } else if(id === 'logseat'){
+      add(new T.CylinderGeometry(.34,.411,.394,16),woodD,0,.197,0);
+      add(new T.CylinderGeometry(.36,.353,.059,24),std('#f8c283'),0,.417,0);
+      for(const r of [.104,.224,.308])hoop(r,.444,.008,wood);
+      const bark=[];
+      for(let i=0;i<12;i++){
+        const a=i*Math.PI/6;
+        bark.push([i%2?'#b0734b':'#c67c49',.349*Math.sin(a),.196,.349*Math.cos(a),.094,.194,.094]);
+      }
+      g.Wonders.bunch(T,root,bark);
+      for(const i of [-1,1])K.orb(mint,i*.084,.182,.424,.11,.051,.036).rotation.z=i*.66;
+      bloom(0,.226,.443,.099);
+    } else if(id === 'gemstand'){
+      // 透明なケースの代わりに、触れると回る鉱石を載せた八角の展示台。
+      const ink=std('#344969'),sky=std('#76bed2');
+      for(const [a,b,y,h,m] of [[.34,.403,.064,.128,ink],[.31,.337,.137,.027,gold],
+        [.256,.31,.29,.28,mint],[.364,.274,.469,.087,ink],[.36,.361,.526,.035,gold],[.322,.322,.555,.025,sky]]){
+        add(new T.CylinderGeometry(a,b,h,8),m,0,y,0).rotation.y=Math.PI/8;
+      }
+      K.gem('#ffdb73',0,.292,.27,.061,.097,.04);
+      const q=P.jewel=K.groupAt(0,.558,0);
+      const cut=new T.CylinderGeometry(.076,.149,.156,6);
+      for(const i of [-1,0,1]){
+        const shard=K.groupAt(i*.103,.008,0,q);shard.rotation.z=-i*.422;
+        const m=std(i===0?'#7480de':i<0?'#64d6d9':'#cb8acd',.36),scale=i?.632:1;
+        shard.scale.setScalar(scale);m.flatShading=true;
+        add(new T.CylinderGeometry(.149,.105,.322,6),m,0,.161,0,shard);
+        add(cut,m,0,.4,0,shard);
+        K.gem('!#eefeff',.038,.354,.117,.022,.064,.019,shard);
       }
     } else if (id === 'slide') {
       // はしご(うしろ) → だい → すべる ところ(まえ)
@@ -182,7 +341,7 @@
 
   // つかう: 近くまで あるいてから start。step(dt) が true を かえしたら おわり。
   // ctx = {T, me(root を うごかす), buddy(いれば), h(キャラの せたけ), fx(t: 'say'|'sound'|'sparks'|'hearts'|'bubbles', v)}
-  const APPROACH = {slide: [0, -1.45], swing: [0, 1.15], trampoline: [0, 1.25], blocks: [0, .75], seesaw: [.55, 1.35], bath: [0, 1.05], toilet: [0, 1.1], stool: [0, .55], bench: [-.3, .95], otomobed: [0, .9]};
+  const APPROACH = {slide: [0, -1.45], swing: [0, 1.15], trampoline: [0, 1.25], blocks: [0, .75], seesaw: [.55, 1.35], bath: [0, 1.05], toilet: [0, 1.1], stool: [0, .55], bench: [-.3, .95], logseat: [0,.82], cloudpillow: [0,.91], otomobed: [0, .9]};
   function approachXZ(id, x, z, ry) { const a = APPROACH[id] || [0, 1], c = Math.cos(ry || 0), sn = Math.sin(ry || 0); return [x + a[0] * c + a[1] * sn, z - a[0] * sn + a[1] * c]; }
   function approach(T, F) { const a = APPROACH[F.id] || [0, 1]; return F.root.localToWorld(new T.Vector3(a[0], 0, a[1])).setY(0); }
 
@@ -193,20 +352,46 @@
     const h = ctx.h || 1, fx = ctx.fx || (() => {});
     let said = 0;
     const once = (k, fn) => { if (!(said & k)) { said |= k; fn(); } };
-    if(F.id==='meadowmat'){
+    if(F.id==='pinwheel'||F.id==='gemstand'||F.id==='bookshelf'){
+      const p=F.P, wheel=p.rotor, jewel=p.jewel, book=p.book;
+      u.dur=wheel?3.1:3.8;u.exit=W(0,0,1);
+      u.step=t=>{
+        face(Math.PI);
+        const k=Math.max(0,Math.min(1,t/u.dur)),rise=Math.sin(Math.PI*ease(k));
+        if(wheel)wheel.rotation.z=-Math.PI*10*(1-Math.pow(1-k,3));
+        if(jewel){jewel.position.y=.558+.257*rise;jewel.rotation.y=Math.PI*2*ease(k);}
+        if(book){book.position.z=.038+.319*rise;book.position.y=.497+.148*rise;book.rotation.z=-.31*rise;}
+        once(1,()=>{
+          fx('say',wheel?'くるくる〜！':jewel?'きらきら！':'むかし むかし…',2);
+          fx('sound',wheel?'whee':jewel?'happy':'pop');
+        });
+        if(k>.42)once(2,()=>{
+          if(book)fx('say',['ほしが おちてきたよ','もりに たまごが ひとつ','くもに のって そらへ！'][Math.floor(Math.random()*3)],2);
+          else fx('sparks',jewel?7:3);
+        });
+      };
+      u.end=()=>{
+        if(wheel)wheel.rotation.z=0;
+        if(jewel){jewel.position.y=.558;jewel.rotation.y=0;}
+        if(book){book.position.z=.038;book.position.y=.497;book.rotation.z=0;}
+      };
+    }else if(F.id==='meadowmat'||F.id==='cloudpillow'){
+      const pillow=F.P.pillow;
       u.dur=5.1;u.exit=W(0,0,.9);
       u.step=t=>{
-        const w=Math.min(1,t/.48,(u.dur-t)/.48);face(0);
-        R.position.copy(W(0,.247*w+.19*Math.sin(w*Math.PI),.91*(1-w)));
+        const w=Math.max(0,Math.min(1,t/.48,(u.dur-t)/.48));face(0);
+        if(pillow)pillow.scale.y=1-.17*w;
+        R.position.copy(W(0,(pillow?.274:.247)*w+.19*Math.sin(w*Math.PI),.91*(1-w)));
         ctx.me.setState(w===1?'sit':'idle');
-        if(w===1)once(1,()=>{fx('say','ふかふか〜');fx('hearts',2);});
+        if(w===1)once(1,()=>{fx('say',pillow?'ふわぁ…':'ふかふか〜');fx('hearts',2);});
       };
-    }else if(F.id==='caplamp'||F.id==='gemclock'||F.id==='pocketboss'){
+      if(pillow)u.end=()=>{pillow.scale.y=1;};
+    }else if(F.id==='starlamp'||F.id==='caplamp'||F.id==='gemclock'||F.id==='pocketboss'){
       u.dur=2.2;u.exit=W(0,0,.92);
       u.step=t=>{
         face(Math.PI);
         once(1,()=>{
-          if(F.id==='caplamp'){
+          if(F.id==='caplamp'||F.id==='starlamp'){
             F.P.on=!F.P.on;F.P.light.visible=F.P.on;F.P.cap.material.emissiveIntensity=F.P.on?1:0;
             fx('say',F.P.on?'ぽっ！':'おやすみ');fx('sound','pop');
           }else if(F.id==='gemclock'){
@@ -295,14 +480,15 @@
         else { R.visible = true; const k = ease((t - 4.3) / .6); R.position.copy(W(0, 0, lerp(.1, 1.1, k))); face(0); ctx.me.setState(k < 1 ? 'walk' : 'idle'); once(2, () => { fx('say', 'すっきり！'); fx('sparks', 3); }); }
       };
       u.end = () => { F.P.door.rotation.y = 0; R.visible = true; };
-    } else if (F.id === 'stool' || F.id === 'bench') {
+    } else if (F.id === 'stool' || F.id === 'logseat' || F.id === 'bench') {
+      const stepZ=F.id==='logseat'?.82:.6;
       const sx = F.id === 'bench' ? -.32 : 0, sy = F.id === 'bench' ? .46 : .44, bud = F.id === 'bench' ? ctx.buddy : null;
-      u.dur = 6; u.exit = W(sx, 0, .6);
+      u.dur = 6; u.exit = W(sx, 0, stepZ);
       u.step = (t) => {
         face(0);
-        if (t < .45) { const k = ease(t / .45); R.position.copy(W(sx, Math.sin(k * Math.PI) * .25 + sy * k, lerp(.45, .02, k))); }
+        if (t < .45) { const k = ease(t / .45); R.position.copy(W(sx, Math.sin(k * Math.PI) * .25 + sy * k, lerp(F.id==='logseat'?stepZ:.45, .02, k))); }
         else if (t < 5.5) { R.position.copy(W(sx, sy, .02)); ctx.me.setState('sit'); once(1, () => fx('say', bud ? 'いっしょに ひとやすみ' : 'ふぅ〜', 1.8)); if (t > 3) once(2, () => fx('hearts', 1)); }
-        else { const k = ease((t - 5.5) / .5); R.position.copy(W(sx, sy * (1 - k) + Math.sin(k * Math.PI) * .2, lerp(.02, .6, k))); }
+        else { const k = ease((t - 5.5) / .5); R.position.copy(W(sx, sy * (1 - k) + Math.sin(k * Math.PI) * .2, lerp(.02, stepZ, k))); }
         if (bud) { bud.root.position.copy(W(.36, .44, 0)); bud.root.rotation.y = yaw0; }
       };
       u.holdsBuddy = !!bud;

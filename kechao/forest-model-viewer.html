@@ -1,0 +1,40 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>森のあいて 3D見本</title>
+<style>*{box-sizing:border-box}body{color:#473326;background:#eee0c8;font:16px system-ui,sans-serif;margin:0;text-align:center}h1{font-size:24px;margin:12px 0 6px}p{margin:4px auto 8px}canvas{display:block;width:min(100vw,760px);height:clamp(290px,57vh,600px);margin:auto;background:#f5e9d5;touch-action:none;border-radius:18px}button,select{font:inherit;border:1px solid #ba976b;border-radius:8px;padding:7px 11px;background:#fff9ed;color:#473326;margin:3px}button[aria-pressed=true]{background:#f0d3a9}#controls{max-width:760px;margin:auto}</style>
+<h1>森のあいて 3D見本</h1><p id="info">モデルを読み込み中</p><div id="view"></div><div id="controls"><label>あいて <select id="pick"></select></label><br><button data-clip="idle">ふつう</button><button data-clip="walk">あるく</button><button data-clip="guard">かまえる</button><button data-clip="cheer">よろこぶ</button></div><p>ドラッグで回す • ホイールで近づく</p>
+<script src="vendor/three.min.js"></script><script src="vendor/GLTFLoader.js"></script><script src="forest-roster.js"></script><script src="forest-asset-overrides.js"></script><script src="beast-models.js"></script>
+<script>
+(async()=>{
+ const T=THREE,scene=new T.Scene(),view=document.querySelector('#view'),info=document.querySelector('#info'),pick=document.querySelector('#pick');
+ scene.background=new T.Color('#f5e9d5');
+ const renderer=new T.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});renderer.outputEncoding=T.sRGBEncoding;renderer.setPixelRatio(Math.min(2,devicePixelRatio));view.append(renderer.domElement);
+ const c=renderer.domElement, cam=new T.PerspectiveCamera(34,1,.01,70);
+ scene.add(new T.HemisphereLight('#fff5e3','#635a58',1.35));
+ let key=new T.DirectionalLight('#fff5dc',1.40);key.position.set(4,6,5);scene.add(key);
+ key=new T.DirectionalLight('#bcd7fb',.62);key.position.set(-4,3,-5);scene.add(key);
+ let model=null,center=new T.Vector3(),r=3,theta=.62,elev=.32,zoom=1,last=performance.now(),serial=0,drag=null,mode='idle',name='';
+ function camSet(){const d=r*2.68*zoom;cam.position.set(center.x+Math.sin(theta)*Math.cos(elev)*d,center.y+Math.sin(elev)*d,center.z+Math.cos(theta)*Math.cos(elev)*d);cam.lookAt(center)}
+ function resize(){const w=c.clientWidth,h=c.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+ function pose(m){mode=m;document.querySelectorAll('[data-clip]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.clip===m)));}
+ for(const k of ForestRoster.ids){const o=document.createElement('option');o.value=k;o.textContent=ForestRoster.entries[k].name;pick.append(o);}
+ async function select(k){
+   const D=ForestRoster.entries[k];if(!D)return false;
+   const n=++serial;info.textContent=D.name+'を よびだし中';pick.value=k;await ForestBeasts.load(T,[D.asset]);
+   if(n!==serial)return false;
+   const fresh=ForestBeasts.make(T,D.asset,D);if(!fresh){info.textContent='モデルが読めませんでした。';return false;}
+   if(model){scene.remove(model.root);model.release();}
+   model=fresh;scene.add(model.root);
+   const b=new T.Box3().setFromObject(model.root);b.getCenter(center);r=.56*b.getSize(new T.Vector3()).length();
+   theta=.62;elev=.33;zoom=1;pose('idle');name=D.name;info.textContent=D.name+' • '+D.sub;camSet();return true;
+ }
+ pick.addEventListener('change',()=>select(pick.value));
+ document.querySelectorAll('[data-clip]').forEach(b=>b.addEventListener('click',()=>pose(b.dataset.clip)));
+ c.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId);});
+ c.addEventListener('pointermove',e=>{if(!drag)return;theta+=(e.clientX-drag[0])*.012;elev=Math.max(-.44,Math.min(1.22,elev+(e.clientY-drag[1])*.013));drag=[e.clientX,e.clientY];camSet();});
+ for(const t of ['pointerup','pointercancel'])c.addEventListener(t,()=>drag=null);
+ c.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.55,Math.min(1.55,zoom+Math.sign(e.deltaY)*.07));camSet()},{passive:false});
+ window.addEventListener('resize',()=>{resize();camSet()});
+ function loop(t){const dt=Math.min(.06,(t-last)/1000);last=t;if(model){model.pose(mode,dt);model.feedback(mode,0,false,t/1000);}renderer.render(scene,cam);requestAnimationFrame(loop);}
+ resize();window.modelGallery={select,pose,canvas:c,get model(){return model},get name(){return name}};
+ await select(pick.value);requestAnimationFrame(loop);
+})().catch(e=>{document.querySelector('#info').textContent='3Dを表示できませんでした';console.error(e)});
+</script></html>
