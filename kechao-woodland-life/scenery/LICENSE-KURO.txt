@@ -1,0 +1,12 @@
+LICENSE (summary) - City Kit by Kuro Assets
+
+You MAY:
+- use these assets in personal and commercial projects (games, apps, videos, renders, prototypes);
+- modify them as you like;
+- ship them inside a compiled or packaged product (for example a game build or a Roblox experience).
+
+You may NOT:
+- resell, share or redistribute the asset files themselves, modified or not, on their own or in another asset pack, template or kit;
+- claim that you created the original assets.
+
+The assets are provided "as is", without warranty.

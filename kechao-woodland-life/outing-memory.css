@@ -1,0 +1,40 @@
+.outing-memory{background:#fff9e9;border-color:#a07852}
+.om-scene{position:relative;min-height:128px;overflow:hidden;border:1px solid #b3ae7e;border-radius:13px;display:grid;place-items:center;background:linear-gradient(155deg,#c8d7a0,#e6e6ac);isolation:isolate}
+.om-scene>svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.om-controls{display:flex;gap:7px;justify-content:center;margin-top:9px;flex-wrap:wrap}
+.outing-memory .om-choice{display:flex;align-items:center;justify-content:center;gap:4px;padding:3px 6px;flex:1 1 auto;font-size:12px;touch-action:none}
+.om-choice[aria-pressed=true],.om-photo-buttons button[aria-pressed=true]{background:#e2ecd2;border:2px solid #598074}
+.om-chip{display:grid;place-items:center;border-radius:50%;min-width:24px;height:24px;background:var(--swatch,#f3ddad);color:#fffdee;text-shadow:0 1px #7f5945;font-size:16px}
+.om-beds{display:grid;grid-template-columns:repeat(4,1fr);width:min(90%,340px);gap:6px;position:relative}
+.outing-memory .om-bed{min-height:44px;border:0;background:radial-gradient(ellipse,#bc9262 0 63%,#836341 75%,transparent 79%);color:#fff8de;text-shadow:0 1px #7c5d3e;font-size:22px}
+.outing-memory .om-bed:disabled{opacity:1;color:var(--swatch);text-shadow:0 1px #443923}
+.outing-memory .om-bed[data-seed=true]{transform:none;color:#8ec48e}
+.outing-memory .om-confirm{width:100%;background:#477a67;color:#fffaf0;border-color:#346051}
+.outing-memory>button.om-confirm{margin-top:8px}
+.outing-memory .om-plate{background:#fffcec;border:3px double #b18566;border-radius:999px;padding:3px 14px;min-width:105px;min-height:57px;box-shadow:0 3px #995d4d65;color:#6b4941}
+.outing-memory .om-plate:disabled{opacity:1;font-size:25px}
+.outing-memory .om-hover{outline:3px solid #5a9573}
+.om-ghost{z-index:12;position:fixed;transform:translate(-50%,-50%);font-size:40px;pointer-events:none;filter:drop-shadow(1px 3px 4px #3b403378)}
+.om-fed{background:#bfd59c}
+.om-bushes{width:90%;display:grid;grid-template-columns:repeat(3,1fr);align-items:end;gap:7px}
+.outing-memory .om-bush{height:69px;position:relative;border:0;border-radius:0;background:none;overflow:visible;z-index:0}
+.outing-memory .om-bush::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 31% 74%,#608d57 0 28%,transparent 30%),radial-gradient(ellipse at 68% 71%,#779954 0 28%,transparent 30%),radial-gradient(ellipse at 50% 52%,#9dba73 0 30%,transparent 33%);filter:drop-shadow(1px 3px 1px #64875755)}
+.om-rustle::before{animation:om-lean 1.3s ease-in-out infinite;transform-origin:50% 90%}
+.om-bush.om-rustle::after{content:'✦';color:#f6ffee;position:relative;left:19%;top:-29%;text-shadow:0 1px #5b7150}
+.om-bush.om-quiet{opacity:.53}.om-bush.om-rabbit{font-size:33px;animation:none}.om-bush.om-rabbit::before,.om-bush.om-rabbit::after{content:none}
+@keyframes om-lean{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(7deg)}}
+@media(prefers-reduced-motion:reduce){.om-rustle::before{animation:none}.om-bush.om-rustle::after{content:'✦'}}
+.om-finds{font-size:40px;color:#527550;filter:drop-shadow(0 2px #eee9b4)}
+.om-mail{background:linear-gradient(160deg,#accea5,#f0d29d)}
+.om-openletter,.om-water-target{position:absolute;bottom:5px;right:6px;padding:2px 8px}
+.om-photo{height:170px;background:#516f54}
+.om-photo-view{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;object-position:50% 51%}
+.om-camera-frame{position:absolute;inset:6%;border:2px solid #fffef2;border-radius:11px;box-shadow:0 0 0 100px #192a2766;pointer-events:none;transition:inset .18s}
+.om-camera-frame[data-frame=near]{inset:16% 26%}
+.om-photo-buttons{display:flex;gap:5px;width:100%}
+.om-photo-buttons button{flex:1}
+.om-view-holder{position:relative;height:100%;aspect-ratio:9/16;max-width:100%;overflow:hidden;box-shadow:0 2px 9px #14271899}
+.om-photo-view{object-fit:fill}
+.om-camera-frame[data-frame=wide]{inset:1%;box-shadow:none}
+.om-camera-frame[data-frame=near]{inset:16% auto;left:var(--om-frame-x,50%);width:48%;transform:translateX(-50%);box-sizing:border-box}
+.om-photo-buttons[hidden]{display:none}

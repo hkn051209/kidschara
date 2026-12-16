@@ -1,0 +1,24 @@
+#advUI #advVital{width:min(220px,100%);min-width:min(155px,100%);box-sizing:border-box;border:2px solid #ffebc6;border-radius:16px;background:#123f3bec;color:#fff6e5;padding:4px 8px 5px;box-shadow:0 3px 7px #132a2040;font-size:clamp(12px,3.8vw,15px);line-height:1.15;}
+#advUI #advVital .vLine{display:flex;justify-content:space-between;align-items:baseline;gap:7px;}
+#advUI #advVital .vLine b{color:#ffe08d;}
+#advUI .lifePipe,#advUI .xpPipe,.levelCard .xpPipe{height:8px;overflow:hidden;border-radius:999px;background:#052b24;width:100%;margin-top:4px;display:block;}
+#advUI .xpPipe,.levelCard .xpPipe{height:3px;background:#674b32;}
+#advUI .lifePipe i,#advUI .xpPipe i,.levelCard .xpPipe i{display:block;height:100%;width:0;border-radius:999px;}
+#advUI .lifePipe i{background:#81e7a4;transition:width .22s ease;}
+#advUI .lifePipe.is-low i{background:#ffd07b;}
+#advUI .xpPipe i,.levelCard .xpPipe i{background:#ffd67a;}
+#advUI #advCounter{position:absolute;bottom:calc(var(--foot) + var(--controls) + 8px);right:var(--pad);display:block;pointer-events:none;font-size:12px;color:#503019;background:#ffe8a0;border:2px solid #fffbdf;border-radius:10px;padding:4px 7px;}
+#advUI #advCounter[hidden]{display:none}
+#advUI .hudL{min-width:0}
+.levelCard{background:#fff5dd;border:1px solid #e4b873;border-radius:15px;margin:9px 0;padding:9px 12px;color:#4c3421;font-size:13px;line-height:1.45}
+.levelCard b{font-size:15px;color:#365747}
+.levelCard .levelFacts{display:block;margin-top:3px;color:#503b2a}
+.levelCard .xpPipe{height:6px;background:#dcc39e;}
+.levelCard .xpPipe i{background:#d88a23}
+#stage #levelToast{position:absolute;z-index:20;left:50%;top:40%;transform:translateX(-50%);pointer-events:none;width:max-content;max-width:min(290px,83%);background:#ffefd0;color:#4c321b;font-size:15px;line-height:1.5;border:2px solid #d89a4e;border-radius:16px;box-shadow:0 5px 18px #271a2980;text-align:center;padding:8px 12px;}
+#stage #levelToast b{display:block;font-size:19px;color:#345748}
+@media (max-width:370px){#advUI #advVital{min-width:min(130px,100%);padding-inline:6px}}
+@media (orientation:landscape) and (max-height:500px){#advUI #advVital{padding-block:3px}#stage #levelToast{top:44%;}}
+@media(prefers-reduced-motion:reduce){#advUI .lifePipe i{transition:none;}}
+#advUI #advMon .bar i {background:linear-gradient(#ff9b8a,#f06668);}
+@media(max-height:450px) and (min-width:540px){#pickLevel{margin:3px 0;padding:4px 8px}#pickLevel .levelFacts{display:inline;margin-inline-start:8px}}

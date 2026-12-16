@@ -1,0 +1,226 @@
+#nature{position:fixed;inset:0;z-index:1000;background:#123b34cf;display:grid;place-items:center;box-sizing:border-box;padding:max(7px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));color:#244b40}
+#nature[hidden]{display:none}
+#nature section{box-sizing:border-box;background:#fff7e4;border:3px solid #f4d395;box-shadow:0 4px #a86739;width:min(100%,850px);height:min(100%,760px);min-height:0;overflow:hidden;display:flex;flex-direction:column;border-radius:24px;padding:9px;gap:7px}
+#nature header,#nature footer,#nature nav{display:flex;align-items:center;justify-content:center;gap:7px;flex:none}
+#nature header{justify-content:space-between;padding:0 5px}
+#nature strong{font-size:clamp(17px,4.5vw,23px);line-height:1.25;display:block}
+#nature small{display:block;color:#855330;font-size:14px}
+#nature button{touch-action:manipulation;font-weight:800;color:#543a24;border:2px solid #ebd4ae;background:#fffdf6;min-height:44px;font-size:15px;padding:4px 13px;line-height:1.3;box-shadow:0 2px #d3b691;flex-shrink:0}
+#nature button.yes{background:#176653;color:white;border-color:#245b47;box-shadow:0 2px #184434}
+#nature main{position:relative;flex:1;min-height:0;border-radius:17px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:#f3e7cb}
+#nature .activity canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#nature .activity footer span{font-weight:bold;text-align:center;line-height:1.3}
+#nature .activity footer button.yes{min-width:109px;font-size:17px}
+#nature .journal main{display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:7px;padding:8px;align-content:start}
+#nature .tile{display:flex;flex-direction:column;position:relative;border-radius:16px;padding:3px 0 8px;font-size:13px;overflow-wrap:anywhere;white-space:normal}
+#nature .tile canvas{width:min(100%,105px)}
+#nature .tile b{position:absolute;right:7px;top:5px;color:#bd3951}
+#nature .detail main{display:flex;align-items:center;justify-content:space-evenly;background:linear-gradient(135deg,#e4f3d6,#ffebc7);gap:6px;padding:8px}
+#nature .detail main canvas{width:42%;max-width:300px;flex:none}
+#nature article{max-height:100%;line-height:1.4;font-size:15px}
+#nature article p{margin:5px 0}
+#nature .fav{color:#a72944;margin:6px 0}
+@media(orientation:portrait){#nature .detail main{display:block;text-align:center}#nature .detail main canvas{width:64%}#nature article{max-height:none}}
+@media(max-width:530px){#nature button{padding:4px 9px;font-size:14px}#nature footer,#nature nav{flex-wrap:wrap;gap:4px}#nature footer button{flex-shrink:1;white-space:normal}#nature .activity footer span{flex:1}#nature .activity footer button.yes{min-width:80px;font-size:15px}}
+@media(max-height:420px){#nature section{gap:5px;padding:6px}#nature strong{font-size:17px}#nature article{font-size:14px}#nature .detail main canvas{width:34%;max-height:100%;object-fit:contain}#nature small{font-size:13px}}
+#nature .journal main{grid-auto-rows:116px}
+#nature .tile{min-height:110px;height:100%;justify-content:center;line-height:1.2}
+#nature .tile canvas{height:67px;width:96px;flex:none}
+#nature nav{border:none;padding:0;box-shadow:none;background:transparent}
+#nature .tile b{background:#fff9ee;border-radius:10px;padding:1px 4px}
+#nature .detail main canvas{aspect-ratio:10/7}
+#nature .detail article small{max-width:320px}
+.myCatch{pointer-events:none;position:absolute;width:90px;height:63px;transform:translate(-50%,-50%);filter:drop-shadow(0 2px 2px #fff) drop-shadow(0 0 4px #ffffb0)}
+#nature .places main{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;padding:9px;background:linear-gradient(160deg,#e6f0ce,#ffe4b6)}
+#nature .spot{width:clamp(120px,17.5vw,216px);height:auto;display:flex;flex-direction:column;padding:5px 5px 9px;gap:6px;border-radius:18px}
+#nature .spot canvas{width:100%;border-radius:13px}
+#nature .activity header>div{flex:1}
+#nature .activity header button{padding-inline:10px}
+#nature .detail article{overflow:auto;overscroll-behavior:contain}
+#nature .detail main canvas{cursor:pointer}
+#nature .journal .tile{gap:2px}
+#nature .detail strong{color:#0d614f}
+#nature .journal .tile b{font-size:12px;right:2px;top:2px}
+#trip{max-height:90%;overflow:auto}
+#foundTxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+@media(min-width:531px){#nature .places .spot:nth-last-child(2):first-child,#nature .places .spot:nth-child(2):last-child{width:min(35%,240px)}}
+#nature .keeper main{padding:9px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(275px,100%),1fr));gap:10px;align-content:start}
+#nature .tankCard{background:#fffcf0;border-radius:20px;padding:9px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;border:2px solid #e7c996}
+#nature .tankCard strong{width:100%;text-align:center;font-size:16px}
+#nature .residents{width:100%;display:flex;justify-content:center;align-items:center;height:62px;background:#e0f4eb;border-radius:12px}
+#nature .residents canvas{width:29%;max-width:84px}
+#nature .tankCard button{font-size:14px;padding:4px 8px;flex-shrink:1}
+#nature .tile.active{border:3px solid #178469;background:#dbf7e7}
+#nature .tile small{font-size:11px}
+#nature.watching{background:#112e33}
+#nature .aquaview{max-width:1260px;width:100%;height:100%;color:#fff6da;background:#14393c;border-color:#dbbd78}
+#nature .aquaview small{color:#f7dcab}
+#nature .aquaview canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#nature .aquaview main{background:#163639;overflow:hidden}
+@media(max-width:510px){#nature .aquaview button{padding:3px 6px;font-size:13px}}
+
+/* みずべの釣り手帳。虫取り・水槽・通常の図鑑には変更を加えない。 */
+#nature:not(.watching) section:is(.shores,.angling,.landed) {
+  background:linear-gradient(170deg,#fffdf0,#fff1d5);padding:10px;gap:10px;color:#244f48;
+}
+#nature:not(.watching) .shores main {
+  background:transparent;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+  justify-items:center;align-items:center;padding:6px;overflow:auto;
+}
+#nature:not(.watching) .shores button.spot {
+  width:100%;max-width:415px;font-size:19px;gap:6px;box-shadow:0 3px #b78c5d;
+  background:#fffdf4;border:2px solid #caa06e;padding:6px 6px 8px;
+}
+#nature .shores .spot canvas {height:auto;max-height:46vh;object-fit:cover}
+#nature:not(.watching) section.shores {height:auto;max-height:100%}
+#nature:not(.watching) .shores header button {margin-bottom:3px}
+#nature .angling main {isolation:isolate;overflow:hidden;cursor:pointer}
+#nature .angling main:after {
+  position:absolute;content:'';inset:0;pointer-events:none;border-radius:inherit;
+  box-shadow:inset 0 0 0 1.4px #245c4d65,inset 0 0 25px #05373458;
+}
+#nature .angling header {gap:5px;padding:0}
+#nature .angling header small {font-size:13px;line-height:1.3;color:#765536;margin-top:2px}
+#nature .angling header strong {font-size:clamp(16px,4.8vw,22px)}
+#nature .angling header>button {padding:3px 10px}
+#nature .fishingSteps {
+  display:flex;flex:none;align-items:center;justify-content:center;gap:7px;
+  font-size:14px;font-weight:700;color:#75593a;line-height:1.1;
+}
+#nature .fishingSteps b {
+  flex:1;display:flex;align-items:center;justify-content:center;gap:6px;
+  padding:5px 0;background:#f7eace;border-radius:12px;
+}
+#nature .fishingSteps b:before {
+  display:inline-grid;place-items:center;background:#fffbeb;border-radius:50%;width:18px;height:18px;font-size:12px;color:#5d4228;
+}
+#nature .fishingSteps b:first-child:before {content:'1'}
+#nature .fishingSteps b:nth-child(2):before {content:'2'}
+#nature .fishingSteps b:last-child:before {content:'3'}
+#nature [data-cast=ready] b:first-child,
+#nature [data-cast=wait] b:nth-child(2),
+#nature [data-cast=win] b:last-child {background:#236b5e;color:white}
+#nature [data-cast=bite] b:last-child {background:#ba4523;color:white}
+#nature .angling footer {min-height:57px;flex-wrap:nowrap;padding:0 1px 3px;gap:5px}
+#nature .angling footer span {flex:1;max-width:360px;font-size:clamp(14px,4.25vw,19px);text-wrap:balance}
+#nature:not(.watching) .angling footer button.yes {
+  flex:0 0 min(42%,235px);min-height:54px;font-size:clamp(17px,4.9vw,21px);
+  background:linear-gradient(#348474,#206252);color:#fffef7;border:2px solid #1b5e4f;
+  box-shadow:inset 0 2px #ffffff42,0 3px #18473b;border-radius:18px;opacity:1;padding-inline:6px
+}
+#nature:not(.watching) .angling footer button.yes:disabled {
+  background:#e4e9da;color:#425f53;border-color:#aec3a3;box-shadow:0 2px #97ae93;
+}
+#nature:not(.watching) .angling[data-cast=bite] footer button.yes {
+  background:linear-gradient(#ffc950,#ffac36);color:#64250e;box-shadow:0 3px #9d502b,inset 0 2px #fffadb;
+  border:2px solid #b8542c;font-size:21px;
+}
+#nature .angling[data-cast=bite] footer span {color:#a7371d}
+#nature:not(.watching) section.landed main {
+  background:radial-gradient(ellipse at top,#fffddc,#c6f2df 50%,#a5dedb);color:#214b43;
+}
+#nature .landed main canvas {filter:drop-shadow(0 5px 5px #18483835)}
+#nature .landed article {background:#fffdf0;border-radius:19px;padding:10px 14px}
+#nature .landed article small {margin-inline:auto}
+@media (orientation:portrait){
+ #nature:not(.watching) .shores main {grid-template-columns:minmax(0,1fr);gap:14px;padding:3px 3px 7px}
+ #nature:not(.watching) .shores .spot canvas {max-height:calc(50dvh - 134px)}
+ #nature .landed main canvas {width:min(88%,320px);max-height:35dvh;object-fit:contain}
+}
+@media (max-width:360px){
+ #nature .angling header>button {padding:3px 7px}
+ #nature .angling header small {font-size:12px}
+ #nature .angling .fishingSteps b {font-size:13px;gap:3px}
+}
+@media (max-height:510px){
+ #nature:not(.watching) section:is(.angling,.shores,.landed){padding:6px;gap:6px}
+ #nature .angling .fishingSteps {display:none}
+ #nature .angling footer {min-height:45px}
+ #nature:not(.watching) .angling footer button.yes {min-height:44px}
+ #nature .landed article {padding:4px 9px}
+ #nature:not(.watching) .shores .spot canvas {max-height:calc(100dvh - 220px)}
+}
+
+/* 森の観察手帳。場所を変えても閉じず、どの遊びも同じ大きな補助ボタンを残す。 */
+#nature:not(.watching) section:is(.woodland,.glades) {
+  background:linear-gradient(166deg,#fffdf2,#f4ecd1);border-color:#e4c791;color:#274a3f;
+}
+#nature .activity header>div {min-width:0}
+#nature .activity header small {line-height:1.3;overflow-wrap:anywhere}
+#nature .woodland main {isolation:isolate;overflow:hidden;cursor:pointer;background:#334e45}
+#nature .woodland main:after {
+  position:absolute;content:'';inset:0;pointer-events:none;border-radius:inherit;
+  box-shadow:inset 0 0 0 2px #22383261,inset 0 0 27px #162b2766;
+}
+#nature .woodland .habitatTag {
+  position:absolute;z-index:1;top:9px;left:10px;pointer-events:none;
+  background:#274c40eb;color:#fffde8;border:1px solid #fff3c9a1;
+  padding:5px 11px;border-radius:15px;font-weight:bold;font-size:14px;white-space:nowrap;
+}
+#nature .woodland footer {min-height:55px;flex-wrap:nowrap;padding:0 1px 3px;gap:5px}
+#nature .woodland footer span {flex:1;max-width:360px;font-size:clamp(14px,4vw,18px);text-wrap:balance}
+#nature:not(.watching) .woodland footer button.yes {
+  flex:0 0 min(46%,235px);min-height:52px;font-size:clamp(15px,4.5vw,20px);
+  background:linear-gradient(#408673,#246354);color:#fffef7;border:2px solid #1b5e4f;
+  box-shadow:inset 0 2px #ffffff42,0 3px #18473b;border-radius:18px;padding-inline:5px;
+}
+#nature:not(.watching) .woodland footer button.yes:disabled {
+  background:#e4e9da;color:#425f53;border-color:#aec3a3;box-shadow:0 2px #97ae93;
+}
+#nature:not(.watching) .woodland[data-cast=net] footer button.yes {
+  background:linear-gradient(#ffd582,#ffb445);color:#632f14;box-shadow:inset 0 2px #fff4be,0 3px #a46632;
+  border:2px solid #9d6035;
+}
+#nature .woodland[data-cast=net] b:last-child {background:#9f5330;color:white}
+#nature :is([data-cast=tug],[data-cast=lure]) b:nth-child(2) {background:#236b5e;color:white}
+#nature .glades main {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;
+  align-items:stretch;justify-items:stretch;gap:9px;padding:8px;
+  background:linear-gradient(138deg,#e4eed2,#eddfba);
+}
+#nature .glades .spot {width:100%;height:100%;box-sizing:border-box;gap:2px;font-size:16px}
+#nature .glades .spot canvas {aspect-ratio:1.76;object-fit:cover;margin-bottom:2px}
+#nature :is(.glades,.shores) .spot small {line-height:1.3;font-size:13px;color:#734e30}
+#nature .activity button:focus-visible,#nature .places button:focus-visible {outline:3px solid #9d5031;outline-offset:2px}
+@media(min-width:590px){#nature .glades main{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-height:470px){
+  #nature:not(.watching) section:is(.woodland,.glades){padding:6px;gap:6px}
+  #nature .woodland .fishingSteps {display:none}
+  #nature .woodland footer {min-height:45px}
+  #nature:not(.watching) .woodland footer button.yes {min-height:44px}
+}
+@media(max-width:360px){
+  #nature .woodland header>button {padding-inline:6px;font-size:13px}
+  #nature .woodland .fishingSteps b {font-size:13px;gap:3px}
+}
+#nature .activity header .natureConditions {display:flex;flex-wrap:wrap;column-gap:7px;row-gap:1px;font-size:13px}
+#nature .activity .natureConditions span {white-space:nowrap}
+
+/* Use touch-player controls instead of panning while dragging fishing aim or sneaking. */
+#nature .activity canvas {touch-action:none;}
+#nature .woodland[data-cast=approach] .fishingSteps b:nth-child(2) {background:#236b5e;color:white;}
+
+/* Field-notebook finish and reduced-motion affordances. Canvas motion itself
+   is gameplay, so the aim markers and timer are retained in that mode. */
+#nature :is(.angling,.woodland,.shores,.glades) {
+  --journal-line:#b6a17a;
+  border-color:#967951;
+  background:linear-gradient(162deg,#fff9e9,#f3e4c2);
+}
+#nature :is(.angling,.woodland) main{
+  box-shadow:inset 0 0 0 2px #ffffdb44,0 0 0 1px #8c8159;
+}
+#nature .activity .fishingSteps b {
+  border:1px solid #bcad8a;
+  box-shadow:inset 0 1px #ffffff73;
+}
+#nature .activity footer span[role=status]{white-space:normal;line-height:1.25;color:#294a40}
+#nature .angling[data-cast=tug] footer button.yes {
+  background:#e5edf0;color:#245558;border-color:#78a6a7;
+  box-shadow:0 2px #5b8d90;
+}
+#nature .woodland[data-cast=net] footer span[role=status]{color:#63391f}
+@media(max-width:360px){
+  #nature .activity footer span[role=status]{font-size:13px}
+  #nature:not(.watching) .activity footer button.yes{max-width:46%;min-width:0}
+}
