@@ -68,7 +68,36 @@
       for(const [k,re] of Object.entries({idle:/idle|rest|breath/,walk:/walk|move|run|flight|crawl/,guard:/guard|attack|wind|roar/,cheer:/cheer|happy|victory/,down:/death|down|fall/}))if(!actions[k]&&re.test(key))actions[k]=actions[key];
     }
     let last=null;
+    const bones={};if(id==='tobariwani')sc.traverse(o=>{if(o.isBone)bones[o.name]=o;});
+    const offsets=new Map(),axis=new T.Vector3(),spin=new T.Quaternion();
+    function turn(name,x,y,z){
+      const j=bones[name]||bones[name.replace(/\./g,'')];if(!j)return;
+      if(!offsets.has(j))offsets.set(j,j.quaternion.clone());
+      const a=Math.hypot(x,y,z);if(a>0)j.quaternion.multiply(spin.setFromAxisAngle(axis.set(x,y,z).multiplyScalar(1/a),a));
+    }
+    function huntPose(phase,age,hit,dt){
+      const winding=phase.startsWith('wind-'),water=phase==='water';
+      const clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>x*x*(3-2*x);
+      const t=Math.max(0,age);
+      const wind=winding?ease(clamp(t/.65)):water?1-ease(clamp(t/.16)):0;
+      const push=water?Math.sin(Math.PI*clamp(t/.45))**.72:0;
+      const slump=phase==='open'?ease(clamp(t/.27))*(.61+.39*Math.exp(-t*2)):0;
+      const r=clamp(hit/.59),flinch=r*(.87+.50*Math.sin((1-r)*17));
+      const breathe=.055*Math.sin(performance.now()*.0032);
+      turn('Head',breathe-.32*wind+.36*push-.32*flinch,.29*slump+.12*wind-.33*flinch,.18*flinch);
+      turn('Body',-.051*wind+.075*push-.08*flinch,.088*flinch,.065*slump);
+      for(const k of ['R','L']){
+        const sign=k==='R'?1:-1,q=winding?Math.sin(Math.PI*clamp((t-(sign>0?.13:.46))/.44)):0;
+        turn('Fore.'+k,.22*wind-.24*push+.13*flinch-.43*q,sign*.16*wind,sign*(.12*wind+.10*push-.19*q));
+        turn('Fore.'+k+'.Foot',-.16*wind+.21*push+.23*q,0,-sign*(.05*wind+.07*flinch));
+      }
+      for(let i=1;i<=5;i++){
+        const wriggle=Math.sin(t*8-i*.77);
+        turn('Tail0'+i,.065*Math.sin(t*5-i*.5)*wind,(wriggle*(.20*push+.075*wind+.05)+.085*wind-.14*flinch)*(.67+i*.05),0);
+      }
+    }
     function pose(mode,dt){
+      for(const [bone,q] of offsets)bone.quaternion.copy(q);offsets.clear();
       const a=actions[mode]||actions.idle||Object.values(actions)[0];
       if(a&&a!==last){last?.fadeOut(.15);a.reset().fadeIn(.15).play();last=a;}
       mix.update(Math.max(0,Math.min(.1,dt||0)));
@@ -90,7 +119,7 @@
     let shield=null;
     if(D.big&&D.moves.includes('shell')){shield=new T.Mesh(new T.SphereGeometry(D.r*1.2,24,14),new T.MeshBasicMaterial({color:'#dff6ff',transparent:true,opacity:.28,depthWrite:false}));shield.position.y=D.height*.44;shield.userData.noLine=true;shield.visible=false;body.add(shield);}
     pose('idle',0);
-    return {beast:true,root,body,stars,shield,legs:[],eyes:[],brows:[],dizzy:[],hit:hits,mats:[],pose,feedback,clipNames:Object.keys(actions),
+    return {beast:true,root,body,stars,shield,legs:[],eyes:[],brows:[],dizzy:[],hit:hits,mats:[],pose,huntPose,feedback,clipNames:Object.keys(actions),
       release(){mix.stopAllAction();mix.uncacheRoot(sc);for(const m of allMats)m.dispose();for(const sk of skins)sk.dispose?.();geo.dispose();material.dispose();if(shield){shield.geometry.dispose();shield.material.dispose()}}};
   }
   g.ForestBeasts={ids,load,ready,make};

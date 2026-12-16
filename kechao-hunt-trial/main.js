@@ -2570,8 +2570,8 @@
     }
   }
   const huntText={
-    ready:'トバリワニを よく みよう。水の まえに 合図が でるよ。',
-    'wind-line':'ほっぺが ふくらんだ！ よこに よけよう',
+    ready:'あわが 出る場所を 見てね。練習では たおれないよ。',
+    'wind-line':'あわが でた！ 水の しるしから よけよう',
     'wind-ring':'からだを ちぢめた！ 円の そとへ',
     water:'水が くるよ！',
     open:'おなかが みえた！ いまが チャンス',
@@ -3459,7 +3459,7 @@
     // 育つ時にふくらむ
     const size = Care.SIZE[s.stage];
     if (growFrom != null) { growT += dt; const q = Math.min(1, growT / 1.2); me.root.scale.setScalar(growFrom + (size - growFrom) * (q + Math.sin(q * Math.PI * 3) * .12 * (1 - q))); if (q >= 1) growFrom = null; }
-    else me.root.scale.setScalar(size);
+    else me.root.scale.setScalar(huntOrigin?size*1.39:size);
     // バブル
     for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.m.position.y += b.v * dt; b.life -= dt; if (b.life <= 0) { scene.remove(b.m); bubbles.splice(i, 1); } }
     // 外の世界

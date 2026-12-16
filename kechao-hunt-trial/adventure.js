@@ -1048,50 +1048,39 @@
       hunt.notice='';hunt.noticeFor=0;
     }
     A.huntStatus=()=>hunt&&({
-      phase:hunt.phase,weapon:hunt.weapon,hp:Math.ceil(hunt.frog.hp),max:hunt.frog.max,
+      phase:hunt.phase,age:hunt.age,flash:hunt.flash,leaf:hunt.leaf,volume:!!hunt.fx.world,weapon:hunt.weapon,hp:Math.ceil(hunt.frog.hp),max:hunt.frog.max,
       opened:hunt.phase==='open',wins:hunt.phase==='won'?1:0,won:hunt.phase==='won',
-      playerHp:P.hp,playerMax:P.max,lastHit:hunt.lastHit||null,
+      playerHp:P.hp,playerMax:P.max,lastHit:hunt.lastHit||null, fx:{foam:hunt.fx.foam.visible,water:hunt.fx.world.line.visible||hunt.fx.world.ring.visible,lightning:hunt.flash>0,leaves:hunt.leaf>0,slash:hunt.slash>0},
       notice:hunt.notice||'',remaining:hunt.phase==='open'?Math.max(0,hunt.duration-hunt.age):0
     });
     function huntNotice(words,secs=1.5){hunt.notice=words;hunt.noticeFor=secs;}
     function huntMakeFx(){
       const root=new T.Group();scene.add(root);
-      const plain=(c,opacity=1)=>new T.MeshBasicMaterial({color:c,transparent:opacity<1,opacity,depthWrite:opacity===1,side:T.DoubleSide,toneMapped:false});
+      const plain=(c,opacity=1)=>new T.MeshBasicMaterial({color:c,transparent:true,opacity,depthWrite:false,side:T.DoubleSide,fog:false,toneMapped:false});
       const add=(geo,mat,parent=root)=>{const m=new T.Mesh(geo,mat);m.userData.noLine=true;m.userData.noCast=true;parent.add(m);return m;};
-      const ground=(geo,mat,p)=>{const m=add(geo,mat,p);m.rotation.x=-Math.PI/2;return m;};
-      const line=new T.Group();root.add(line);
-      const stripW=2.58, stripL=10;
-      const lane=ground(new T.PlaneGeometry(stripW,stripL),plain('#ed857a',.30),line);lane.position.z=stripL*.5;
+      const floor=(g,c,a,p=root)=>{const m=add(g,plain(c,a),p);m.rotation.x=-Math.PI/2;return m};
+      const line=new T.Group(),foam=new T.Group();root.add(line,foam);
+      const lane=floor(new T.PlaneGeometry(2.58,10.1),'#0984af',.46,line);lane.position.z=5.05;
       for(const side of [-1,1]){
-        const edge=ground(new T.PlaneGeometry(.077,stripL),plain('#fff0ad',.85),line);edge.position.x=side*(stripW/2);edge.position.z=stripL*.5;
+        const edge=floor(new T.PlaneGeometry(.052,10.1),'#dbffff',.92,line);edge.position.set(side*1.29,.004,5.05);
       }
-      for(let i=0;i<5;i++){
-        const chevron=ground(new T.RingGeometry(.22,.31,3),plain('#fff7d3',.91),line);
-        chevron.rotation.z=Math.PI;chevron.position.z=1.4+i*1.7;
-      }
-      const ring=ground(new T.RingGeometry(.90,1,58),plain('#ffdd9c',.77));
-      const circle=ground(new T.CircleGeometry(1,58),plain('#e87d77',.28));
-      const wave=ground(new T.RingGeometry(.86,1,48),plain('#b7f0fb',.80));
-      const water=new T.Group();root.add(water);
-      const dropGeo=new T.SphereGeometry(.23,10,8),dropMat=plain('#96e1f3',.78);
-      const droplets=Array.from({length:14},()=>add(dropGeo,dropMat,water));
-      const cheeks=new T.Group();root.add(cheeks);
-      const cheekMat=plain('#9fc88a',.95), shineMat=plain('#eaf8ba',.85);
-      for(const side of [-1,1]){
-        const sac=add(new T.SphereGeometry(1,14,10),cheekMat,cheeks);sac.position.set(side*1.10,1.02,1.58);sac.scale.set(.49,.39,.35);
-        const shine=add(new T.SphereGeometry(1,10,7),shineMat,cheeks);shine.position.set(side*1.16,1.14,1.88);shine.scale.set(.15,.046,.065);
-      }
+      const bubbles=Array.from({length:18},(_,i)=>{
+        const b=floor(new T.RingGeometry(.79,1,16),i%3?'#dffaff':'#fbffff',.8,foam);
+        b.position.set(Math.sin(i*2.4)*.97,.004*(i%3),.7+(i%6)*1.64);return b;
+      });
+      const ring=floor(new T.RingGeometry(.963,1,64),'#e4ffff',.88);
+      const circle=floor(new T.CircleGeometry(1,64),'#197eb0',.32);
       const knot=new T.Group();root.add(knot);
-      const weak=add(new T.OctahedronGeometry(.225,0),plain('#fff08b'),knot);
-      const hoop=add(new T.TorusGeometry(.31,.044,6,24),plain('#f2c775',.95),knot);
-      const lighting=new T.Group();root.add(lighting);
-      for(let i=0;i<6;i++){
-        const p=new T.BufferGeometry(),points=new Float32Array(12);
-        p.setAttribute('position',new T.BufferAttribute(points,3));
-        const bolt=new T.Line(p,new T.LineBasicMaterial({color:i%2?'#fff4a1':'#adf3ff',transparent:true,opacity:.95,toneMapped:false,depthTest:false}));
-        bolt.frustumCulled=false;lighting.add(bolt);
-      }
-      return {root,line,lane,ring,circle,wave,water,droplets,cheeks,knot,weak,hoop,lighting};
+      const weak=add(new T.OctahedronGeometry(.20),plain('#fff3a1'),knot);
+      const hoop=add(new T.TorusGeometry(.31,.03,6,32),plain('#ffb73a'),knot);
+      for(const m of [weak,hoop]){m.material.depthTest=false;m.renderOrder=9;}
+      root.children.forEach(o=>o.visible=false);
+      const world=g.HuntVolume.make(T,root);
+      return {root,world,line,lane,ring,circle,foam,bubbles,knot,weak,hoop};
+    }
+    // Draw and resolve the impact from the same leading position in world space.
+    function huntFront(h){
+      return h.method==='ring'?1.15+5.2*Math.min(1,h.age/.56):1.55+8.55*Math.min(1,h.age/.79);
     }
     function huntDisposeFx(H){
       scene.remove(H.fx.root);
@@ -1119,55 +1108,41 @@
       frog.temp=true;frog.metOk=true;frog.far=false;frog.aggro=true;frog.yaw=0;frog.hp=frog.max=128;
       frog.st='hunt-idle';frog.t=0;mons=[frog];
       clearWild();if(bud?.B?.root){scene.remove(bud.B.root);bud.B.root.removeFromParent();}bud=null;feedUi(null);
-      hunt={ar,oldClosed,other,before,frog,fx:huntMakeFx(),phase:'ready',age:0,cycle:0,weapon:'normal',weaponScale:W.grp.scale.clone(),method:'line',notices:new Set(),origin:new T.Vector3(),yaw:0,flash:0,lastHit:null};
+      hunt={ar,oldClosed,other,before,frog,fx:huntMakeFx(),phase:'ready',age:0,cycle:0,weapon:'normal',weaponScale:W.grp.scale.clone(),method:'line',notices:new Set(),origin:new T.Vector3(),yaw:0,flash:0,leaf:0,slash:0,fxAt:new T.Vector3(),slashAt:new T.Vector3(),slashYaw:0,lastHit:null,recover:false};
       W.inner.visible=false;huntSetWeapon(initialWeapon);
-      area=ar;A.target=frog;A.lock=true;A.yaw=0;A.pitch=.20;camD=4.6;P.hp=P.max=5;
+      weather=WEATHER[0];applySky();if(rain)rain.visible=false;
+      area=ar;A.target=frog;A.lock=true;A.yaw=.22;A.pitch=.31;camD=8.9;P.hp=P.max=5;
       me.root.position.set(ar.x,0,ar.z+5.65);me.root.rotation.y=Math.PI;
       W.grp.position.copy(anchor(tmp));framing.set(0,0,0);
       const rocks=world.roots[ar.id];if(rocks)rocks.visible=false;
-      X.say('',0);X.monSay('',0);mapOpen(false);ui(true);
+      grove.root.visible=false;X.say('',0);X.monSay('',0);mapOpen(false);ui(true);
       return true;
     };
     function huntPaint(m,dt){
-      const h=hunt,f=h.fx, wind=h.phase.startsWith('wind-'), live=h.phase==='water', weak=h.phase==='open';
-      const stat=m.pos, yaw=m.yaw, o=h.origin;
-      f.line.visible=wind&&h.method==='line';
-      f.ring.visible=f.circle.visible=wind&&h.method==='ring';
-      f.water.visible=live&&h.method==='line'; f.wave.visible=live&&h.method==='ring';
-      if(f.line.visible){f.line.position.copy(o).setY(.046);f.line.rotation.y=h.yaw;f.lane.material.opacity=.24+.13*Math.sin(h.age*13)**2;}
-      if(f.ring.visible){f.ring.position.copy(o).setY(.054);f.circle.position.copy(o).setY(.05);f.ring.scale.setScalar(6.35);f.circle.scale.setScalar(6.35);f.circle.material.opacity=.19+.16*Math.sin(h.age*12)**2;}
-      if(f.wave.visible){f.wave.position.copy(o).setY(.06);f.wave.scale.setScalar(.1+6.5*Math.min(1,h.age/.50));f.wave.material.opacity=.83*(1-Math.min(.92,h.age/.78));}
-      if(f.water.visible){
-        f.water.position.copy(o);f.water.rotation.y=h.yaw;
-        f.droplets.forEach((d,i)=>{const n=Math.min(1,Math.max(0,(h.age-i*.021)/.36)),a=i*2.4;d.visible=n>0&&h.age<.69;d.position.set(Math.sin(a)*(.21+n*.93),.11+.95*Math.sin(n*Math.PI)+.12*Math.cos(a),.55+9.5*n);d.scale.set(.73+n*.77,.50+n*.37,1.16);});
+      const h=hunt,f=h.fx,t=h.age,wind=h.phase.startsWith('wind-'),straight=h.method==='line',o=h.origin;
+      f.line.visible=f.foam.visible=wind&&straight;
+      f.ring.visible=f.circle.visible=wind&&!straight;
+      if(f.line.visible){
+        f.line.position.copy(o).setY(.055);f.line.rotation.y=h.yaw;f.lane.material.opacity=.28+.16*Math.sin(t*7)**2;
+        f.foam.position.copy(o).setY(.079);f.foam.rotation.y=h.yaw;
+        f.bubbles.forEach((b,i)=>{const a=(t*(1.8+i%3*.21)+i*.237)%1;b.scale.setScalar(.08+.26*a);b.material.opacity=(.93-.72*a)*Math.min(1,t/.23);});
       }
-      f.cheeks.visible=wind&&h.method==='line';
-      if(f.cheeks.visible){const amp=.55+.62*Math.min(1,h.age/.92);f.cheeks.position.copy(stat);f.cheeks.position.y+=Math.sin(h.age*7)*.035;f.cheeks.rotation.y=yaw;
-        f.cheeks.scale.set(amp,amp,1);f.cheeks.position.y+=(1-amp)*1.02;}
-      f.knot.visible=weak;
-      if(weak){
-        const pulse=1+.15*Math.sin(h.age*9);
-        // Gold rosette glows in front of the exposed belly, not behind the model.
-        f.knot.position.set(stat.x+Math.sin(yaw)*2.13,1.14+Math.sin(h.age*5)*.07,stat.z+Math.cos(yaw)*2.13);
-        f.knot.lookAt(camera.position);f.weak.rotation.y=h.age*5;f.hoop.rotation.z=h.age*1.5;f.knot.scale.setScalar(pulse);
+      if(f.ring.visible){f.ring.position.copy(o).setY(.054);f.circle.position.copy(o).setY(.05);f.ring.scale.setScalar(6.35);f.circle.scale.setScalar(6.35);f.circle.material.opacity=.21+.15*Math.sin(t*7)**2;}
+      h.flash=Math.max(0,h.flash-dt);h.leaf=Math.max(0,h.leaf-dt);h.slash=Math.max(0,h.slash-dt);
+      f.knot.visible=h.phase==='open'&&h.flash<.18&&h.leaf<.15;
+      if(f.knot.visible){
+        f.knot.position.set(m.pos.x+Math.sin(m.yaw)*2.13,1.18+Math.sin(t*5)*.07,m.pos.z+Math.cos(m.yaw)*2.13);
+        f.knot.lookAt(camera.position);f.weak.rotation.y=t*5;f.hoop.rotation.z=t*1.5;f.knot.scale.setScalar(1+.17*Math.sin(t*9));
       }
-      h.flash=Math.max(0,h.flash-dt);f.lighting.visible=h.flash>0;
-      if(f.lighting.visible){
-        f.lighting.position.copy(stat).setY(1.55);f.lighting.rotation.y=yaw;
-        f.lighting.children.forEach((wire,i)=>{
-          const a=wire.geometry.attributes.position,k=(i-2.5)*.28;
-          a.setXYZ(0,k*.3,1.22,1.55);a.setXYZ(1,k+.33,-.2,1.71);a.setXYZ(2,k+.07,.04,1.83);a.setXYZ(3,k-.39,-1.15,1.53);
-          a.needsUpdate=true;wire.material.opacity=Math.min(1,h.flash*7);
-        });
-      }
+      f.world.time(h,m,huntFront(h));
     }
     function huntWaterResolve(m,p){
       const h=hunt,dx=p.x-h.origin.x,dz=p.z-h.origin.z;
       const side=dx*Math.cos(h.yaw)-dz*Math.sin(h.yaw),front=dx*Math.sin(h.yaw)+dz*Math.cos(h.yaw);
       const inside=h.method==='ring'?Math.hypot(dx,dz)<6.35:(Math.abs(side)<1.29&&front>.45&&front<10.1);
       h.avoided=!inside||!!P.dodge;
-      if(h.avoided){if(P.dodge)Sound.huntDodge?.();}
-      else {P.hp=Math.max(0,P.hp-1);P.atk=null;P.queue=false;me.doAct('hurt',.50);X.flash();X.shake();ui(true);}
+      if(h.avoided){Sound.huntDodge?.();huntNotice('よけた！',.63);}
+      else {Sound.huntSplash?.();h.recover=P.hp<=1;P.hp=Math.max(1,P.hp-1);P.atk=null;P.queue=false;me.doAct('hurt',.50);X.shake();ui(true);}
     }
     function huntCycle(m,dt,p,look){
       const h=hunt;h.age+=dt;
@@ -1179,22 +1154,27 @@
         if(h.age>=delay){
           h.method=h.cycle%2===0?'line':'ring';h.cycle++;h.origin.copy(m.pos);h.yaw=m.yaw;
           huntPhase('wind-'+h.method);Sound.huntTelegraph?.();
-          huntNotice(h.method==='line'?'ほっぺが ふくらんだ！ 横へ よけよう':'足もとの 輪から 出よう！',2);
+          huntNotice(h.method==='line'?'あわだ！ 水色の 外へ よけよう':'足もとの 輪から 出よう！',2);
         }
       }else if(h.phase.startsWith('wind-')){
         m.st='hunt-wind';
-        if(h.age<.30&&h.method==='line'){look(8);h.yaw=m.yaw;}
+        // The warning is locked to its landing lane from the first bubble.
         if(h.age>=(m.hp<65?1.26:1.56)){
-          const dx=p.x-h.origin.x,dz=p.z-h.origin.z;
-          const distance=h.method==='ring'?Math.hypot(dx,dz):Math.max(0,dx*Math.sin(h.yaw)+dz*Math.cos(h.yaw));
-          h.impact=h.method==='ring'?Math.max(.14,Math.min(.50,distance/6.5*.50)):Math.max(.11,Math.min(.48,distance/10.1*.42));
+          h.impact=0;h.hitZ=0;
           huntPhase('water');m.st='hunt-water';h.resolved=false;Sound.huntWater?.();
         }
       }else if(h.phase==='water'){
         m.st='hunt-water';
-        if(!h.resolved&&h.age>=h.impact){h.resolved=true;huntWaterResolve(m,p);}
-        if(h.age>.73){
-          if(P.hp<=0){huntPhase('lost');huntNotice('ひとやすみ。もういちど やってみよう',90);}
+        if(!h.resolved){
+          const dx=p.x-h.origin.x,dz=p.z-h.origin.z;
+          const distance=h.method==='ring'?Math.hypot(dx,dz):dx*Math.sin(h.yaw)+dz*Math.cos(h.yaw);
+          const lip=huntFront(h);
+          if(lip>=distance||h.age>=(h.method==='ring'?.56:.79)){
+            h.impact=h.age;h.hitZ=lip;h.resolved=true;huntWaterResolve(m,p);
+          }
+        }
+        if(h.age>(h.method==='line'?1.25:.94)){
+          if(h.recover){h.recover=false;P.hp=P.max;huntPhase('ready');huntNotice('ひとやすみ。 げんきが もどったよ！',1.72);h.age=-1.6;effects.pop(me.root.position,'heal',lite,.72);ui(true);}
           else if(h.avoided){huntPhase('open');h.duration=2.75;m.st='hunt-open';Sound.huntOpen?.();huntNotice('ひかった ところが じゃくてん！',2.4);}
           else {huntPhase('ready');huntNotice('つぎは しるしの 外へ',1.5);}
         }
@@ -1211,14 +1191,16 @@
       m.hp=Math.max(0,m.hp-n);m.hitFlash=.16;m.sqv-=exposed&&thunder?4.6:1.1;
       h.lastHit={weapon:thunder?'thunder':'normal',damage:n,weak:exposed};
       const hit=at?.clone?.()||m.pos.clone().setY(1.85);
-      effects.pop(hit,exposed?'weak':'hit',lite,exposed?1.37:.77);
-      effects.burst(m.pos,m.def.r+.45,thunder?'#8de9ff':exposed?'#f7cf66':'#d3ecd6',lite?0:2,m.def.cy);
-      if(thunder)h.flash=.28;
+      effects.pop(hit,exposed?'weak':'hit',lite,exposed?.68:.53);
+      if(!exposed)effects.burst(m.pos,m.def.r*.5,thunder?'#8de9ff':'#d3ecd6',lite?0:1,m.def.cy);
+      if(thunder){h.fxAt.copy(hit).lerp(m.pos.clone().setY(1.42),.25);h.flash=exposed?.59:.26;h.leaf=0;}
+      else if(!thunder){h.fxAt.copy(hit);h.leaf=.53;h.flash=0;}
       if(thunder&&exposed&&!h.staggered){h.duration=Math.min(3.30,h.duration+.48);h.staggered=true;}
-      if(exposed){Sound.huntWeak?.();huntNotice(thunder?'かみなりが じゃくてんに！':'じゃくてんに あたった！',.94);}
+      if(exposed){Sound.huntWeak?.();huntNotice((thunder?'かみなりが じゃくてんに！':'じゃくてんに あたった！')+'  −'+n,1.23);}
       else if(thunder){Sound.huntThunder?.();}
       else {Sound.huntHit?.();}
       X.plus((exposed?'じゃくてん ':'')+n,m.pos.clone().setY(3.16));
+      if(!exposed&&h.phase==='ready')huntNotice('あたった！  −'+n,.61);
       if(m.hp<=0){
         huntPhase('won');huntNotice('やったね！ トバリワニに かったよ',90);
         m.st='friend';m.t=0;me.doAct('happy');Sound.happy();
@@ -1228,7 +1210,8 @@
     function huntBolt(kind,big){
       const h=hunt, m=h.frog, electric=kind==='thunder';
       if(h.phase==='won'||h.phase==='lost')return;
-      const color=electric?'#97eeff':'#ffe49b', geo=electric?new T.OctahedronGeometry(.17):new T.IcosahedronGeometry(.135,0);
+      const color=electric?'#97eeff':'#e0efad', geo=electric?new T.OctahedronGeometry(.17):new T.SphereGeometry(.10,8,6);
+      if(!electric){h.slash=.30;h.slashYaw=me.root.rotation.y-(Math.PI/2+.93);h.slashAt.copy(me.root.position);h.slashAt.y+=.64;geo.scale(.53,.57,2.7);}
       const material=new T.MeshBasicMaterial({color,toneMapped:false});
       const orb=new T.Mesh(geo,material);
       if(electric){
@@ -1683,7 +1666,7 @@
     const hourNow = () => (C.trial && dbg.hour >= 0 ? [7, 12, 17, 21][dbg.hour] : new Date().getHours());
     function applySky() {
       if (!Look) { scene.background = new T.Color('#cfe8d0'); scene.fog = new T.Fog(0xcfe8d0, 22, 52); return; }
-      const S = Look.SKY[Look.phase(hourNow())], grey = new T.Color('#9aa3ab'), white = new T.Color('#e9eef0');
+      const S = Look.SKY[Look.phase(hunt?12:hourNow())], grey = new T.Color('#9aa3ab'), white = new T.Color('#e9eef0');
       const bg = new T.Color(S.bg), fc = new T.Color(S.fog); let near = S.near, far = S.far, hi = S.hi, si = S.si;
       if (weather.id === 'cloud') { bg.lerp(grey, .3); fc.lerp(grey, .25); near *= .8; far *= .85; hi *= .88; si *= .55; }
       if (weather.id === 'rain') { bg.lerp(grey, .45); fc.lerp(grey, .4); near *= .55; far *= .7; hi *= .8; si *= .35; }
@@ -1696,6 +1679,7 @@
         far = Math.min(far, weather.id === 'rain' ? 28 : weather.id === 'mist' ? 20 : lite ? 30 : 35);
       }
       if (lite) far = Math.min(far, 44);
+      if(hunt){near=15;far=34;}
       // 空は 上から 下への グラデーション(てんきの くもりは 上の 色にも まぜる)
       const top = new T.Color(S.top || S.bg); if (weather.id === 'cloud') top.lerp(grey, .35); if (weather.id === 'rain') top.lerp(grey, .55); if (weather.id === 'mist') top.copy(fc);
       if (Look.setSky) Look.setSky(T, top, bg, fc);
@@ -1806,6 +1790,7 @@
 
     function anchor(out) {
       const sz = size(), y = me.root.rotation.y, t = performance.now() / 1000;
+      if(hunt)return out.set(me.root.position.x+Math.cos(y)*.52*sz,me.root.position.y+.56*sz+.042*Math.sin(t*3),me.root.position.z-Math.sin(y)*.52*sz);
       return out.set(me.root.position.x + Math.cos(y) * .62 * sz - Math.sin(y) * .1, me.root.position.y + .95 * sz + .08 * Math.sin(t * 2.4), me.root.position.z - Math.sin(y) * .62 * sz - Math.cos(y) * .1);
     }
     function face(yaw, dt, k = 12) { let d = yaw - me.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); me.root.rotation.y += d * Math.min(1, dt * k); }
@@ -1886,6 +1871,16 @@
       if (busy() || P.dodge || P.dodgeCd > 0) return;
       const mv = moveDir();
       const dir = mv.lengthSq() > .01 ? mv.normalize() : new T.Vector3(-Math.sin(me.root.rotation.y), 0, -Math.cos(me.root.rotation.y));
+      // No stick input: the dodge button alone should follow the warning.
+      // Stick input always wins, and regular adventure keeps its own rule.
+      if(hunt&&mv.lengthSq()<=.01&&(hunt.phase.startsWith('wind-')||hunt.phase==='water')){
+        const c=Math.cos(hunt.yaw),s=Math.sin(hunt.yaw);
+        const x=me.root.position.x-hunt.origin.x,z=me.root.position.z-hunt.origin.z;
+        if(hunt.method==='line'){
+          const k=x*c-z*s<-.05?-1:1;
+          dir.set(k*c,0,-k*s);
+        }else if(Math.hypot(x,z)>.05)dir.set(x,0,z).normalize();
+      }
       effects.pop(me.root.position,'step',lite,1,Math.atan2(dir.x,dir.z));
       P.dodge = {t: 0, dur: .38, dir}; P.atk = null; P.queue = false; P.dodgeCd = .55;
       me.root.rotation.y = Math.atan2(dir.x, dir.z); me.doAct('dodge', .38); Sound.whoosh();
@@ -2221,7 +2216,7 @@
       if (world.fk && g.ForestGlue) g.ForestGlue.tick(dt);
       world.flame.scale.set(1, 1 + .15 * Math.sin(t * 13), 1); world.flame2.scale.set(1, 1 + .2 * Math.sin(t * 17 + 1), 1);
       fxStep(dt, t, p);
-      grove.update(dt,t,p,area&&area.id,sky.night,weather.id,lite,memory,()=>{
+      if(!hunt)grove.update(dt,t,p,area&&area.id,sky.night,weather.id,lite,memory,()=>{
         weather=WEATHER[0];applySky();if(rain)rain.visible=false;X.say('あっ、にじだ！');
       });
       effects.update(dt,lite);
@@ -2281,14 +2276,14 @@
       // ---- 視点 ----
       A.yaw -= A.input.cam * dt * 2.2; A.pitch = Math.max(.12, Math.min(1.05, A.pitch + A.input.camY * dt * 1.2));
       if(!hunt)cue();const tg = A.lock && alive(A.target) ? A.target : null;
-      if (tg) { const side = (tg.def.boss || tg.kind==='mokodon') ? (camera.aspect<1?.18:.46) : .13;
+      if (tg) { const side = hunt?.175:(tg.def.boss || tg.kind==='mokodon') ? (camera.aspect<1?.18:.46) : .13;
         const want = Math.atan2(p.x - tg.pos.x, p.z - tg.pos.z)+side; let d = want - A.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); A.yaw += d * Math.min(1, dt * 3); }
       else if (speed > 0 && A.input.cam === 0 && !cam.id) { const want = me.root.rotation.y + Math.PI; let d = want - A.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 2.2) A.yaw += d * Math.min(1, dt * .8); }
       const tall = tg && (tg.def.boss || tg.kind === 'mokodon');
       const big = tg && tg.def.big ? 6.9 : tall ? 3.35 : 0;
       // 登場の一拍だけカメラを引く。ズームや操作中の角度は書き換えない。
       const reveal=tall && tg.st==='intro' && !lite ? Math.sin(Math.min(1,tg.t/1.1)*Math.PI)**2 : 0;
-      const dist = Math.max(3.2, 3.1 + 1.24 * sz + big + dbg.dist + (tg ? 1.55 : 0))
+      const dist = hunt&&tg?8.86+Math.max(0,p.distanceTo(tg.pos)-5.7)*.66:Math.max(3.2, 3.1 + 1.24 * sz + big + dbg.dist + (tg ? 1.55 : 0))
                    + reveal*(tg?.def.big ? 1.3 : .8);
       const cp = tmp.copy(p).setY(.8 * sz + .34);
       // 相手を捉えた瞬間に注視点だけが先に飛ぶと手前の子が画面の下に切れる。
@@ -2296,7 +2291,14 @@
       tmp2.set(0,0,0);
       if(tg) {
         tmp2.subVectors(tg.pos,p).setY(0).multiplyScalar(tall?.35:.24).clampLength(0,tall?1.6:.98);
-        tmp2.y=tall ? (tg.def.big?1.53:.85) : .02;
+        if(hunt && hunt.method==='line' && (hunt.phase==='water'||hunt.phase==='wind-line')){
+          // Look part-way back at the locked track during a sidestep. Otherwise
+          // the wave is cropped out just as a good dodge takes effect.
+          const c=Math.cos(hunt.yaw),s=Math.sin(hunt.yaw);
+          const n=Math.max(-1.7,Math.min(1.7,.49*((p.x-hunt.origin.x)*c-(p.z-hunt.origin.z)*s)));
+          tmp2.x-=n*c;tmp2.z+=n*s;
+        }
+        tmp2.y=hunt?1.04:tall ? (tg.def.big?1.53:.85) : .02;
         if(reveal>0){
           tmp2.x+=reveal*.33*Math.cos(A.yaw); tmp2.z-=reveal*.33*Math.sin(A.yaw);
           tmp2.y+=reveal*.22;
@@ -2372,7 +2374,7 @@
       if(hunt){
         const reach=a?Math.sin(Math.PI*Math.min(1,a.t/a.dur))*.40:0,y=me.root.rotation.y;
         want.addScaledVector(tmp2.set(Math.sin(y),0,Math.cos(y)),reach);
-        W.grp.position.lerp(want,k);W.grp.scale.setScalar(1.31);
+        W.grp.position.lerp(want,k);W.grp.scale.setScalar(1.15);
         wq.setFromAxisAngle(tmp2.set(Math.cos(y),0,-Math.sin(y)),a?-.72:-.35);
         W.grp.quaternion.slerp(wq,k);return;
       }
@@ -2405,8 +2407,8 @@
           if (want.length() < 9) b.v.lerp(want.normalize().multiplyScalar(b.v.length()), Math.min(1, dt * 3));
         }
         b.trail=(b.trail||0)-dt;
-        if(b.trail<=0){effects.trail(b.m.position);b.trail=lite?.086:.043;}
-        b.m.position.addScaledVector(b.v, dt); b.m.rotation.x += dt * 8;
+        if(b.trail<=0){if(b.huntKind!=='normal')effects.trail(b.m.position);b.trail=lite?.086:.043;}
+        b.m.position.addScaledVector(b.v, dt); if(b.huntKind==='normal')b.m.lookAt(tmp.copy(b.m.position).add(b.v));else b.m.rotation.x += dt * 8;
         let hit = null;
         for (const m of mons) { if (!alive(m)) continue; const c = tmp.set(m.pos.x, m.y + m.def.cy, m.pos.z); if (b.m.position.distanceTo(c) < m.def.r + b.r + .1) { hit = m; break; } }
         if (hit) {
@@ -2496,10 +2498,12 @@
       const playerOk = P.hp > 0 && downT <= 0;
       if(hunt&&m===hunt.frog){
         huntCycle(m,dt,p,look);
-        if(m.st==='hunt-wind'){crouch=.20;lean=-.063;shake=Math.sin(hunt.age*21)*.023;}
-        if(m.st==='hunt-water'){lean=.13;crouch=.20;}
-        if(m.st==='hunt-open'){crouch=.07;lean=-.23;shake=Math.sin(hunt.age*12)*.029;}
+        if(m.st==='hunt-wind'){const q=Math.min(1,hunt.age/.52);crouch=.20*q;lean=-.034*q;shake=.035*Math.sin(4.9*hunt.age)*q;}
+        if(m.st==='hunt-water'){const q=Math.cos(Math.min(Math.PI*.5,hunt.age*3.22));lean=.085*q;crouch=.30*q;}
+        if(m.st==='hunt-open'){crouch=.07;lean=-.11;shake=Math.sin(hunt.age*8)*.022;}
         if(m.st==='friend')crouch=.23;
+        const recoil=Math.max(hunt.flash,hunt.leaf*.66);
+        lean-=.135*recoil;shake+=recoil*.19*Math.sin(recoil*17);
         if(!weakHunt(hunt))hunt.staggered=false;
         huntPaint(m,dt);
       }
@@ -2731,8 +2735,9 @@
         mo.kit.update(dt);
       }
       if(mo.beast){
-        const clip=m.st==='friend'?'cheer':m.st==='down'?'down':/^wind|intro/.test(m.st)?'guard':walk?'walk':'idle';
+        const clip=m.st==='friend'?'cheer':m.st==='down'?'down':/^wind|intro|hunt-wind/.test(m.st)?'guard':walk?'walk':'idle';
         mo.pose(clip,dt*(walk>1?1.68:1));
+        if(hunt&&m===hunt.frog)mo.huntPose?.(hunt.phase,hunt.age,Math.max(hunt.flash,hunt.leaf*.56,m.hitFlash),dt);
         if(!m.y&&!D.fly)mo.body.position.y*=.26;
         mo.feedback(clip,Math.min(1,m.hitFlash/.13),m.slowT>0,t);
       }

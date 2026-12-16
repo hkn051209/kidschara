@@ -20,3 +20,17 @@
 #huntResult footer button+button{background:#fff5de;border-color:#c0a170}
 #advUI.hunt-active #shotBtn2,#advUI.hunt-active #mapBtn,#advUI.hunt-active .advTip{display:none!important}
 @media(orientation:landscape) and (max-height:500px){#huntPractice{top:69px;width:min(43vw,420px)}#huntPractice .hunt-loadout button{min-height:34px}#huntCue{font-size:11px;padding:4px 9px}}
+
+#advUI.hunt-active .hudRow,#advUI.hunt-active #advVisit,#advUI.hunt-active #advXpTrack{display:none!important}
+#advUI.hunt-active .hud{gap:5px}
+#advUI.hunt-active #advMon{width:min(86%,340px);padding:4px 10px 6px;border-radius:13px}
+#advUI.hunt-active #advMon.big .bar{height:9px;margin-top:3px}
+#advUI.hunt-active #huntPractice{top:calc(106px + env(safe-area-inset-top))}
+#huntPractice .hunt-head small{border-radius:7px;font-size:11px;letter-spacing:.04em}
+#huntPractice .hunt-loadout button{border:2px solid #fff7d7;outline:none;background:#12302fdf;color:#fffae8;box-shadow:0 2px 4px #0d24464d}
+#huntPractice #huntWood[aria-pressed=true]{background:#d2f296;color:#244330;border-color:#fcfbd7}
+#huntPractice #huntThunder[aria-pressed=true]{background:#ffe07c;color:#543511;border-color:#fff5cf}
+#huntCue{border-radius:10px}
+#huntPractice[data-phase^=wind] #huntCue{background:#0d4258f5;color:#edfdfc;border-color:#a6eff4}
+@media(max-height:640px){#advUI.hunt-active #huntPractice{top:calc(99px + env(safe-area-inset-top))}#huntPractice .hunt-loadout button{min-height:36px}#huntCue{padding:4px 9px;font-size:12px}}
+@media(orientation:landscape) and (max-height:500px){#advUI.hunt-active #huntPractice{top:68px}}
