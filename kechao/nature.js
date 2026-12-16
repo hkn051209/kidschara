@@ -464,11 +464,11 @@ const lerp=(a,b,k)=>a+(b-a)*k;
 // Each habitat offers a different object to interact with. Only the existing
 // catch result updates records; looking around never writes to the save.
 const bugPlaces={
-  2:{x:.45,y:.67,first:'そっと ちかづく',clue:'ゆれる草むらへ',tip:'ゆれる草を さがす',wait:'草が ゆれてるよ…',after:'草から 出た！',time:1.10},
+  2:{x:.45,y:.67,first:'そっと ちかづく',clue:'ゆれる草を 横になぞって 分ける',tip:'ゆれる草を さがす',wait:'草が ゆれてるよ…',after:'草から 出た！',time:1.10},
   3:{x:.30,y:.55,first:'ミキを さわる',clue:'木のみきを タップ',tip:'木のみきを さわる',wait:'葉っぱが さわさわ…',after:'木から 出た！',time:.83},
   4:{x:.39,y:.39,first:'あかりを つける',clue:'がいとうを タップ',tip:'あかりに あつまる',wait:'あかりを 見て…',after:'あかりに 来た！',time:1.45},
-  5:{x:.48,y:.64,first:'はっぱを めくる',clue:'大きな はっぱを タップ',tip:'はっぱの 裏を のぞく',wait:'はっぱの うらに…',after:'かくれてた！',time:.70},
-  6:{x:.52,y:.59,first:'すきまを のぞく',clue:'きりかぶを タップ',tip:'すきまを のぞく',wait:'中で なにか うごいた…',after:'すきまから 出た！',time:1.23}
+  5:{x:.48,y:.64,first:'はっぱを めくる',clue:'大きな 葉を 上に めくろう',tip:'はっぱの 裏を のぞく',wait:'はっぱの うらに…',after:'かくれてた！',time:.70},
+  6:{x:.52,y:.59,first:'すきまを のぞく',clue:'切り株の 穴を のぞこう',tip:'すきまを のぞく',wait:'中で なにか うごいた…',after:'すきまから 出た！',time:1.23}
 };
 // The same ellipse grounds the plant and defines the generous touch area.
 function grassLayout(w,h){
@@ -882,52 +882,84 @@ function create({T,renderer,state,save,won,leave,lite,inRoom,editRoom,placedAnyw
     const move=button('ばしょ',()=>{if(scene?.phase==='win')catchOne();else play(fish)});find('header button').before(move);
     sheet(Math.floor(a.id/10));
     const q=scene={a,site,phase:'ready',age:0,x:.5,y:.5,pulls:0,goal:a.size>=40?3:1,dir:1,nibbles:[],window:BITE_WINDOW};
-    const action=button('',()=>use(q.x,q.y,true),'yes'),hint=document.createElement('span');hint.setAttribute('role','status');footer(hint,action);
+    const action=button('',()=>use(q.x,q.y,true),'yes'),hint=document.createElement('span');
+    hint.setAttribute('role','status');footer(hint,action);
     const flying=[27,30,32,36,38,39].includes(a.id);
+    const cues={
+      cast(){Sound.noise(.18,.045,2100);Sound.tone(510,.10,'sine',.054,260,.03)},
+      nibble(){Sound.tone(570,.06,'sine',.042,740)},
+      bite(){Sound.noise(.27,.089,1100);Sound.tone(260,.16,'sine',.073,135)},
+      pull(){Sound.noise(.16,.043,720);Sound.tone(420,.15,'triangle',.062,720)},
+      rustle(){Sound.noise(.19,.057,2450);Sound.noise(.12,.034,1780,.10)},
+      emerge(){Sound.tone(710,.08,'sine',.040,930)},
+      net(){Sound.noise(.17,.070,1450);Sound.tone(220,.10,'sine',.046,160,.07)},
+      miss(){Sound.tone(300,.16,'sine',.034,170)},
+      warning(){Sound.tone(330,.12,'triangle',.05,270)},
+    };
+    const playCue=k=>{if(!Sound.muted)cues[k]?.()};
     function phase(key,msg,label){
       q.phase=key;q.age=0;section.dataset.cast=key;
       hint.textContent=msg;action.textContent=label;
-      action.disabled=['miss','win','wait','tug','lure'].includes(key);
+      action.disabled=['miss','win','wait','lure'].includes(key);
     }
     function reset(){
-      q.warned=false;
-      if(fish)phase('ready',site===0?'魚の影を タップ':'すいれんの そばの 魚を タップ','なげる');
+      q.warned=false;q.tension=0;q.approach=0;q.held=false;q.aiming=false;
+      if(fish)phase('ready','魚の すすむ先に ウキを なげよう','なげる');
       else phase('ready',g.clue,g.first)
     }
-    function miss(msg){Sound.whoosh();phase('miss',msg,'もういちど')}
+    function miss(msg){playCue('miss');phase('miss',msg,'もういちど')}
     function win(){phase('win',fish?'つれた！':'つかまえた！','やった！');Sound.pick()}
     function bite(){
-      Sound.splash();
-      phase('bite',q.goal>1?'大もの！ あと '+(q.goal-q.pulls)+'かい':'しずんだ！ いまだ！',q.goal>1?'ひく！':'つる！')
+      playCue('bite');
+      phase('bite',q.goal>1?'ウキが しずんだ！ 糸を ひこう':'しずんだ！ いまだ！',q.goal>1?'ひく！':'つる！')
+    }
+    function fight(steady){
+      q.steady=steady;
+      if(steady)phase('bite','魚が おちついた！ あと '+(q.goal-q.pulls)+'かい','ひく！');
+      else phase('tug','魚が あばれてる！ 指を はなして まつ','糸を ゆるめる');
     }
     function use(x,y,assist=false){
       if(scene!==q)return;
       const distance=(X,Y)=>Math.hypot((x-X)*q.w,(y-Y)*q.h);
       if(fish){
         if(q.phase==='ready'){
-          if(!assist&&distance(q.x,q.y)>Math.max(77,q.w*.21))return miss('魚の そばに なげよう');
-          q.fx=clip(x,.135,.865);q.fy=clip(y,.13,.84);q.startX=q.x;q.startY=q.y;q.pulls=0;Sound.splash();
+          if(assist){x=q.leadX??q.x;y=q.leadY??q.y}
+          const along=(x-q.x)*q.dir;
+          // A real lead, with an accessible radius; never make a small screen pixel-perfect.
+          if(!assist&&(along<-.035||distance(q.leadX??q.x,q.leadY??q.y)>Math.max(38,q.w*.13)))return miss('魚の すすむ先に なげよう');
+          q.fx=clip(x,.135,.865);q.fy=clip(y,.13,.84);q.startX=q.x;q.startY=q.y;
+          q.pulls=0;q.tension=0;q.steady=false;playCue('cast');
           q.wait=1.90+(a.id%5)*.16+(q.goal>1?.32:0)+(site===1?.18:0);
           q.nibbles=q.goal>1?[q.wait-.68,q.wait-.28]:[q.wait-.32];q.lastNib=-1;q.warned=false;
           phase('wait','少し ゆれても、しずむまで まとう','まってね');
         }else if(q.phase==='bite'){
-          Sound.splash();
+          playCue('pull');q.tension=Math.max(0,q.tension-.34);
           if(++q.pulls>=q.goal)return win();
-          phase('tug','また しずむまで まとう','もう ひといき');
-        }else if((q.phase==='wait'||q.phase==='tug')&&q.age>.32&&!q.warned){
+          fight(false);
+        }else if(q.phase==='tug'){
+          if(assist){q.tension=Math.max(0,q.tension-.34);q.relaxed=true;hint.textContent='糸が ゆるんだよ。魚が おちつくまで まとう';return}
+          q.tension=Math.min(1,q.tension+.34);playCue('warning');
+          if(q.tension>=1){miss('糸が ピンと 張って、魚が にげたよ');return}
+          hint.textContent='引くと 糸が 張るよ。指を はなそう';
+        }else if(q.phase==='wait'&&!q.warned){
           q.warned=true;hint.textContent='ウキが しずんだら ひくよ'
         }
       }else if(q.phase==='ready'){
-        if(!assist&&(site===2?!grassTouch(x,y,q.w,q.h):distance(g.x,g.y)>Math.max(70,q.w*.185))){
+        if(!assist&&(site===2?!grassTouch(x,y,q.w,q.h):distance(g.x,g.y)>Math.max(54,q.w*.15))){
           hint.textContent=g.clue;return
         }
-        q.hideX=g.x;q.hideY=g.y;
-        phase('lure',g.wait,'まってね');Sound.pop();
+        q.hideX=g.x;q.hideY=g.y;q.approach=0;playCue('rustle');
+        phase('lure',g.wait,'まってね');
+      }else if(q.phase==='approach'){
+        if(!assist&&distance(q.x,q.y)>Math.max(70,q.w*.21)){hint.textContent='虫の そばを 押して そっと ちかづこう';return}
+        if(assist){q.approach=Math.min(1,q.approach+.45);playCue('rustle')}
+        else q.held=true;
+        hint.textContent='そっと… 虫が こちらを みたら はなそう';
       }else if(q.phase==='net'){
-        if(!assist&&distance(q.x,q.y)>Math.max(55,q.w*.12)){
-          hint.textContent='いきものの 近くを タップ！';return
+        if(!assist&&distance(q.x,q.y)>Math.max(40,q.w*.11)){
+          playCue('net');hint.textContent='虫の 近くで あみを ふろう！';return
         }
-        win()
+        playCue('net');win()
       }
     }
     q.step=dt=>{
@@ -936,16 +968,33 @@ function create({T,renderer,state,save,won,leave,lite,inRoom,editRoom,placedAnyw
       if(q.phase==='win'&&q.age>1.05)return catchOne();
       if(q.phase==='wait'){
         const i=q.nibbles.findIndex(v=>q.age>=v);
-        // Each visible nibble gets one soft pop. It never opens the input.
-        if(i>=0){const n=q.nibbles.filter(v=>q.age>=v).length-1;if(n!==q.lastNib){q.lastNib=n;Sound.pop()}}
-        if(q.age>=q.wait)bite()
+        if(i>=0){const n=q.nibbles.filter(v=>q.age>=v).length-1;if(n!==q.lastNib){q.lastNib=n;playCue('nibble')}}
+        if(q.age>=q.wait)bite();
       }
-      if(q.phase==='tug'&&q.age>=.66+(a.id%3)*.13){q.warned=false;bite()}
+      if(q.phase==='tug'){
+        q.tension=Math.max(0,q.tension-dt*(q.relaxed?.37:.22));
+        if(q.age>=.95+(a.id%3)*.19){q.relaxed=false;fight(true)}
+      }
       if(q.phase==='lure'&&q.age>=g.time){
-        q.window=site===4?4.4:site===5?4.8:4.1;
-        phase('net',g.after+' いまだ！','あみ！');Sound.pick()
+        playCue('emerge');
+        phase('approach',site===4?'あかりを 消さずに そっと ちかづこう':g.after+' 虫の そばを 長く押して ちかづこう','そっと すすむ');
       }
-      if((q.phase==='bite'||q.phase==='net')&&q.age>q.window)miss('にげちゃった。もういちど！')
+      if(q.phase==='approach'){
+        // A leaf-hidden insect waits longer; airborne ones turn to look sooner.
+        const cycle=flying?1.94:2.65,alert=q.age%cycle>cycle-.66;
+        if(alert!==q.alert){
+          q.alert=alert;
+          if(alert){playCue('emerge');hint.textContent='こっちを みてる。いったん はなそう'}
+          else hint.textContent='いまだ！ 長く押して そっと ちかづこう';
+        }
+        if(q.held)q.approach=clip(q.approach+dt*(alert?-.68:.96));
+        if(q.approach>=1){
+          q.window=site===4?4.6:site===5?5:4.4;
+          phase('net','とどくよ！ 虫の そばを タップ','あみ！');
+        }
+      }
+      if(q.phase==='bite'&&q.age>q.window&&q.steady){fight(false);return}
+      if((q.phase==='bite'||q.phase==='net')&&q.age>q.window)miss('にげちゃった。もういちど！');
     };
     reset();
     const cv=screen(main,(c,w,h)=>{
@@ -956,6 +1005,8 @@ function create({T,renderer,state,save,won,leave,lite,inRoom,editRoom,placedAnyw
           q.x=.49+(site===0?.272:.21)*Math.sin(t*speed);
           q.y=.51+(site===0?.185:.11)*Math.cos(t*speed*.86+(a.id%4)*.65);
           q.dir=Math.cos(t*speed)<0?-1:1;
+          q.leadX=clip(q.x+.133*q.dir,.145,.85);
+          q.leadY=clip(q.y+(site===0?.085:.045)*-Math.sin(t*speed*.86+(a.id%4)*.65),.16,.82);
         }else if(p==='wait'){
           const f=clip((age-.15)/(q.wait-.15));
           q.dir=q.fx<q.startX?-1:1;
@@ -967,7 +1018,20 @@ function create({T,renderer,state,save,won,leave,lite,inRoom,editRoom,placedAnyw
           q.y=clip(q.fy+pull*.54*Math.cos(age*14));
           q.dir=Math.sin(age*13)<0?-1:1
         }
-        workshop.render(c,w,h,q,t);return
+        workshop.render(c,w,h,q,t);
+        if(p==='ready'&&q.aiming){
+          const x=q.aimX*w,y=q.aimY*h;
+          const ahead=(q.aimX-q.x)*q.dir>=-.035&&Math.hypot(x-q.leadX*w,y-q.leadY*h)<=Math.max(38,w*.13);
+          oval(c,x,y,20,13,'#fff7db24',ahead?'#fff4ac':'#fff4df80');
+          line(c,x-5,y,x+5,y,ahead?'#fff4ac':'#fff4df',2);line(c,x,y-5,x,y+5,ahead?'#fff4ac':'#fff4df',2);
+        }
+        if(p==='tug'||(p==='bite'&&q.steady)){
+          c.save();c.font='bold 13px system-ui';c.textAlign='center';c.fillStyle=p==='tug'?'#743c2b':'#245e53';
+          c.fillRect(w*.24,11,w*.52,32);c.fillStyle='#fff6df';c.fillText(p==='tug'?'あばれてる · はなす':'おちついた · ひく',w*.5,29);
+          c.fillStyle='#fff3c267';c.fillRect(w*.32,35,w*.36,3);
+          c.fillStyle='#ffdf7a';c.fillRect(w*.32,35,w*.36*q.tension,3);c.restore();
+        }
+        return
       }
       const k=Math.min(w/345,h/290,1.45);
       const open=p==='lure'?clip(age/g.time):p==='ready'?0:1;
@@ -980,7 +1044,7 @@ function create({T,renderer,state,save,won,leave,lite,inRoom,editRoom,placedAnyw
         if(site===4&&p==='lure')for(let j=0;j<4;j++)shine(c,targetX+k*Math.sin(t*2+j)*37,targetY+k*Math.cos(t*2+j)*48,4*k);
         if(p==='ready')return
       }
-      const look=p==='lure'?clip((open-.50)*2):1,wait=p==='net'?age:0;
+      const look=p==='lure'?clip((open-.50)*2):1,wait=p==='net'||p==='approach'?age:0;
       if(p!=='win'&&p!=='miss'){
         const dx=site===3?.12:site===4?.13:site===6?.11:.03;
         const dy=site===6?-.15:site===5?-.12:site===4?.14:-.15;
@@ -998,13 +1062,53 @@ function create({T,renderer,state,save,won,leave,lite,inRoom,editRoom,placedAnyw
       if(!flying&&open>.95)oval(c,x,y+22*k,26*k,5*k,'#27392840');
       c.save();c.globalAlpha=p==='lure'?look:1;
       draw(c,a,x,y,k*(.96+Math.sqrt(a.size)*.073),t,Math.cos(t*.64)>0?-1:1);c.restore();
+      if(p==='approach'){
+        const startX=w*.84,startY=h*.88;
+        const nx=lerp(startX,x+25*k,q.approach*.89),ny=lerp(startY,y+23*k,q.approach*.89);
+        workshop.net(c,nx,ny,k*.78);
+        c.save();
+        c.fillStyle='#42624a';c.fillRect(w*.23,11,w*.54,31);
+        c.fillStyle='#fff5dd'; c.font='bold 13px system-ui'; c.textAlign='center';
+        c.fillText(q.alert?'きょろっ · はなす':'そっと ちかづく',w*.5,29);
+        c.fillStyle='#fff8cf66';c.fillRect(w*.31,35,w*.38,3);
+        c.fillStyle='#f8db84';c.fillRect(w*.31,35,w*.38*q.approach,3);
+        c.restore();
+      }
       if(p==='net'){
         workshop.ring(c,x,y,k,t,true);
         workshop.net(c,w*.83,h*.85,k)
       }
     });
-    cv.setAttribute('aria-label',fish?'魚を タップ。ウキが しずんだら つる！':g.clue+'。いきものが 出たら タップ！');
-    cv.onpointerdown=e=>{const r=cv.getBoundingClientRect();use((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)}
+    cv.setAttribute('aria-label',fish?'魚の すすむ先へ ねらって なげる。ウキが しずんだら つる！':g.clue+'。虫の そばを 長く押して そっと 近づく。');
+    const pt=e=>{const r=cv.getBoundingClientRect();return [clip((e.clientX-r.left)/r.width),clip((e.clientY-r.top)/r.height)]};
+    let touch=null;
+    cv.onpointerdown=e=>{
+      if(touch||e.button>0||!e.isPrimary)return;
+      e.preventDefault();cv.setPointerCapture?.(e.pointerId);
+      const [x,y]=pt(e);
+      touch={id:e.pointerId,at:q.phase,x,y};
+      if(fish&&q.phase==='ready'){q.aiming=true;q.aimX=x;q.aimY=y}
+      if(!fish&&q.phase==='approach')use(x,y);
+    };
+    cv.onpointermove=e=>{
+      if(touch?.id!==e.pointerId||!q.aiming)return;
+      [q.aimX,q.aimY]=pt(e);
+    };
+    cv.onpointerup=e=>{
+      if(touch?.id!==e.pointerId)return;
+      const {at,x,y}=touch;touch=null;q.held=false;q.aiming=false;
+      // Don’t turn a press that began while waiting into a catch after a phase change.
+      if(at!==q.phase||at==='approach')return;
+      const [endX,endY]=pt(e);
+      if(!fish&&at==='ready'){
+        // Use the start of the gesture as the touched object, not the end of the swipe.
+        if(site===2&&Math.abs(endY-y)>.12&&Math.abs(endY-y)>Math.abs(endX-x)*1.4){hint.textContent='草は よこに 分けてみよう';return}
+        if(site===5&&endY-y>.095){hint.textContent='葉っぱを 上へ めくろう';return}
+        use(x,y);return;
+      }
+      use(endX,endY);
+    };
+    cv.onpointercancel=cv.onlostpointercapture=()=>{touch=null;q.held=false;q.aiming=false};
   }
   // おうちの壁ぎわ。台とガラスの中だけを低頻度で描き直す。
   let clockSinceLook=0,turn=0;

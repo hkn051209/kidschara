@@ -95,15 +95,31 @@
       p.x=clamp(p.x,.009,.991);
       return texture2D(vistas,(vec2(mod(id,4.),1.-floor(id/4.))+p)*vec2(.25,.5)).rgb;
     }
-    uniform float veil;
+    uniform float veil; uniform float wanderArt;
     varying vec3 viewRay;
     vec3 horizon(){
       vec3 d=normalize(viewRay);
-      float lon=atan(d.x,-d.z)*.63661977+.53;
-      vec2 coords=vec2(lon,clamp(.51+d.y*.78,.36,.99));
+      if(wanderArt<.5){
+        float lon=atan(d.x,-d.z)*.63661977+.53;
+        vec2 oldUv=vec2(lon,clamp(.51+d.y*.78,.36,.99));
+        vec3 old=valley(zone.x,oldUv);
+        if(zone.z<.999)old=mix(valley(zone.y,oldUv),old,zone.z);
+        return mix(old*daylight,mist,veil);
+      }
+      float azimuth=atan(d.x,-d.z);
+      float elevation=atan(d.y,length(d.xz));
+      // Use angular coords at the 16:9 picture's aspect rather than
+      // matching horizontal/vertical UV ranges, keeping hills in proportion.
+      float lon=azimuth*.414+.53;
+      vec2 coords=vec2(lon,clamp(.515+elevation*.742,.014,.975));
+      // Blend to low mist before the bottom of the panorama.
+      // Boss flybacks otherwise stretch a single row all the way to the floor.
+      float low=1.-smoothstep(-.385,-.17,d.y);
+      float high=smoothstep(.42,.80,d.y);
       vec3 paint=valley(zone.x,coords);
       if(zone.z<.999)paint=mix(valley(zone.y,coords),paint,zone.z);
-      return mix(paint*daylight,mist,veil);
+      vec3 air=mix(mist,mist*vec3(1.10,1.14,1.17),high*.54);
+      return mix(paint*daylight,air,max(veil,.985*low));
     }
     vec3 fogged(vec3 col) {
       float t = smoothstep(fogRange.x,fogRange.y,depth);
@@ -205,7 +221,10 @@
         attribute float tone;
         varying vec2 st;
         varying vec3 viewRay;
-        varying float depth, shade;
+        varying float depth, shade, slit;
+        varying vec3 nearRay;
+        uniform vec4 lookThrough;
+        uniform vec2 tunnel;
         uniform float clockTime;
         uniform vec3 focus; uniform float clearing;
         uniform vec2 fogRange;
@@ -252,16 +271,38 @@
           viewRay=p-cameraPosition;vec4 v=viewMatrix*vec4(p,1.);
           gl_Position=projectionMatrix*v;
           depth=-v.z;
+          nearRay=vec3(3.);
+          slit=0.;
+          // Project the target at this billboard's own depth. Foliage behind
+          // it is untouched, as are every branch and root off the sightline.
+          if(lookThrough.w>.001 && KIND!=3){
+            vec4 guard=viewMatrix*vec4(lookThrough.xyz,1.);
+            if(guard.z<-.5){
+              float k=clamp(v.z/guard.z,0.,1.2);
+              nearRay=vec3((v.xy-guard.xy*k)/(tunnel*max(.23,k)),guard.z-v.z);
+              slit=lookThrough.w;
+            }
+          }
           st=uv;shade=tone;
         }`,
       fragmentShader:haze+`
         varying vec2 st;
-        varying float shade;
+        varying float shade, slit;
+        varying vec3 nearRay;
         uniform sampler2D pic;
         uniform float clockTime;
         void main() {
           vec4 paint=texture2D(pic,st);
           if(paint.a<.47) discard;
+          if(slit>.002){
+            float shape=1.-smoothstep(.79,1.34,length(nearRay.xy));
+            float aperture=shape*smoothstep(-.08,.46,-nearRay.z)*slit;
+            // Ordered coverage keeps the surrounding forest opaque, without
+            // a new transparent sort, buffer, or whole-tree pop.
+            float d=fract(dot(floor(gl_FragCoord.xy),vec2(.5,.75))+
+                          dot(floor(gl_FragCoord.xy*.5),vec2(.125,.0625)));
+            if(aperture>d*.96+.022)discard;
+          }
           #if KIND == 3
           // 奥の林を足元から霞に溶かす。近づく前に消え、道や戦闘の目印を隠さない。
           float foot=.185+.033*sin(clockTime*.52+viewRay.x*1.4+viewRay.z*.7);
@@ -402,6 +443,10 @@
   function create(T,o) {
     const root=new T.Group(), env={vistas:{value:null},zone:{value:new T.Vector3(-1,-1,1)},tint:{value:new T.Vector3(1,1,1)},clearing:{value:0},distant:{value:null},veil:{value:.26},clockTime:{value:0},focus:{value:new T.Vector3()},fogRange:{value:new T.Vector2(5,32)},mist:{value:new T.Color()},daylight:{value:new T.Vector3(1,1,1)}};
     root.name='storybook';let stopped=false, ready=false, mask, shade;
+    env.lookThrough={value:new T.Vector4()};
+    env.wanderArt={value:0};
+    env.tunnel={value:new T.Vector2(1.3,1.2)};
+    let apertureHold=0,locked=null,snapped=false;
     const zones={field:0,hill:0,shroom:1,hana:2,hanabiraarena:2,river:3,lake:3,suirenarena:3,deep:4,kamearena:4,spring:5,kumofuwaarena:6,honooarena:7};
     const paints=[[1.12,1.1,.94,.88],[1.18,.62,1.49,.74],[1.51,.93,1.09,.93],[.83,1.04,1.16,.81],[.65,.91,1.1,.63],[.63,1.08,1.45,.77],[1.17,1.17,1.3,1],[1.56,.73,.64,.87]];
     const initial=[1,1,1,0];
@@ -430,6 +475,29 @@
         if(grove)grove.visible=!lightMode;
         if(shade) shade.visible=!lightMode;
       },
+      sight(mon,dt,normalAdventure){
+        if(o.field||!dt)return;
+        env.wanderArt.value=normalAdventure?1:0;
+        const v=env.lookThrough.value;
+        const a=env.tunnel.value;
+        if(mon){
+          apertureHold=.21;
+          const d=mon.def,k=1-Math.exp(-43*dt),pose=mon.pos;
+          const cy=Math.max(.40,d.cy*.89,(d.height||0)*.61)+(mon.y||0);
+          const goalWidth=Math.max(1.30,d.r*1.28+.52,(d.length||0)*.55);
+          const goalHeight=Math.max(1.20,d.cy*1.09+.32,(d.height||0)*.73);
+          if(!snapped||locked!==mon||Math.hypot(v.x-pose.x,v.z-pose.z)>5.8){
+            v.set(pose.x,cy,pose.z,v.w);a.set(goalWidth,goalHeight);snapped=true;
+          }else{
+            v.x+=(pose.x-v.x)*k;v.y+=(cy-v.y)*k;v.z+=(pose.z-v.z)*k;
+            a.x+=(goalWidth-a.x)*k;a.y+=(goalHeight-a.y)*k;
+          }
+          locked=mon;
+        }else apertureHold=Math.max(0,apertureHold-dt);
+        v.w+=((apertureHold>0?1:0)-v.w)*(1-Math.exp(-dt*(mon?23:7)));
+        if(!apertureHold&&v.w<.005){v.w=0;locked=null;snapped=false;}
+      },
+      get aperture(){return env.lookThrough.value.w;},
       light(fog,sun,weather) {
         env.veil.value=weather==="mist"?.79:weather==="rain"?.51:o.field?.36:.22;
         env.mist.value.copy(fog.color);env.fogRange.value.set(fog.near,fog.far);

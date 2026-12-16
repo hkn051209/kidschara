@@ -396,7 +396,7 @@ nav#homeNav #advBtn,#pickGo,#homeBtn{background:linear-gradient(#96ead3,#6bcbb9)
 @media(orientation:landscape) and (max-height:505px){#atlas{width:min(100%,202vh);grid-template-columns:minmax(0,1fr) clamp(154px,27vw,206px)}}
 .recipeTrail{grid-column:1/-1;color:#69492f!important;line-height:1.55;overflow-wrap:anywhere;padding:3px 0}
 </style>
-<link rel="stylesheet" href="nature.css?v=outing-craft-20261215"><style id="roomUiUpdate">
+<link rel="stylesheet" href="nature.css?v=play-workbench-20261216"><style id="roomUiUpdate">
 #stage:not([data-scene="adv"]) #advUI,#stage[data-scene="adv"] #topBar,
 #stage[data-scene="adv"] + #homeNav{display:none!important}
 #stage.is-changing #fade{pointer-events:auto}
@@ -431,9 +431,9 @@ nav#homeNav button img.ico{width:32px;height:32px}
 <link rel="stylesheet" href="adventure-hud.css?v=ehon-20261215">
 <link rel="stylesheet" href="forest-book.css?v=forest-craft-20261215">
 <link rel="stylesheet" href="outing-spots.css?v=20261215">
-<link rel="stylesheet" href="secret-base.css?v=20261215">
+<link rel="stylesheet" href="secret-base.css?v=play-workbench-20261216">
 <link rel="stylesheet" href="outing-craft.css?v=20261215">
-<link rel="stylesheet" href="boat-bridge-games.css?v=20261215">
+<link rel="stylesheet" href="boat-bridge-games.css?v=play-workbench-20261216">
 <link rel="stylesheet" href="room-talk.css?v=20261215">
 <style>
 #stage #advUI #atlas #mapRouteChoices button.new-beast-stop:not([aria-pressed=true]) {border-color:#c68a51;background:#fff0ce;color:#65412b}
@@ -445,6 +445,8 @@ nav#homeNav button img.ico{width:32px;height:32px}
 }
 
 </style>
+<link rel="stylesheet" href="hunt-practice.css?v=star-trail-v5">
+<link rel="stylesheet" href="star-trail.css?v=echo1">
 </head>
 <body>
 <div id="stage" data-scene="home">
@@ -486,7 +488,9 @@ nav#homeNav button img.ico{width:32px;height:32px}
     <div id="bookList"></div>
   </div>
   <div id="menu" hidden>
+    <button id="workbenchMenu"><img class="ico" src="icons/craft.svg" alt="">さぎょうだい <span id="wbTag" hidden>NEW</span></button>
     <button id="roomEditMenu"><img class="ico" src="icons/craft.svg" alt="">もようがえ</button>
+    <button id="roomLookMenu"><img class="ico" src="icons/home.svg" alt="">かべと ゆか</button>
     <button id="aquaBtn"><img class="ico" src="icons/trail0.svg" alt="">すいそう・しいくケース</button>
     <button id="natureBook"><img class="ico" src="icons/trail1.svg" alt="">いきものずかん</button>
     <button id="storyBtn"><img class="ico" src="icons/memory.svg" alt="">ぼうけんアルバム</button>
@@ -522,7 +526,14 @@ nav#homeNav button img.ico{width:32px;height:32px}
     </ul>
     <div><button id="creditOk">とじる</button></div></div>
   <div id="dlg" hidden><p id="dlgTxt"></p><div><button id="dlgNo">やめる</button><button id="dlgYes" class="danger">はい</button></div></div>
-  <div id="trip" hidden><p id="tripTitle">おかえり！ きょう みつけたもの</p><div class="got" id="tripGot"></div><div><button id="tripOk">やったね</button></div></div>
+  <div id="trip" hidden role="dialog" aria-labelledby="tripTitle">
+    <section class="tripBody" id="tripBody">
+      <header class="tripHead"><small id="tripType"></small><h2 id="tripTitle">おかえり！</h2></header>
+      <p class="tripHighlight" id="tripHighlight"></p><section id="starResult" hidden></section><div class="tripCounts" id="tripCounts"></div>
+      <details id="tripDetails"><summary>くわしく みる</summary><div class="got" id="tripGot"></div></details>
+    </section>
+    <footer class="tripActions"><button id="tripWorkbench" type="button" hidden>さぎょうだいへ</button><button id="tripOk" type="button">やったね</button></footer>
+  </div>
   <div id="flash"></div>
   <div id="shotFlash"></div>
   <div id="photoDlg" hidden role="dialog" aria-label="しゃしん">
@@ -532,6 +543,16 @@ nav#homeNav button img.ico{width:32px;height:32px}
     <div class="row"><button id="photoSave">ほぞん</button><button id="photoDel" hidden>けす</button><button id="photoAlbum">アルバム</button><button id="photoClose">とじる</button></div>
   </div>
   <div id="advUI" hidden>
+    <section id="huntPractice" hidden aria-label="トバリワニの うでだめし">
+      <div class="hunt-head"><small>うでだめし</small><div class="hunt-loadout" role="group" aria-label="ぶきを えらぶ">
+        <button id="huntWood" type="button" aria-pressed="true">木の つえ</button><button id="huntThunder" type="button" aria-pressed="false">かみなりの つえ</button>
+      </div></div>
+      <p id="huntCue" aria-live="polite"></p>
+    </section>
+    <section id="huntResult" role="dialog" aria-labelledby="huntResultTitle" hidden>
+      <h2 id="huntResultTitle"></h2><p id="huntResultText"></p>
+      <footer><button id="huntRetry" type="button">もういちど</button><button id="huntBack" type="button">おうちへ</button></footer>
+    </section>
     <div class="hud">
       <div class="hudL"><section id="advVital" aria-label="じぶんの つよさ"><div class="vLine"><b id="advLv">Lv.1</b><span id="advHpValue">5 / 5</span></div><div id="advHpTrack" class="lifePipe" role="progressbar" aria-label="じぶんの たいりょく" aria-valuemin="0" aria-valuemax="5" aria-valuenow="5"><i></i></div><div id="advXpTrack" class="xpPipe" role="progressbar" aria-label="つぎの レベルまで" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"><i></i></div></section><button id="useBtn" hidden></button><div class="hudRow"><button id="mapBtn" aria-label="ちずを ひらく" aria-expanded="false"><img class="ico" src="icons/map.svg" alt="" aria-hidden="true"></button><div id="advArea"></div></div><div id="advVisit" role="status" aria-live="polite"></div><button id="routeGoal" type="button" aria-label="しるしを ちずで みる" hidden></button></div>
       <div class="monbar" id="advMon" hidden><span id="advMonName"></span><div class="bar"><i id="advMonHp"></i></div></div>
@@ -552,7 +573,17 @@ nav#homeNav button img.ico{width:32px;height:32px}
     <span id="advCounter" hidden>いま！ はんげき</span>
     <div id="stickBase" aria-hidden="true"><div id="stickKnob"></div></div>
     <div id="fingerDemo" aria-hidden="true"><svg viewBox="0 0 48 48" width="56" height="56"><path d="M18 6c2.2 0 4 1.8 4 4v13l2-.4c1.4-.3 2.8.4 3.4 1.7l.3.6 1.8-.3c1.6-.3 3.1.6 3.6 2.1l.2.6 1-.1c2.2-.2 4.1 1.6 4.1 3.8V36c0 5-4 9-9 9h-5.6c-3 0-5.8-1.6-7.4-4.2L8.3 32c-1-1.7-.6-3.9 1-5 1.6-1.2 3.9-.9 5.1.7l-.4.1V10c0-2.2 1.8-4 4-4z" fill="#fff7ea" stroke="#684632" stroke-width="2.6" stroke-linejoin="round"/></svg></div>
+    <div id="starGuide" hidden><i id="starCompass" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2 21 21 12 16 3 21Z" fill="#ffd163" stroke="#fff4c3" stroke-width="1.5" stroke-linejoin="round"/></svg></i><strong id="starWhere"></strong><b id="starMeters"></b><button id="starNext" type="button" hidden>つぎへ</button></div>
+    <span id="trailReaction" hidden role="status"></span>
+    <span id="starLoot" hidden></span>
+    <button id="echoListen" type="button" hidden><b aria-hidden="true">♪</b><span><strong id="echoAct">耳を すます</strong><small id="echoPlace"></small></span></button>
+    <div id="echoFlag" role="status" aria-live="polite" hidden><b id="echoName"></b><span id="echoWords"></span></div>
+    <button id="trailWeapon" type="button" hidden><svg viewBox="0 0 32 32" fill="none" stroke="#44331c" stroke-width="2.3" stroke-linejoin="round"><path d="M4 27 19 11 22 14 7 30Z" fill="#e9a755"/><path class="wood-crest" d="M15 17C8 11 19 4 28 4 27 15 23 20 15 17Z" fill="#a0e1a5"/><path class="bolt-crest" d="M20 2H29L22 10H29L14 23 18 14 11 15Z" fill="#fff089"/></svg><span>木のつえ</span><b aria-hidden="true">⇄</b></button>
     <div class="abtns">
+      <div id="trailSkills" hidden>
+        <button id="starSecond" type="button" aria-label="わざ２　おいうち"><svg viewBox="0 0 36 36" stroke="#255572" stroke-width="2.2" stroke-linejoin="round"><path fill="#fff4b6" d="m19 8 4.6 7.1 8 .2-4.8 6.9 2.5 8-8-2.6-6.8 4.8-.1-8.2-7-4.6 7.7-2.9z"/><path fill="none" stroke-linecap="round" d="M3 4l8 8M11 3l3 3M3 12l3 3"/></svg><span>わざ２</span><small id="trailDropName">星おとし</small></button>
+        <button id="starNova" type="button" aria-label="ひっさつ　星あらし"><svg viewBox="0 0 36 36" fill="none" stroke="#fff9cf" stroke-width="2" stroke-linejoin="round"><path d="M18 3 22 12 32 15 23 21 24 31 16 25 6 30 9 19 3 12 14 12Z" fill="#ffe492" stroke="#75452c"/><path d="M27 4v6m-3-3h6M31 24v6m-3-3h6"/></svg><strong id="trailMeter">0%</strong></button>
+      </div>
       <button id="skillBtn" aria-label="わざ"><img class="ico" src="icons/skill.svg" alt="" aria-hidden="true"><span>わざ</span><small id="skillLbl"></small></button>
       <button id="lockBtn" aria-pressed="true"><img class="ico" src="icons/aim.svg" alt="" aria-hidden="true"><span>ねらう</span></button>
       <button id="dodgeBtn"><img class="ico" src="icons/dodge.svg" alt="" aria-hidden="true"><span>よける</span></button>
@@ -562,9 +593,21 @@ nav#homeNav button img.ico{width:32px;height:32px}
     <div class="advTip">ひだりで うごく ・ みぎを なぞると みまわす ・ ひかっている所で さがしもの ・ ちずは ひだりうえ</div>
   </div>
   <div id="advPick" hidden>
-    <h3>もりへ ぼうけん！ なにを もっていく？</h3>
-    <div class="row" id="pickRoles"></div>
-    <p><span id="pickDesc"></span><br><span id="pickStyle"></span></p><div id="pickLevel" class="levelCard"></div>
+    <header class="star-head"><div><span>けちゃおの ぼうけん</span><h3>星あかりの森</h3></div><div class="star-stamp"><span>もりの印</span><b>★ <span id="starCount"></span></b></div></header>
+    <div class="star-section"><strong>どこへ 行く？</strong><button type="button" id="trailFree" aria-pressed="false">自由に おさんぽ</button></div>
+    <div id="starCards" aria-label="ぼうけんの 行き先"></div>
+    <div class="star-mission"><b id="starMission"></b><p id="starHint"></p></div>
+    <div class="star-section"><strong>ぶき</strong><span>ぼうけん中も もちかえ OK</span></div>
+    <div class="star-wands">
+      <button type="button" id="pickWood"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M9 37Q18 18 36 9" fill="none" stroke="#714829" stroke-width="7" stroke-linecap="round"/><path d="M9 37Q18 18 36 9" fill="none" stroke="#e5a55a" stroke-width="3" stroke-linecap="round"/><path d="M22 20Q15 3 39 4Q39 24 22 20ZM19 26Q12 12 4 16Q3 27 19 26Z" fill="#96d57d" stroke="#295e49" stroke-width="2"/><path d="M22 20 32 10" stroke="#34624a" stroke-width="2"/></svg><span><b>木のつえ</b><small>速い・広がる</small></span></button>
+      <button type="button" id="pickBolt"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M8 36 29 15" stroke="#493b63" stroke-width="8" stroke-linecap="round"/><path d="M8 36 29 15" stroke="#bbafe6" stroke-width="4" stroke-linecap="round"/><path d="M28 4 40 4 32 14 38 14 21 29 25 18 17 19Z" fill="#ffd665" stroke="#594075" stroke-width="2" stroke-linejoin="round"/><path d="M11 5v9m-5-5h10" stroke="#80689e" stroke-width="2"/></svg><span><b>かみなり</b><small>大きな一撃・水に強い</small></span></button>
+    </div>
+    <p class="star-help"><b>わざ１</b> で ★ をつけて、<b>わざ２</b> で おいうち！</p>
+    <details id="echoBook"><summary><b>♪ もりの おと</b><span id="echoTotal">0 / 3</span></summary><ul id="echoCards"></ul></details>
+    <details id="starGear"><summary><b>もちもの</b><span id="starCharm"></span></summary>
+      <div class="row" id="pickRoles"></div><p><span id="pickDesc"></span><span id="pickStyle"></span></p><div id="pickLevel" class="levelCard"></div>
+    </details>
+    <section class="hunt-launch"><div><strong>トバリワニと 練習</strong><p>きろくに 残らないよ</p></div><button id="pickHunt" type="button">うでだめしへ</button></section>
     <div class="go"><button id="pickNo">やめる</button><button id="pickGo">しゅっぱつ！</button></div>
   </div>
   <div id="fade"></div>
@@ -602,14 +645,14 @@ nav#homeNav button img.ico{width:32px;height:32px}
 <script src="care.js?v=house-expand-20261215"></script>
 <script src="furniture.js?v=house-expand-20261215"></script>
 <script src="critter.js"></script>
-<script src="wonders.js?v=outing-craft-20261215"></script>
+<script src="wonders.js?v=play-workbench-20261216"></script>
 <script src="journal.js"></script>
 <script src="effects.js"></script>
 <script src="home.js?v=ehon-20261215"></script>
 <script src="scenery.js"></script>
-<script src="storybook.js?v=outing-craft-20261215"></script>
+<script src="storybook.js?v=echo1"></script>
 <script src="field.js?v=outing-craft-20261215"></script>
-<script src="sound.js"></script>
+<script src="sound.js?v=star-trail-v5"></script>
 <script src="look.js"></script>
 <script src="net.js"></script>
 <script src="kinoko-model.js?v=ehon-20261215"></script>
@@ -625,21 +668,31 @@ nav#homeNav button img.ico{width:32px;height:32px}
 <script src="boss/fire-dragon.js"></script>
 <script src="woodland.js?v=ehon-20261215"></script>
 <script src="forest-asset-overrides.js?v=1"></script>
-<script src="beast-models.js?v=forest-craft-20261215"></script>
+<script src="beast-models.js?v=echo1"></script>
 <script src="adventure-level.js?v=20261215"></script>
-<script src="adventure.js?v=forest-level-20261215"></script>
+<script src="hunt-volume.js?v=echo1"></script>
+<script src="trail-course.js?v=echo1"></script>
+<script src="trail-music.js?v=echo1"></script>
+<script src="trail-art.js?v=echo1"></script>
+<script src="trail-echo.js?v=echo1"></script>
+<script src="trail.js?v=echo1"></script>
+<script src="adventure.js?v=echo1"></script>
 <script src="aquatic-shapes.js"></script>
 <script src="aquarium.js"></script>
-<script src="nature.js?v=outing-painted-grass-20261215"></script>
+<script src="nature.js?v=play-workbench-20261216"></script>
 <script src="room-talk.js?v=20261215"></script>
 <link rel="stylesheet" href="house-expansion-ui.css?v=20261215">
 <script src="addition-rooms.js?v=20261215"></script>
 <script src="house-sleep.js?v=20261215"></script>
 <script src="house-expansion-ui.js?v=20261215"></script>
-<script src="outing-craft.js?v=20261215"></script>
-<script src="boat-bridge-games.js?v=20261215"></script>
-<script src="secret-base.js?v=20261215"></script>
-<script src="main.js?v=outing-craft-20261215"></script>
+<script src="outing-craft.js?v=play-workbench-20261216"></script>
+<script src="boat-bridge-games.js?v=play-workbench-20261216"></script>
+<script src="secret-base.js?v=play-workbench-20261216"></script>
+<link rel="stylesheet" href="home-workbench.css?v=play-workbench-20261216">
+<script src="home-icons.js?v=play-workbench-20261216"></script>
+<script src="outing-memory.js?v=play-workbench-20261216"></script>
+<link rel="stylesheet" href="outing-memory.css?v=play-workbench-20261216">
+<script src="main.js?v=echo1"></script>
 <script src="savetransfer.js?v=room-20261214"></script>
 <script src="pwa.js"></script>
 </body>

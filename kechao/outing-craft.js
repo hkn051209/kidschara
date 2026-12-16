@@ -51,17 +51,36 @@ function open(i,u,s,finish){
     flowers.forEach(([k,n,c])=>option('✿',n,null,()=>pick({flower:k}),c));
     break;
   case 3:{
-    const clue=(Number(s.outings||0)+u.j+(u.clue||0))%3;
-    const marks=['🐾','🍃','✦'], names=['まるい あしあと','葉っぱの しるし','星の しるし'];
-    if(u.j<2){
-      setup('たからさがし','treasure','地面に 『'+names[clue]+'』。同じ しるしを たどろう。');
-      art(marks[clue]);
-      quiz(names.map((name,j)=>[marks[j],name,null]),clue,'clue','地面の しるしと 同じものを さがそう。');
-    }else{
-      setup('たからさがし','treasure','さいごは 『'+names[clue]+'』の そばを ほろう。');
-      art(marks[clue]);
-      quiz(names.map((name,j)=>[marks[j],name+'の そば',null]),clue,'clue','よく 見て。手がかりと 同じ しるしは どれ？');
+    if(!u.treasure){remove();return false;}
+    setup('つちの やま','treasure','ゆびで そっと つちを はらおう。');
+    const dirt=node('div','oc-treasure-earth');dirt.setAttribute('aria-hidden','true');
+    dirt.style.cssText='display:grid;place-items:center;touch-action:none;user-select:none;min-height:112px;position:relative;overflow:hidden;';
+    const prize=node('div',null,'✉');prize.style.cssText='font-size:58px;color:#a56941;line-height:1;';
+    const soil=node('div',null,'•••');soil.style.cssText='position:absolute;inset:15% 18%;display:grid;place-items:center;font-size:36px;color:#a37f52;background:radial-gradient(ellipse,#c39260 24%,#9d714c 70%,#ab835c 72%);border-radius:44% 54% 32% 36%;box-shadow:0 5px 0 #774e313d;letter-spacing:7px;';
+    dirt.append(prize,soil);view.append(dirt);
+    let amount=0, pid=null, prev=null;
+    const fallback=option('✋','つちを はらう','タップでも できるよ',()=>brush(28));
+    function brush(n){
+      if(amount>=100)return;
+      amount=Math.min(100,amount+n);
+      soil.style.opacity=String(1-amount*.01);
+      soil.style.transform='translateY('+(amount*.19)+'px) scale('+(1-amount*.003)+')';
+      if(amount<100){status.textContent=amount<45?'すこし みえてきた':'もう すこし！';return;}
+      status.textContent='おたからが でてきた！';
+      fallback.remove();prize.style.transform='rotate(-8deg)';
+      option('✦','おたからを とる',null,()=>pick({treasure:true})).focus();
+      try{(g.Sound?.digTreasure||g.Sound?.pick)?.();}catch(_){}
     }
+    dirt.addEventListener('pointerdown',e=>{
+      if(pid!=null||amount>=100||e.button!==0)return;
+      pid=e.pointerId;prev=[e.clientX,e.clientY];dirt.setPointerCapture?.(pid);
+    });
+    dirt.addEventListener('pointermove',e=>{
+      if(pid!==e.pointerId||!prev)return;
+      const q=[e.clientX,e.clientY];brush(Math.min(27,Math.hypot(q[0]-prev[0],q[1]-prev[1])*.6));prev=q;
+    });
+    function release(e){if(pid===e.pointerId){pid=null;prev=null;}}
+    dirt.addEventListener('pointerup',release);dirt.addEventListener('pointercancel',release);dirt.addEventListener('lostpointercapture',release);
     break;
   }
   case 4:{

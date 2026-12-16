@@ -54,7 +54,7 @@
     if(l.counter){const skill=document.createElement('small');skill.className='levelFacts';skill.textContent='はんげき：ぴったり よけてから こうげき！';el.append(skill);}
   }
   function levelUp(event){
-    if(!event?.up)return;
+    if(huntOrigin||!event?.up)return;
     const {after,before}=event,t=$('levelToast'),K=levelBaseDamage()*[.8,1,1.25][s.stage]*Care.gear(s).atk,delta=after.hp-before.hp;
     const ATK=x=>Math.round(x.attack*K*10)/10;
     t.querySelector('b').textContent='ぼうけん Lv.'+after.lv+' に なった！';
@@ -63,7 +63,8 @@
     t.hidden=false;clearTimeout(levelToastT);levelToastT=setTimeout(()=>{t.hidden=true},4000);
   }
   let roomBeforeEdit = null;
-  const save = () => Care.save(store, C.id, roomBeforeEdit ? {...s,...roomBeforeEdit} : s, Date.now());
+  let huntOrigin = null, huntWeapon = 'normal', huntRoundEnding = false;
+  const save = () => { if (!huntOrigin) Care.save(store, C.id, roomBeforeEdit ? {...s,...roomBeforeEdit} : s, Date.now()); };
 
   // ---- 色と文字 ----
   const acc = new T.Color(C.color || '#7fcfb4');
@@ -149,6 +150,36 @@
     stage.dataset.house=zone;
     placeFurn();
   }
+  const homeWorkbench=new T.Group();
+  homeWorkbench.name='HomeWorkbench';home.group.add(homeWorkbench);homeWorkbench.visible=false;
+  const workbenchPin=document.createElement('button');
+  workbenchPin.id='workbenchPin';workbenchPin.type='button';workbenchPin.hidden=true;
+  workbenchPin.setAttribute('aria-label','さぎょうだい');
+  const workbenchPinLabel=document.createElement('span');workbenchPinLabel.textContent='さぎょうだい';
+  const workbenchPinNew=document.createElement('b');workbenchPinNew.textContent='NEW';workbenchPinNew.hidden=true;
+  workbenchPin.append(workbenchPinLabel,workbenchPinNew);stage.append(workbenchPin);
+  workbenchPin.onclick=()=>{Sound.unlock();openWorkbench();};
+  const workbenchAnchor=new T.Vector3();
+  function placeWorkbenchPin(){
+    if(mode!=='home'||zone!=='home'||!homeWorkbench.visible||s.asleep||furnEdit||changingScene||!$('load').hidden||
+      !$('book').hidden||!$('menu').hidden||!$('panel').hidden||!$('trip').hidden||!$('dlg').hidden||!$('photoDlg').hidden||!$('tray').hidden||$('roomTalkDialog')?.open){workbenchPin.hidden=true;return;}
+    const v=screenOf(workbenchAnchor.copy(homeWorkbench.position).setY(.86));
+    if(v.x<44||v.x>stage.clientWidth-44||v.y<141||v.y>stage.clientHeight-76){workbenchPin.hidden=true;return;}
+    const pos='translate3d('+Math.round(v.x)+'px,'+Math.round(v.y)+'px,0) translate(-50%,-100%)';
+    if(workbenchPin.style.transform!==pos)workbenchPin.style.transform=pos;
+    workbenchPin.hidden=false;
+  }
+  {
+    const {box,orb}=Wonders.kit(T,homeWorkbench);
+    for(const x of [-.37,.37])for(const z of [-.18,.18])box('#ae7754',x,.25,z,.095,.50,.097);
+    box('#d9a772',0,.53,0,.99,.14,.54);
+    box('#b88564',0,.22,0,.89,.066,.48);
+    box('#85aa91',.15,.62,-.09,.26,.05,.16);
+    const handle=box('#a16d4c',-.18,.63,.04,.29,.041,.044);handle.rotation.y=.61;
+    const head=box('#b2b9a4',-.28,.65,-.03,.145,.080,.10);head.rotation.y=.61;
+    const book=box('#dcad71',.09,.66,-.11,.24,.042,.18);book.rotation.y=-.22;
+    orb('#fff0bd',.14,.705,-.13,.035,.021,.035);
+  }
   const me = Critter.make(T, C); scene.add(me.root);
   const shadowMat = new T.MeshBasicMaterial({map:Look.glowTex(T),color: 0x362016, transparent: true, opacity: .54, depthWrite: false});
   const shadow = new T.Mesh(new T.PlaneGeometry(1.68,1.68), shadowMat); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .012; scene.add(shadow);
@@ -224,12 +255,13 @@
         buddy._wait=4+Math.random()*2;buddy._played=false;
       }
     }
-    const goalP = buddy._roam || (nap ? Furn.nest(T, bed).setY(0) : s.asleep && mode === 'home' ? tmp.set(home.bedPos.x + 1.1, 0, home.bedPos.z + .6) : tmp.set(p.x + .95, 0, p.z + .35));
+    const memory=mode==='field'&&secretBase.isInside()&&life().hutDetails?.photo?secretBase.target:null;
+    const goalP = memory ? tmp.set(memory[0]-.48,0,memory[1]-.41) : buddy._roam || (nap ? Furn.nest(T, bed).setY(0) : s.asleep && mode === 'home' ? tmp.set(home.bedPos.x + 1.1, 0, home.bedPos.z + .6) : tmp.set(p.x + .95, 0, p.z + .35));
     // あるく/とまるの きりかえに はばを もたせて、はやさも なめらかに(ちかくで 止まったり 動いたりを くりかえして カクカクしないように)
     if(!nap&&!s.asleep){
       const trait=pal(buddy.kind).type;
       if(photoPose>0)goalP.copy(p).add(new T.Vector3(.51,0,.38).applyAxisAngle(new T.Vector3(0,1,0),camYaw));
-      else if(!buddy._roam){
+      else if(!buddy._roam&&!memory){
         if(trait===0)goalP.lerp(p,.41);
         if(trait===1){goalP.x=p.x+Math.cos(t*.93);goalP.z=p.z+Math.sin(t*.93);}
         if(trait===2&&mode==='home'&&s.full<.52)goalP.copy(home.bowl.position).setY(0);
@@ -248,7 +280,7 @@
     buddy._spd = (buddy._spd || 0) + (aim - (buddy._spd || 0)) * Math.min(1, dt * 5);
     if (dd > 6) { r.position.copy(goalP); buddy._spd = 0; }
     else if (moving) { r.position.addScaledVector(dv.normalize(), Math.min(dd, buddy._spd * dt)); const fy = Math.atan2(dv.x, dv.z); let d = fy - r.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); r.rotation.y += d * Math.min(1, dt * 6); }
-    else { const fy = Math.atan2(camera.position.x - r.position.x, camera.position.z - r.position.z); let d = fy - r.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); r.rotation.y += d * Math.min(1, dt * 3); }
+    else { const fy = memory&&photoPose<=0?Math.PI:Math.atan2(camera.position.x - r.position.x, camera.position.z - r.position.z); let d = fy - r.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); r.rotation.y += d * Math.min(1, dt * 3); }
     if(onField&&dd<=6)Field.keepDry(r.position,footX,footZ,.18,bridged);
     r.position.y = onField ? Field.deckHeight(r.position.x,r.position.z,bridged) : 0;
     if(buddy._roam&&!moving&&!buddy._played){
@@ -627,6 +659,7 @@
     }
     if(mode==='home'&&buddy&&pal(buddy.kind).type===5&&buddyNapT<=0&&furnObjs.otomobed&&quietT>9&&Math.random()<dt*.02)buddyNapT=8;
     if(document.hidden||Sound.muted||!Sound.ready)return;
+    if(mode==='adv'&&adv.starActive?.())return; // The forest has its own adaptive score.
     const fight=mode==='adv'&&adv.target,night=new Date().getHours(),river=mode==='field'&&Math.abs(me.root.position.z+5)<3&&me.root.position.x>6;
     if(!life().quietMusic&&(notes-=dt)<=0){
       const tune=fight?[262,392,330,494,392,440,330,392]:mode==='home'?[392,494,587,0,523,494,392,0]:[330,392,494,587,0,494,440,0];
@@ -960,12 +993,13 @@
   bookBtn.setAttribute('aria-expanded','false');
   bookBtn.innerHTML='<img class="ico" src="icons/map.svg" alt="">あそびをえらぶ';
   $('outNav').append(bookBtn);
-  let outing=null,meter=0,landOwner=null,landStamp='',garden=null,boat,lost,picnic,picnicTimer=0;
+  let outing=null,meter=0,landOwner=null,landStamp='',garden=null,boat,lost,picnic,lostCover,picnicTimer=0;
   const goSpot=$('goSpot'), routeHud=$('route');
   const playSigns=$('playSigns'),playNearby=$('playNearby'),playActions=$('playActions');
   const bank=Field.BROOK, bridgeFar=Field.brookPoint(bank.repairX,-1.46);
   const secretBase=SecretBase.create({
     T,stage,life,save,say,photos:()=>photoList(),photo:()=>takePhoto(),
+    souvenirs:()=>['flower','stone','goldleaf','fluff'].filter(k=>(s.bag[k]||0)>0).map(k=>({key:k,name:itemName(k)})),
     enter(front,center){
       stopAll();closePanels();closeTray();
       const [x,z]=secretBase.isInside()?center:front;
@@ -1021,8 +1055,111 @@
   let lookNext=0,plantedOutingTree=null;
   const trailDial=$('trailBearing'),trailPointer=trailDial.firstElementChild;
   const trailDestination=$('trailDestination'),ramble=$('ramble');
+  // The clue branches and the treasure are physical scene props, not quiz answers.
+  const treasureBranches=[
+    {from:[-3,4],next:[-6,0],wrong:[.0,.9]},
+    {from:[-6,0],next:[-10,-7],wrong:[-1.4,-4.1]}
+  ];
+  const treasureTrail=new T.Group();treasureTrail.visible=false;field.group.add(treasureTrail);
+  function clearTreasureArt(){
+    treasureTrail.traverse(x=>{x.geometry?.dispose();x.material?.dispose();});treasureTrail.clear();
+  }
+  function paintTreasure(u){
+    clearTreasureArt();
+    const segment=treasureBranches[u.j];
+    function oval(x,z,w,l,rot,material,h=.059){
+      const mesh=new T.Mesh(new T.CircleGeometry(1,12),material);
+      mesh.rotation.set(-Math.PI/2,0,rot);mesh.scale.set(w,l,1);
+      mesh.position.set(x,h,z);treasureTrail.add(mesh);return mesh;
+    }
+    const color=c=>new T.MeshBasicMaterial({color:c,transparent:true,opacity:.86});
+    if(segment){
+      const {from,next,wrong}=segment,dx=next[0]-from[0],dz=next[1]-from[1],angle=Math.atan2(-dx,-dz);
+      for(let j=1;j<=5;j++){
+        const a=j/5.9,off=(j%2?.16:-.16);
+        const x=from[0]+dx*a+off*Math.cos(angle),z=from[1]+dz*a+off*Math.sin(angle);
+        oval(x,z,.20,.27,angle,color('#e9c488'));
+        oval(x,z,.16,.224,angle,color('#755136'),.064);
+        for(let k=-1;k<=1;k++){
+          const toeX=x+dx*.043+k*.12*Math.cos(angle),toeZ=z+dz*.043+k*.12*Math.sin(angle);
+          oval(toeX,toeZ,.065,.087,angle,color('#e9c488'),.061);
+          oval(toeX,toeZ,.046,.066,angle,color('#755136'),.068);
+        }
+        if(j%2===0){
+          oval(x+.24,z+.09,.061,.25,angle+.78,color('#aaba64'),.063);
+          oval(x+.3,z+.18,.062,.24,angle+.53,color('#73954a'),.064);
+        }
+      }
+      for(let j=1;j<=3;j++)oval(from[0]+(wrong[0]-from[0])*j/3.4,from[1]+(wrong[1]-from[1])*j/3.4,.08,.223,.8*j,color('#a4a768'),.060);
+    }else{
+      const [x,z]=treasureBranches[1].next;
+      const mound=new T.Mesh(new T.SphereGeometry(1,14,8),new T.MeshStandardMaterial({color:'#916b45',roughness:1}));
+      mound.position.set(x,.035,z);mound.scale.set(.57,.25,.48);treasureTrail.add(mound);
+      for(let i=0;i<5;i++)oval(x+Math.cos(i*1.23)*.49,z+Math.sin(i*1.23)*.40,.035,.08,i,color('#c5ab65'),.065);
+    }
+    treasureTrail.visible=true;
+  }
+  function frameTreasure(segment,p){
+    // Frame both trails, rather than pointing at the correct fork.
+    if(!segment)return;
+    const midX=(segment.next[0]+segment.wrong[0])/2,midZ=(segment.next[1]+segment.wrong[1])/2;
+    camYaw=Math.atan2(p.x-midX,p.z-midZ);
+  }
+  function treasureRoute(u,p){
+    const segment=treasureBranches[u.j];
+    if(segment&&Math.hypot(p.x-segment.next[0],p.z-segment.next[1])<1.42){
+      u.j++;u.hint=false;u.wrong=false;paintTreasure(u);frameTreasure(treasureBranches[u.j],p);(Sound.trailClue||Sound.pick)();
+      say(u.j===2?'つちが もりあがってる！':'あしあとが つづいてる！',1.8);
+      buddy?.hop();
+    }else if(segment&&!u.wrong&&Math.hypot(p.x-segment.wrong[0],p.z-segment.wrong[1])<1.05){
+      u.wrong=true;say('ここは はっぱだけ。あしあとを さがそう',2.2);
+      Sound.pop();
+    }
+    const [x,z]=treasureBranches[Math.min(u.j,1)].next;
+    const dig=u.j===2&&withinPlay([x,z],1.55);
+    routeHud.hidden=false;goSpot.disabled=false;
+    const title=u.j===2?'つちの やま':'あしあと '+(u.j+1)+'/2';
+    if(trailDestination.textContent!==title)trailDestination.textContent=title;
+    const label=dig?'つちを はらう':u.hint?'ここを みよう':'ヒント';
+    if(goSpot.textContent!==label)goSpot.textContent=label;
+    trailDial.classList.toggle('arrived',!u.hint||dig);
+    if(u.hint&&!dig){
+      const m=camera.matrixWorld.elements,dx=x-p.x,dz=z-p.z;
+      const bearing=Math.round(Math.atan2(dx*m[0]+dz*m[2],dx*m[4]+dz*m[6])*180/Math.PI);
+      trailPointer.style.transform='rotate('+bearing+'deg)';
+    }
+  }
+  function startTreasure(u){
+    stopAll();u.treasure=true;u.j=0;u.hint=false;u.wrong=false;
+    paintTreasure(u);frameTreasure(treasureBranches[0],me.root.position);snapCam=true;
+    say('あしあとが つづいてる。どっちかな？',2.3);
+    treasureRoute(u,me.root.position);
+  }
+  function useTreasure(u){
+    const [x,z]=treasureBranches[1].next;
+    if(u.j===2&&withinPlay([x,z],1.55)){
+      stopAll();
+      window.OutingCraft?.open(3,u,s,result=>{
+        if(!result?.treasure||outing!==u||mode!=='field')return;
+        const L=life(),discovered=window.KechaoWorkbench?.discover('bench')===true;
+        if(!L.done[3])gain('goldleaf',1);
+        if(discovered)gain('kiwood',1);
+        L.done[3]=(L.done[3]||0)+1;save();window.Net?.recordAction?.('outing',3);
+        stamps.pop(me.root.position,'treasure',adv.lite());Sound.happy();buddy?.hop();
+        say(discovered?'はなの ベンチの つくりかた！':'おたから みっけ！',2.6);clearTrail();
+      });return;
+    }
+    if(u.hint){
+      const end=treasureBranches[Math.min(u.j,1)].next;
+      seek(end);return;
+    }
+    u.hint=true;buddy?.hop();(Sound.trailClue||Sound.pop)();
+    say(buddy?'おともが くんくん。矢印の ほうへ！':'あしあとの むきに 矢印を だしたよ',2.6);
+    treasureRoute(u,me.root.position);
+  }
   function clearTrail(){
     if(outing&&goal?.life){goal=null;me.setState('idle');}
+    if(outing?.treasure){treasureTrail.visible=false;clearTreasureArt();stopAll();}
     outing=null;routeHud.hidden=true;ramble.hidden=true;
     bookBtn.setAttribute('aria-expanded','false');
     if(boat)boat.visible=lost.visible=picnic.visible=false;
@@ -1089,6 +1226,12 @@
       const k=Wonders.kit(T,field.group);
       boat=k.groupAt(0,.12,0);k.orb('#90c748',0,0,0,.38,.065,.17,boat);k.box('#905021',0,.16,0,.03,.35,.03,boat);k.box('#ffe1ae',.095,.25,0,.19,.17,.02,boat);
       lost=Otomo.make(T,'usagi',false).root;lost.scale.setScalar(.52);field.group.add(lost);
+      lostCover=k.groupAt(-3,0,-4);
+      for(let j=0;j<3;j++){
+        const tuft=k.groupAt((j-1)*.43,0,0,lostCover);
+        for(let v=0;v<5;v++){const a=k.orb(v%2?'#83a964':'#638c54',(v-2)*.066,.18,-.034*v,.09,.19,.069,tuft);a.rotation.z=(v-2)*.37;}
+      }
+      lostCover.visible=false;
       picnic=k.groupAt(4,.045,1);k.box('#fff4be',0,0,0,2.5,.035,1.9,picnic);
       for(let j=-3;j<=3;j++)k.box('#ee7f66',j*.33,.023,0,.135,.01,1.86,picnic);
       for(let j=0;j<3;j++)k.orb(j?'#ff6650':'#ffc853',j*.26,.16,.53,.14,.14,.14,picnic);
@@ -1106,7 +1249,11 @@
         flowers.push(['#ffe062',x,.376,z,.074,.07,.074]);
       }else orb('#b4e46d',x,.28,z,.126,.087,.058);
     }
-    L.beds.forEach((n,i)=>flower(1.5+i%4*.43,4.3-Math.floor(i/4)*.5,n<s.outings,window.OutingCraft?.flowers.find(v=>v[0]===craft.flower?.[i])?.[2]||hue));
+    const flowerSlots=window.OutingMemory?.bedding(L)||[];
+    L.beds.forEach((n,i)=>{
+      const [x,z]=window.OutingMemory?.positions[flowerSlots[i]]||[1.5+i%4*.43,4.3-Math.floor(i/4)*.5];
+      flower(x,z,n<s.outings,window.OutingCraft?.flowers.find(v=>v[0]===craft.flower?.[i])?.[2]||hue);
+    });
     L.paths.forEach(([x,z])=>flower(x+.46,z,true));
     if(flowers.length)Wonders.bunch(T,garden,flowers);
     plantedOutingTree=null;
@@ -1119,9 +1266,10 @@
         box('#986341',0,.55*a,0,.19*a,1.12*a,.19*a,group);
         orb('#71934d',0,1.42*a,.02,.74*a,.66*a,.68*a,group);
       }
-      if(a>=.9&&craft.lastFruit!==s.outings){
+      if(s.outings-L.tree>=2&&craft.lastFruit!==s.outings){
         const col=craft.tree==='berry'?'#8055a8':'#bb554d';
-        for(const [dx,y,dz] of [[-.48,1.84,.37],[.29,1.69,.42],[.08,2.27,.29]])orb(col,x+dx,y,z+dz,.10,.11,.10);
+        const fruitPos=[[-.48,1.84,.37],[.29,1.69,.42]].slice(0,window.OutingMemory?.harvestCount(L,s.outings)||1);
+        for(const [dx,y,dz] of fruitPos)orb(col,x+dx,y,z+dz,.10,.11,.10);
       }
     }
     secretBase.paint(garden,K);
@@ -1173,6 +1321,7 @@
     }
     const p=me.root.position,L=life(), visible=[],near=[];
     for(const o of spotsForPlay){
+      if(outing?.treasure&&o.i===3)continue;
       if(o.repairedOnly&&!L.done[10])continue;
       if(Number.isInteger(o.twig)&&!secretBase.active(o.twig))continue;
       const on=outing?.i===o.i&&outing.spot===o;
@@ -1231,9 +1380,9 @@
   }
 
   // 格子で障害物を避ける。指で別の場所を選べばすぐに中断できる。
-  function seek(){
+  function seek(target){
     const u=outing;if(!u)return;
-    const [x,z]=trailPoint(u),p=me.root.position;
+    const [x,z]=target||trailPoint(u),p=me.root.position;
     const queue=[[Math.round(p.x),Math.round(p.z),null]],seen=new Set(),path=[];
     let last=null;
     for(let j=0;j<queue.length&&j<1600;j++){
@@ -1261,7 +1410,7 @@
       while(path.length>1&&((q[0]===path[0][0]&&path[0][0]===path[1][0])||(q[1]===path[0][1]&&path[0][1]===path[1][1])))q=path.shift();
       walkTo(new T.Vector3(q[0],0,q[1]),{run:true,near:path.length?.15:.61,then:next});goal.life=true;
     }
-    next();say(routes[u.i][0]+'に いこう！',1.4);Sound.pop();
+    next();say(target?'あしあとを たどろう！':routes[u.i][0]+'に いこう！',1.4);Sound.pop();
   }
   function outsideLife(dt){
     rebuild();
@@ -1271,9 +1420,21 @@
     }
     if(goal&&(meter+=dt)>9&&L.paths.length<12){meter=0;if(!L.paths.some(a=>Math.hypot(a[0]-p.x,a[1]-p.z)<2))L.paths.push([p.x,p.z]);}
     if(picnicTimer>0&&(picnicTimer-=dt)<=0&&outing?.i!==4)picnic.visible=false;
-    const u=outing;if(!u)return;
+    const u=outing;
+    if(lostCover)lostCover.visible=!!(u?.i===6&&!u.j);
+    if(!u)return;
+    if(u.treasure){treasureRoute(u,p);return;}
     const [x,z]=trailPoint(u);
-    if(u.i===6){lost.visible=true;lost.position.set(u.j?p.x-.73:x,.046*Math.abs(Math.sin(u.t*7)),u.j?p.z+.54:z);lost.rotation.y=u.j?me.root.rotation.y:0;}
+    if(u.i===6){
+      lost.visible=!!u.j;
+      if(lostCover){lostCover.position.set(x,0,z);lostCover.children[(s.outings+1)%3].rotation.z=.14*Math.sin(u.t*5);}
+      if(u.j){
+        const a=me.root.rotation.y,tx=p.x-.50*Math.sin(a)+.52*Math.cos(a),tz=p.z-.50*Math.cos(a)-.52*Math.sin(a);
+        const k=Math.min(1,dt*6);lost.position.x+=(tx-lost.position.x)*k;lost.position.z+=(tz-lost.position.z)*k;
+        lost.position.y=Field.deckHeight(lost.position.x,lost.position.z,!!L.done[10])+.046*Math.abs(Math.sin(u.t*7));
+        lost.rotation.y=a;
+      }else lost.position.set(x,0,z);
+    }
     u.t+=dt;u.near=withinPlay([x,z],u.near?2.03:1.80);
     let label=goal?.life?'あるいてるよ…':'ここへ いく';
     if(u.near){
@@ -1286,8 +1447,10 @@
   }
   function useTrail(choice){
     const u=outing;if(!u||mode!=='field')return;
+    if(u.treasure){useTreasure(u);return;}
     if(!u.near){if(!goal?.life)seek();return;}
     const L=life(),i=u.i;
+    if(i===3){startTreasure(u);return;}
     if(i===9){const twig=u.spot?.twig;stopAll();clearTrail();secretBase.act(twig);return;}
     if(i<2){
       const site=u.spot?.site;stopAll();me.setState('idle');clearTrail();
@@ -1297,33 +1460,48 @@
       if((i===5||(i===10&&!L.done[10]))&&window.OutingWater){
         if(window.OutingWater.open(i,{finish:()=>{if(outing===u)useTrail({waterGame:true});},cancel:()=>{}})!==false)return;
       }
+      if(window.OutingMemory?.open(i,u,s,result=>{if(outing===u)useTrail(result);},{
+        hasBuddy:!!buddy,
+        favorite:buddy&&(['usagi','drop','semisan'].includes(buddy.kind)?'apple':'berry'),
+        munch:()=>Sound.munch(),
+        preview:()=>{try{renderer.render(scene,camera);const cv=renderer.domElement;return {src:cv.toDataURL('image/jpeg',.55),ratio:cv.width/cv.height};}catch(e){return null;}}
+      }))return;
       if(window.OutingCraft?.open(i,u,s,result=>{if(outing===u)useTrail(result);}))return;
     }
     const craft=L.outingCraft||(L.outingCraft={});
     const change=()=>craft.rev=(craft.rev||0)+1;
-    if(i===3&&choice?.clue!=null)u.clue=choice.clue;
-    if(i===8&&u.j===0&&choice){u.stamp=choice.stamp;if(choice.read&&craft.letter)craft.letter.read=true;save();}
-    if(u.j+1<routes[i][2].length){u.j++;u.near=false;stamps.pop(me.root.position,'find',adv.lite());seek();return;}
+    if(i===8&&u.j===0&&choice){u.stamp=choice.stamp;if(choice.read&&craft.letter){craft.letter.read=true;if(choice.hint)craft.mailHint=choice.hint;}Sound.paper?.();save();}
+    if(u.j+1<routes[i][2].length){
+      u.j++;u.near=false;stamps.pop(me.root.position,'find',adv.lite());
+      if(i===6){say('ゆっくり いっしょに あるこう。風車の 方だよ。',2.4);return;}
+      seek();return;
+    }
     stopAll();Sound.pop();me.doAct('happy');
     if(i===5&&!choice?.waterGame&&++u.n<5){Sound.splash();return;}
     if(i===10&&!L.done[i]&&!choice?.waterGame&&++u.n<3)return;
     if(i===2){
       const colors=Array.isArray(craft.flower)?craft.flower:(craft.flower=Array(L.beds.length).fill(null));
       while(colors.length<L.beds.length)colors.push(null);
-      if(L.beds.length>=8){L.beds.shift();colors.shift();}
-      L.beds.push(s.outings);colors.push(choice?.flower||'peach');change();
+      if(Number.isInteger(choice?.slot)&&window.OutingMemory){
+        const slots=window.OutingMemory.bedding(L);
+        if(choice.slot<0||choice.slot>=8||slots.includes(choice.slot))return;
+        craft.flowerSlots=slots.concat(choice.slot);
+      }else if(L.beds.length>=8){L.beds.shift();colors.shift();}
+      L.beds.push(s.outings);colors.push(choice?.flower||'peach');Sound.plant?.();change();
     }
     if(i===11){
       if(L.tree==null){L.tree=s.outings;craft.tree=choice?.tree==='berry'?'berry':'apple';change();}
-      else if(choice?.fruit&&s.outings-L.tree>=2&&craft.lastFruit!==s.outings){craft.lastFruit=s.outings;gain(craft.tree==='berry'?'berry':'apple',1);change();}
+      else if(choice?.fruit&&s.outings-L.tree>=2&&craft.lastFruit!==s.outings){const count=window.OutingMemory?.harvestCount(L,s.outings)||1;craft.lastFruit=s.outings;gain(craft.tree==='berry'?'berry':'apple',count);change();}
       else if(choice?.water){craft.waterAt=s.outings;Sound.splash();change();}
     }
-    if(i===8&&choice?.send)craft.letter={trip:s.outings,stamp:u.stamp||'star',read:false};
+    if(i===8&&choice?.send){craft.letter={trip:s.outings,stamp:u.stamp||'star',read:false};Sound.paper?.();}
     if(i===4){
       if(['berry','apple'].includes(choice?.food)&&s.bag[choice.food]>0)s.bag[choice.food]--;
-      s.full=Math.min(1,s.full+.12);buddy?.hop();me.doAct('happy');Sound.munch();
+      s.full=Math.min(1,s.full+.12);
+      if(buddy){buddy.hop();if(choice?.food===(['usagi','drop','semisan'].includes(buddy.kind)?'apple':'berry'))hearts(3);}
+      me.doAct('happy');if(!choice?.shared)Sound.munch();
     }
-    if(i===7)takePhoto(choice?.pose);
+    if(i===7)takePhoto(choice?.pose,choice?.frame==='near'?{near:true,x:choice.frameX}:null);
     if(i===10&&L.done[10]){const end=u.spot?.tag==='far'?spotsForPlay[10].point:bridgeFar;clearTrail();fieldWalk(new T.Vector3(end[0],0,end[1]));return;}
     if(!L.done[i])gain(['stone','fluff','flower','goldleaf','berry','stone','fluff','flower','berry','apple','stone','berry'][i],1);
     L.done[i]=(L.done[i]||0)+1;save();window.Net?.recordAction?.('outing',i);
@@ -1362,13 +1540,68 @@
       const g = Care.backHome(s, Date.now());
       placeDecor(); save(); refresh();
       const keys = Object.keys(trip);
-      if (keys.length) {
+      recordFurnitureRecipes(trip);
+      if (keys.length || workbenchState().recipeNews.length) {
         $('tripGot').innerHTML = '';
         keys.forEach(k => { const e = document.createElement('span'); e.textContent = itemName(k) + ' ×' + trip[k]; $('tripGot').appendChild(e); });
-        $('trip').hidden = false;
+        finishTrip('field',{items:trip});
       } else say('ただいま！');
       grew(g);
     });
+  }
+  function finishTrip(kind, info = {}, wins = 0){
+    const nodes=$('trip'), items=$('tripGot'), details=$('tripDetails');
+    const news=workbenchState().recipeNews.filter(id=>isFurnitureRecipe(id));
+    const keys=Object.keys(info.items||{}), itemCount=keys.reduce((n,k)=>n+Number(info.items[k]||0),0);
+    const add=(text)=>{const n=document.createElement('span');n.textContent=text;return n;};
+    $('tripTitle').textContent='おかえり！';
+    $('tripType').textContent=kind==='adv'?'ぼうけんの きろく':'おでかけの きろく';
+    $('tripHighlight').textContent=news.length ? itemName(news[0])+'の つくりかたを みつけたよ！' :
+      info.otomo&&window.Otomo&&Otomo.DEFS[info.otomo] ? Otomo.DEFS[info.otomo].name+'が なかまに なったよ！' :
+      info.opened ? 'だいボスの ひろばへの みちが ひらいたよ！' :
+      info.firstWins?.includes('mokodon') ? 'おくのもりへの みちが ひらいたよ！' :
+      info.hunts?.length ? 'いらいを クリアしたよ！' :
+      kind==='adv'&&wins ? 'もりから ぶじに かえったよ！' : 'きょうの おみやげ';
+    const stars=$('starResult'), story=kind==='adv'?(info.trails||[]):[];
+    $('levelToast').hidden=true;
+    stars.replaceChildren();stars.hidden=!story.length;
+    if(story.length){
+      const pages=[...new Map(story.map(n=>[n.id,n])).values()].reverse();
+      for(const n of pages){
+        const el=document.createElement('div'),pic=document.createElement('img'),word=document.createElement('span');
+        let motif=pic;
+        if(n.echo){
+          motif=document.createElement('i');motif.className='echo-emblem';motif.textContent='♪';
+          motif.setAttribute('aria-hidden','true');el.className='echo-note';
+        }else{pic.src='portraits/'+n.image+'-new.webp';pic.alt='';}
+        const title=document.createElement('b');title.textContent=n.echo?'もりの おと　'+n.count+' / 3':n.stamp?'もりの印　'+n.count+' / 9':'みちの つづき';
+        word.append(title,document.createTextNode(n.text));
+        if(n.earned){
+          const prize=document.createElement('small');prize.className='star-earned';
+          prize.textContent=n.earned;word.append(prize);
+        }
+        el.append(motif,word);stars.append(el);
+      }
+      if(!news.length&&pages.some(n=>n.stamp))$('tripHighlight').textContent='もりの印を もらったよ！';
+      else if(!news.length&&pages.some(n=>n.echo))$('tripHighlight').textContent='もりの おとを みつけたよ！';
+    }
+    const counts=$('tripCounts');counts.replaceChildren();
+    if(kind==='adv'&&info.trailLevel&&AdventureLevel.info(s).lv>info.trailLevel){
+      const to=AdventureLevel.info(s).lv;
+      counts.append(add('Lv.'+info.trailLevel+' → '+to));
+      if(info.trailLevel<3&&to>=3)items.append(add('はんげき を おぼえた！'));
+    }
+    if(itemCount)counts.append(add('おみやげ '+itemCount+'こ'));
+    if(wins)counts.append(add('かった '+wins+'かい'));
+    if(info.xp)counts.append(add('けいけん ＋'+info.xp));
+    if(info.hunts?.length)counts.append(add('いらい '+info.hunts.length+'こ'));
+    counts.hidden=!counts.childElementCount;
+    if(info.wins?.length)items.append(add('かった あいて：'+[...new Set(info.wins)].map(k=>Adventure.MONS[k]?.name||k).join('・')));
+    if(news.length>1)items.append(add('あたらしい つくりかた：'+news.map(itemName).join('・')));
+    details.open=false;details.hidden=!items.childElementCount;
+    $('tripWorkbench').hidden=!news.length;
+    $('tripWorkbench').onclick=()=>{nodes.hidden=true;openWorkbench(news[0]);};
+    nodes.hidden=false;$('tripBody').scrollTop=0;$('tripOk').focus({preventScroll:true});
   }
   const itemName = (k) => tankId(k)?nature.name(k):k.startsWith('nature')?Nature.list[+k.slice(6)].name:k === 'fav' ? foodName : (Care.ITEMS[k] ? Care.ITEMS[k].name : k);
   function respawnMs(k) { return (Care.pace === 'fast' ? 60 : 30 * 60) * 1000 * (k === 'fluff' ? 1.5 : 1); }
@@ -1385,6 +1618,12 @@
   }
   function tapField(hit, point) {
     if(secretBase.isOpen())return;
+    if(outing?.treasure&&outing.j===2&&point){
+      const [x,z]=treasureBranches[1].next;
+      if(Math.hypot(point.x-x,point.z-z)<.82&&withinPlay([x,z],1.55)){
+        useTreasure(outing);return;
+      }
+    }
     if (fieldSeat && hit === fieldSeat) return;
     stopAll();
     if (hit && hit.kind === 'bench') {
@@ -1488,7 +1727,7 @@
   // 小物だけ、家具どうしの余白を小さくする。物の重なりと通路はそのまま守る。
   const isSmallRoomItem = id => ['caplamp','gemclock','pocketboss','starlamp','pinwheel','gemstand'].includes(id);
   const playClear={slide:[[0,-1.47,.49],[0,1.66,.58]],swing:[[0,1.18,.51],[0,-1.26,.51]],seesaw:[[-1.25,.75,.56],[1.24,.76,.56]],trampoline:[[0,1.02,.54]]};
-  const blocksFloor=()=>zone==='home'?FURN_BLOCK.concat([[3.52,-2.7,.64]]):[[3.52,-2.7,.72],[home.bowlPos.x,home.bowlPos.z,.63],...(zone==='upstairs'?[[home.bedPos.x,home.bedPos.z,1.36]]:[])];
+  const blocksFloor=()=>zone==='home'?FURN_BLOCK.concat([[3.52,-2.7,.64]],homeWorkbench.visible?[[homeWorkbench.position.x,homeWorkbench.position.z,.52]]:[]):[[3.52,-2.7,.72],[home.bowlPos.x,home.bowlPos.z,.63],...(zone==='upstairs'?[[home.bedPos.x,home.bedPos.z,1.36]]:[])];
   function floorAllows(id,z=zone){return z!=='cellar'||!['slide','swing','trampoline','seesaw'].includes(id);}
   function playSpace(id,x,z,ry){
     const a=playClear[id]||[],c=Math.cos(ry),sn=Math.sin(ry);
@@ -1531,6 +1770,16 @@
     }
     return true;
   }
+  function positionWorkbench(){
+    if(zone!=='home')return;
+    const B=home.bounds, preferred=[[.55,-2.51],[-1.17,-2.61],[-3.38,1.14],[3.36,.86],[.25,2.16]];
+    for(let z=B.minZ+.41;z<=B.maxZ-.52;z+=.48)for(let x=B.minX+.57;x<=B.maxX-.57;x+=.48)preferred.push([x,z]);
+    const obstacles=FURN_BLOCK.concat([[3.52,-2.7,.78]],Object.values(furnObjs).map(o=>[o.root.position.x,o.root.position.z,o.r]),Object.entries(roomFurn()).flatMap(([id,q])=>playSpace(id,q[0],q[1],q[2]||0)));
+    const good=([x,z])=>obstacles.every(([a,b,r])=>Math.hypot(x-a,z-b)>r+.53);
+    const where=preferred.find(good);
+    homeWorkbench.visible=!!where;
+    if(where){homeWorkbench.position.set(where[0],0,where[1]);homeWorkbench.updateMatrixWorld(true);}
+  }
   function placeFurn() {
     Object.keys(furnObjs).forEach(k => { furnGrp.remove(furnObjs[k].root); delete furnObjs[k]; });
     Object.keys(roomFurn()).forEach(id => {
@@ -1541,7 +1790,7 @@
       F.root.position.set(q[0], 0, q[1]); F.root.rotation.y = q[2] || 0;
       F.root.updateMatrixWorld(true); furnGrp.add(F.root); furnObjs[id] = F;
     });
-    placeCushion();
+    positionWorkbench(); placeCushion();
     if (furnEdit) furnRing();
   }
   function placeCushion(){
@@ -2097,13 +2346,16 @@
     while (list.length) { const v = JSON.stringify(list); store.setItem(PHOTO_KEY, v); if (store.getItem(PHOTO_KEY) === v) return list; list.pop(); }
     store.removeItem(PHOTO_KEY); return list;
   }
-  function snapNow() {
+  function snapNow(frame) {
     renderer.render(scene, camera);
-    const src = renderer.domElement, w = src.width || 1, h = src.height || 1;
+    const src = renderer.domElement, sw = src.width || 1, sh = src.height || 1;
+    const near=frame?.near,w=near?Math.max(1,Math.round(sw*.48)):sw,h=near?Math.max(1,Math.round(sh*.68)):sh;
+    const cx=near?Math.min(.72,Math.max(.28,Number(frame.x)||.5)):.5;
+    const left=Math.round(sw*cx-w/2),top=near?Math.round((sh-h)*.5):0;
     const mk = (k, q, stamp) => {
       const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
       const ctx = cv.getContext && cv.getContext('2d'); if (!ctx || !cv.toDataURL) return null;
-      ctx.drawImage(src, 0, 0, cv.width, cv.height);
+      ctx.drawImage(src,left,top,w,h,0,0,cv.width,cv.height);
       if (stamp) {   // したに なまえと ひづけ
         const d = new Date(), txt = C.name + '  ' + (d.getMonth() + 1) + '/' + d.getDate(), fs = Math.max(12, Math.round(Math.min(cv.width, cv.height) * .05));
         ctx.font = '700 ' + fs + 'px "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif';
@@ -2116,11 +2368,11 @@
     const kb = Math.min(1, 1600 / Math.max(w, h)), ks = Math.min(1, 640 / Math.max(w, h));
     return {big: mk(kb, .9, true), small: mk(ks, .72, true)};
   }
-  function takePhoto(pose) {
-    if (shotBusy) return; Sound.unlock(); closeTray(); closePanels();
+  function takePhoto(pose,frame) {
+    if (shotBusy || huntOrigin) return; Sound.unlock(); closeTray(); closePanels();
     shotBusy = true;
     const go = () => {
-      let r = null; try { r = snapNow(); } catch (e) { oops('しゃしん', e); }
+      let r = null; try { r = snapNow(frame); } catch (e) { oops('しゃしん', e); }
       shotBusy = false;
       const fl = $('shotFlash'); if (fl) { fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 60); }
       Sound.shutter();
@@ -2213,6 +2465,7 @@
       ray.setFromCamera(ndc(x,y),camera);
       if(ray.intersectObject(housePortals[zone],true).length){const next=zone==='home'?'upstairs':'home';if(next==='home'||expanded().open[next])changeZone(next);else houseUI?.open(next);return;}
       const tank=furnHitId(x,y);
+      if(zone==='home'&&homeWorkbench.visible&&ray.intersectObject(homeWorkbench,true).length&&!tank){openWorkbench();return;}
       if(tank&&tankId(tank)){nature.show(tank);return}
       if (s.asleep) { say('すやすや…'); return; }
       if (zone==='home'&&ray.intersectObjects(home.doorHit, false).length) { goOut(); return; }
@@ -2345,6 +2598,84 @@
       banner('もりが おもいので がめんを かるくしたよ（…から もどせる）', 4);
     }
   }
+  const huntText={
+    ready:'あわが 出る場所を 見てね。練習では たおれないよ。',
+    'wind-line':'あわが でた！ 水の しるしから よけよう',
+    'wind-ring':'からだを ちぢめた！ 円の そとへ',
+    water:'水が くるよ！',
+    open:'おなかが みえた！ いまが チャンス',
+    won:'やったね！',lost:'つぎは 合図を みて よけよう',
+  };
+  function updateHuntPractice(){
+    const status=huntOrigin&&adv.huntStatus?.();
+    if(!status)return;
+    const el=$('huntPractice'), cue=$('huntCue'),phase=status.phase;
+    const msg=huntText[phase]||huntText.ready;
+    const text=status.notice||msg;
+    if(el.dataset.phase!==phase)el.dataset.phase=phase;
+    if(cue.textContent!==text)cue.textContent=text;
+    for(const [id,k] of [['huntWood','normal'],['huntThunder','thunder']]){
+      const btn=$(id), v=String(status.weapon===k);
+      if(btn.getAttribute('aria-pressed')!==v)btn.setAttribute('aria-pressed',v);
+    }
+    if((phase==='won'||phase==='lost')&&!huntRoundEnding&&$('huntResult').hidden){
+      const title=phase==='won'?'うでだめし クリア！':'もういっかい ためそう';
+      $('huntResultTitle').textContent=title;
+      $('huntResultText').textContent=phase==='won'?'よけてから おなかを ねらえたね。同じ相手に、ちがうつえでも ためせるよ。':'合図が出たら よける。おなかが 見えたら「わざ」が チャンス。';
+      $('huntResult').hidden=false;$('huntRetry').focus({preventScroll:true});
+    }
+  }
+  function enterHuntRound(){
+    advBail=false;advErr=0;huntRoundEnding=false;
+    $('huntResult').hidden=true;$('advPick').hidden=true;
+    $('huntPractice').hidden=false;$('advUI').classList.add('hunt-active');
+    adv.enter('power');
+    if(adv.beginFrogPractice()===false)throw Error('うでだめしを はじめられなかった');
+    adv.setHuntWeapon(huntWeapon);
+    updateHuntPractice();
+  }
+  function beginHunt(){
+    if(changingScene||mode!=='home'||huntOrigin||typeof adv.beginFrogPractice!=='function')return;
+    Sound.unlock();closeTray();closePanels();stopAll();save();
+    $('advPick').hidden=true;
+    fadeTo(()=>{
+      huntOrigin=s; s=JSON.parse(JSON.stringify(s));s.asleep=false;s.woke=false;
+      s.bag={...s.bag};s.full=.96;s.sleepy=.05;
+      stamps.clear();setRoomMode('adv');cleanupPlay();stopAll();banner('',0);hint('');
+      home.group.visible=false;field.group.visible=false;$('homeNav').hidden=true;
+      try{enterHuntRound();}catch(e){oops('うでだめし',e);leaveHunt();}
+    });
+  }
+  function leaveHunt(){
+    if(!huntOrigin||huntRoundEnding)return;
+    if(changingScene){setTimeout(leaveHunt,200);return;}
+    huntRoundEnding=true;
+    fadeTo(()=>{
+      restoreHomeFromAdventure();
+      s=huntOrigin;huntOrigin=null;huntRoundEnding=false;
+      $('huntResult').hidden=true;$('huntPractice').hidden=true;
+      $('advUI').classList.remove('hunt-active');
+      if(s.asleep)showHouse(expanded().sleep==='upstairs'&&expanded().open.upstairs?'upstairs':'home');
+      placeDecor();placeFurn();refresh();
+      say('おかえり！',1.8);
+    });
+  }
+  $('pickHunt').addEventListener('click',beginHunt);
+  for(const [id,key] of [['huntWood','normal'],['huntThunder','thunder']]){
+    $(id).addEventListener('pointerdown',e=>e.stopPropagation());
+    $(id).addEventListener('click',e=>{
+      e.stopPropagation();if(!huntOrigin||huntRoundEnding)return;
+      if(adv.setHuntWeapon(key)!==false){huntWeapon=key;Sound.pop();}
+      updateHuntPractice();
+    });
+  }
+  for(const id of ['huntRetry','huntBack'])$(id).addEventListener('pointerdown',e=>e.stopPropagation());
+  $('huntRetry').addEventListener('click',e=>{
+    e.stopPropagation();if(!huntOrigin||huntRoundEnding||changingScene)return;
+    Sound.unlock();huntRoundEnding=true;
+    fadeTo(()=>{try{adv.exit();enterHuntRound();}catch(err){huntRoundEnding=false;oops('うでだめし',err);leaveHunt();}});
+  });
+  $('huntBack').addEventListener('click',e=>{e.stopPropagation();leaveHunt();});
   let adventureHintRun = 0;
   function goAdv() {
     if (changingScene || mode !== "home") return;
@@ -2386,6 +2717,7 @@
     if (buddy) buddy.root.position.set(home.doorPos.x + .9, 0, home.doorPos.z + .7);
   }
   function leaveAdv(r) {
+    if(huntOrigin){leaveHunt();return;}
     if (mode !== 'adv') return;
     if (changingScene) { setTimeout(() => leaveAdv(r), 420); return; }
     fadeTo(() => {
@@ -2394,11 +2726,9 @@
       let g = false; const nw = r.wins.length, big = r.wins.filter(k => k !== 'chibimoko');
       if (nw) { s.mood = Math.min(1, s.mood + .05 + .05 * big.length); s.bond += 1 + 2 * big.length; g = Care.grow(s, Math.min(6, 1 + nw + 2 * big.length), Date.now()); }
       placeDecor(); save(); refresh();
-      if (r.ran) { say('ただいま！'); }
+      recordFurnitureRecipes(r.items||{});
+      if (r.ran && !Object.keys(r.items||{}).length && !workbenchState().recipeNews.length) { say('ただいま！'); }
       else {
-        const names = (ks) => Array.from(new Set(ks)).map(k => Adventure.MONS[k].name).join('と ');
-        const pals = big.filter(k => Adventure.MONS[k].big), foes = big.filter(k => !Adventure.MONS[k].big);
-        $('tripTitle').textContent = pals.length ? names(pals) + 'と なかよく なったよ！ もってかえったもの' : foes.length ? names(foes) + 'に かったよ！ もってかえったもの' : 'おかえり！ もりで みつけたもの';
         $('tripGot').innerHTML = '';
         Object.keys(r.items).forEach(k => { const e = document.createElement('span'); e.textContent = itemName(k) + ' ×' + r.items[k]; $('tripGot').appendChild(e); });
         if(r.xp){const e=document.createElement('span');e.textContent='ぼうけん XP ＋'+r.xp;$('tripGot').appendChild(e);}
@@ -2414,7 +2744,7 @@
         if (r.rare) { const e = document.createElement('span'); e.textContent = r.wins.includes('kiramoko') ? 'めずらしい カラポッケに あえた！' : 'カラポッケを みかけた'; $('tripGot').appendChild(e); }
         if (r.met && r.met.length) { const e = document.createElement('span'); e.textContent = 'ずかんに のった: ' + r.met.map(dexName).join('・'); $('tripGot').appendChild(e); }
         const used = Object.keys(r.used || {}); if (used.length) { const e = document.createElement('span'); e.textContent = 'つかった: ' + used.map(k => itemName(k) + ' ×' + r.used[k]).join('・'); $('tripGot').appendChild(e); }
-        $('trip').hidden = false;
+        finishTrip('adv',r,nw);
       }
       grew(g);
     });
@@ -2454,9 +2784,9 @@
       mk(ICON.ball, 'ボール', null, startBall);
       if (furnObjs.bath) mk(ICON.bath, 'おふろ', null, () => { closeTray(); useFurn('bath'); });
       else mk(ICON.bath, 'おふろ', null, startBath);
-      Object.keys(furnObjs).filter(k => k !== 'bath').forEach(k => mk(ICON.furn, itemName(k), null, () => { closeTray(); useFurn(k); }));
-      if (mode === 'home') mk(ICON.edit, 'もようがえ', null, () => furnEditOn());
-      if (mode === 'home') mk(ICON.room, 'かべと ゆか', null, () => { closeTray(); openTray('room', $('playBtn')); });
+      Object.keys(furnObjs).filter(k => ['slide','swing','trampoline','blocks','seesaw','pinwheel'].includes(k))
+        .forEach(k => mk(KechaoHomeIcons(k), itemName(k), null, () => { closeTray(); useFurn(k); }));
+
     } else {
       // かべがみ・ゆかを えらぶ(さわると すぐ かわる)
       const fav = new T.Color(C.color || '#7fcfb4');
@@ -2537,8 +2867,11 @@
     m.hidden = !open; $('moreBtn').setAttribute('aria-expanded', String(open)); menuText();
   });
   $('roomEditMenu').addEventListener('click', () => { if (mode === 'home') { closePanels(); closeTray(); furnEditOn(); } });
+  $('roomLookMenu').addEventListener('click',()=>{if(mode==='home')openTray('room',$('playBtn'));});
+  $('workbenchMenu').addEventListener('click',()=>openWorkbench());
   function menuText() {
-    $('roomEditMenu').hidden = mode !== 'home';
+    $('roomEditMenu').hidden = $('roomLookMenu').hidden = $('workbenchMenu').hidden = mode !== 'home';
+    updateWorkbenchBadge();
     $('tuneBtn').textContent=life().quietMusic?'おんがくを つける':'おんがくを とめる';
     $('soundBtn').textContent = Sound.muted ? 'おと: なし → ありにする' : 'おと: あり → なしにする';
     if ($('kurabeBtn')) $('kurabeBtn').hidden = !C.trial;
@@ -2663,6 +2996,96 @@
     if (key.indexOf('otomo:') === 0) { const k = key.slice(6); return window.Otomo && Otomo.DEFS[k] ? Otomo.DEFS[k].name : k; }
     return Adventure.MONS[key] ? Adventure.MONS[key].name : key;
   }
+  const starterRecipes=new Set(['stool','bath']);
+  const furnitureFinds={kasa:['caplamp','pocketboss','toilet'],flower:['meadowmat'],kiwood:['slide','logseat'],fur:['swing','otomobed'],fluff:['trampoline','cloudpillow'],donguri:['blocks'],horn:['seesaw'],uroko:['gemclock','gemstand'],goldleaf:['starlamp'],petal:['pinwheel'],mushroom:['bookshelf']};
+  const isFurnitureRecipe=id=>Care.ITEMS[id]?.kind==='furn'&&!!Care.RECIPES[id];
+  function workbenchState(){
+    const d=life();
+    if(!d.recipeUnlocks||typeof d.recipeUnlocks!=='object'||Array.isArray(d.recipeUnlocks))d.recipeUnlocks={};
+    if(!Array.isArray(d.recipeNews))d.recipeNews=[];
+    return d;
+  }
+  const recipeKnown=id=>isFurnitureRecipe(id)&&(starterRecipes.has(id)||!!s.bag[id]||!!s.dex?.[id]||Object.hasOwn(workbenchState().recipeUnlocks,id));
+  function updateWorkbenchBadge(){
+    workbenchPinNew.hidden=$('wbTag').hidden=!workbenchState().recipeNews.length;
+  }
+  function discoverFurnitureRecipe(id){
+    if(!isFurnitureRecipe(id)||recipeKnown(id))return false;
+    const D=workbenchState();D.recipeUnlocks[id]=true;D.recipeNews.push(id);
+    updateWorkbenchBadge();save();return true;
+  }
+  function recordFurnitureRecipes(items){
+    // Unlock when finding the corresponding clue/material on an outing. Owned furniture stays usable.
+    for(const [k,n] of Object.entries(items))if(n>0)for(const id of furnitureFinds[k]||[])discoverFurnitureRecipe(id);
+  }
+  const workbenchUI={filter:'all',focus:null,newIds:[]};
+  function openWorkbench(id){
+    if(mode!=='home'||furnEdit)return false;
+    const D=workbenchState();workbenchUI.newIds=D.recipeNews.slice();
+    workbenchUI.focus=recipeKnown(id)?id:null;workbenchUI.filter='all';
+    if(D.recipeNews.length){D.recipeNews=[];updateWorkbenchBadge();save();}
+    openBook('workbench');return true;
+  }
+  window.KechaoWorkbench={discover:discoverFurnitureRecipe,open:openWorkbench};
+  function paintWorkbench(){
+    const list=$('bookList'),D=workbenchState(),u=workbenchUI;
+    const E=(tag,cl,t)=>{const n=document.createElement(tag);if(cl)n.className=cl;if(t)n.textContent=t;return n;};
+    const button=(cl,t,fn)=>{const n=E('button',cl,t);n.type='button';n.onclick=fn;return n;};
+    const ids=Object.keys(Care.RECIPES).filter(isFurnitureRecipe),known=ids.filter(recipeKnown);
+    $('bookTitle').textContent='さぎょうだい';
+    $('bookSub').textContent='かぐカタログ ・ おでかけで つくりかたを みつけよう';
+    const ready=id=>recipeKnown(id)&&Care.canCraft(s,id);
+    const filters=E('div','wbFilters');filters.setAttribute('role','group');filters.setAttribute('aria-label','かぐを えらぶ');
+    for(const [key,label] of [['all','みつけた'],['ready','つくれる'],['owned','もってる']]){
+      const b=button('',label,()=>{u.filter=key;u.focus=null;drawBook();});b.setAttribute('aria-pressed',String(u.filter===key));filters.append(b);
+    }
+    list.append(filters);
+    const id=u.focus;
+    if(id&&recipeKnown(id)){
+      const R=Care.RECIPES[id], detail=E('section','wbDetail');detail.dataset.recipe=id;
+      detail.append(E('h4','',itemName(id)),E('p','',R.desc));
+      const needs=E('ul');detail.append(needs);
+      for(const [k,count] of Object.entries(R.need)){
+        const have=s.bag[k]||0,ok=have>=count, li=E('li',ok?'wbEnough':'wbMissing',itemName(k)+' '+have+'／'+count);
+        if(!ok){
+          const foe=window.ForestRoster?.ids?.filter(q=>(Adventure.MONS[q]?.drops||[]).some(([m])=>m===k))||[];
+          const areas=[...new Set(foe.flatMap(q=>(ForestRoster.entries[q]?.positions||[]).map(([z])=>Adventure.AREAS.find(a=>a.id===z)?.name).filter(Boolean)))];
+          if(k==='flower')areas.unshift('はらっぱ');
+          if(areas.length)li.append(E('small','','さがすなら：'+[...new Set(areas)].slice(0,3).join('・')));
+        }
+        needs.append(li);
+      }
+      let b;
+      if(s.bag[id]>0){
+        const on=!!roomFurn()[id],at=whereFurn(id);
+        b=button('ok',on?'しまう':at?'ここに うつす':'へやに おく',()=>{
+          if(on){delete roomFurn()[id];placeFurn();save();Sound.pop();drawBook();}
+          else furnEditOn(id);
+        });b.disabled=!floorAllows(id);
+      }else{
+        const can=ready(id);
+        b=button(can?'ok':'',can?'つくる':'そざいが たりない',()=>{
+          if(!recipeKnown(id)||!Care.craft(s,id))return;
+          if(Journal.special.includes(id))journal.record('souvenir',itemName(id)+'を つくったよ');
+          Sound.happy();sparks(8);hearts(2);faceCamera();me.doAct('happy');
+          banner(itemName(id)+'が できた！',2.7);placeDecor();save();drawBook();refresh();
+        });b.disabled=!can;
+      }
+      detail.append(b);list.append(detail);
+    }
+    const cards=E('div','wbCards');
+    const visible=known.filter(k=>u.filter==='all'||(u.filter==='ready'?ready(k):s.bag[k]>0));
+    visible.sort((a,b)=>Number(u.newIds.includes(b))-Number(u.newIds.includes(a)));
+    for(const k of visible){
+      const b=button('wbCard'+(ready(k)?' ready':''),'',()=>{u.focus=k;drawBook();$('book').scrollTop=0;$('bookList').querySelector('.wbDetail button:not(:disabled)')?.focus({preventScroll:true});});
+      b.dataset.recipe=k;b.setAttribute('aria-pressed',String(id===k));
+      const art=E('span','wbArt');art.innerHTML=KechaoHomeIcons(k);
+      b.append(art,E('strong','',itemName(k)),E('small','',(u.newIds.includes(k)?'NEW ・ ':'')+(s.bag[k]>0?'もってる':ready(k)?'つくれる':'そざいを あつめよう')));
+      cards.append(b);
+    }
+    if(cards.childElementCount)list.append(cards);else list.append(E('p','wbEmpty',u.filter==='owned'?'まだ もっている かぐは ないよ':'そざいを あつめると ここに ならぶよ'));
+    if(ids.length>known.length)list.append(E('p','wbUnknown','まだ みつけていない つくりかた：'+(ids.length-known.length)));
+  }
   function openBook(kind) {
     closePanels(); closeTray(); Sound.pop();
     $('book').dataset.kind = kind; drawBook(); $('book').hidden = false; $('book').scrollTop=0;
@@ -2671,18 +3094,16 @@
     const kind = $('book').dataset.kind, list = $('bookList'); list.innerHTML = '';
     const el = (tag, cls, text, parent) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; (parent || list).appendChild(e); return e; };
     if(kind==='story'){journal.draw(el);return;}
+    if(kind==='workbench'){paintWorkbench();return;}
     if (kind === 'craft') {
       $('bookTitle').textContent = 'もちもの作り';
       const G = Care.gear ? Care.gear(s) : {on: {}};
       $('bookSub').textContent = 'もりや はらっぱで みつけた ものや、あいてから もらった そざいで つくろう';
       const isEq = (id) => Care.ITEMS[id] && Care.ITEMS[id].kind === 'equip', isF = (id) => Care.ITEMS[id] && Care.ITEMS[id].kind === 'furn';
-      const RK = Object.keys(Care.RECIPES).sort((a,b)=>Number(Journal.special.includes(b))-Number(Journal.special.includes(a))), ids = RK.filter(id => !isEq(id) && !isF(id)).concat(['-'], RK.filter(isEq), window.Furn ? ['='].concat(RK.filter(isF)) : []);
-      const jump=el('button','furnJump','おへやの かぐを みる  ↓');
+      const RK = Object.keys(Care.RECIPES).sort((a,b)=>Number(Journal.special.includes(b))-Number(Journal.special.includes(a))), ids = RK.filter(id => !isEq(id) && !isF(id)).concat(['-'], RK.filter(isEq));
+      const jump=el('button','furnJump','さぎょうだいの かぐカタログ  ›');
       const book=$('book');
-      jump.addEventListener('click',()=>{
-        const head=list.querySelector('.furnHeading');
-        if(head)book.scrollTop+=head.getBoundingClientRect().top-book.getBoundingClientRect().top-65;
-      });
+      jump.addEventListener('click',()=>openWorkbench());
       el('h4', null, 'もちもの');
       ids.forEach(id => {
         if (id === '-') { el('h4', null, 'そうび（つくると じどうで つかうよ）'); el('p', 'gearNow', (Care.SLOTS || []).map(k => k + ': ' + (G.on[k] ? itemName(G.on[k]) : 'なし')).join('　')); return; }
@@ -2872,12 +3293,13 @@
             if(!box.childElementCount)el('p','dexTip','まだ あっていないよ。ぼうけんで さがそう！',box);
           }
           // 出会う前のあいてを、そざいの使い道に付いた名前から明かさない。
-          const recipes=Object.keys(Care.RECIPES).filter(id=>Care.RECIPES[id].need[k]>0&&Care.ITEMS[id])
+          const recipes=Object.keys(Care.RECIPES).filter(id=>Care.RECIPES[id].need[k]>0&&Care.ITEMS[id]&&(!isFurnitureRecipe(id)||recipeKnown(id)))
             .filter(id=>data.item.known(id)||!keys.some(q=>!data.foe.known(q)&&itemName(id).includes(mons[q].name)));
           if(recipe||recipes.length){
             const box=groupBox(recipe?'つくりかたを みる':'これで つくれるよ');
             for(const id of (recipe?[k,...recipes]:recipes)){
               page(box,'dexLink',itemName(id)+'　›',()=>{
+                if(isFurnitureRecipe(id)){openWorkbench(id);return;}
                 openBook('craft');
                 const row=[...list.querySelectorAll('.rcp')].find(r=>{
                   const title=r.querySelector('b')?.textContent;return title===itemName(id)||title?.startsWith(itemName(id)+'（');
@@ -3027,7 +3449,7 @@
     if (s.woke) { s.woke = false; wakeUp(false); }
     liteAutoStep(dt); liteAdvStep(dt);
     if (mode === 'adv' && !advBail) {
-      try { adv.update(dt); advErr = 0; }
+      try { adv.update(dt); if(huntOrigin)updateHuntPractice(); advErr = 0; }
       catch (e) { oops('ぼうけん', e); if (++advErr >= 30) { advBail = true; try { leaveAdv({items: {}, wins: [], firstWins: [], ran: true}); } catch (e2) { oops('かえる', e2); } } }
     }
     else if (busy > 0) { busy -= dt; if (busyKind === 'furn') furnStep(dt); if (busyKind === 'eat') { if (Math.random() < dt * 6) Sound.munch(); if (foodObj) foodObj.scale.setScalar(Math.max(.15, busy / 2.4)); } if (busy <= 0) { busy = 0; const f = onBusyEnd; onBusyEnd = null; busyKind = null; me.setState('idle'); if (f) f(); } }
@@ -3066,7 +3488,7 @@
     // 育つ時にふくらむ
     const size = Care.SIZE[s.stage];
     if (growFrom != null) { growT += dt; const q = Math.min(1, growT / 1.2); me.root.scale.setScalar(growFrom + (size - growFrom) * (q + Math.sin(q * Math.PI * 3) * .12 * (1 - q))); if (q >= 1) growFrom = null; }
-    else me.root.scale.setScalar(size);
+    else me.root.scale.setScalar(huntOrigin?size*1.39:size);
     // バブル
     for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.m.position.y += b.v * dt; b.life -= dt; if (b.life <= 0) { scene.remove(b.m); bubbles.splice(i, 1); } }
     // 外の世界
@@ -3098,7 +3520,7 @@
     sunFollow(me.root.position);
     if (dome) { dome.visible = mode !== 'home'; dome.position.copy(camera.position); }
     shadowMat.opacity = shadowsOn ? .32 : .53;
-    camera.updateMatrixWorld();if(mode==='field'&&plantedOutingTree)Field.faceStoryTree?.(plantedOutingTree,camera);paintPlaySpots();
+    camera.updateMatrixWorld();if(mode==='field'&&plantedOutingTree)Field.faceStoryTree?.(plantedOutingTree,camera);paintPlaySpots();placeWorkbenchPin();
     renderer.render(scene, camera);
     if(houseUI && (nowP-(houseUI._tick||0)>130)){houseUI._tick=nowP;houseUI.refresh(houseState());}
     if (furnEdit) furnPaint();

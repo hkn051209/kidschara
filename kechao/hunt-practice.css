@@ -1,0 +1,36 @@
+#advPick .hunt-launch{margin:12px 0 4px;padding:9px 10px 10px;border:1px solid #c2d8c0;border-radius:15px;background:#e9f4e6}
+#advPick .hunt-launch strong{display:block;color:#21483d;font-size:15px}
+#advPick .hunt-launch p{margin:2px 0 6px;line-height:1.45;font-size:12px;color:#385d4d}
+#advPick .hunt-launch button{width:100%;padding:7px 13px;min-height:42px;background:#dff4ca;color:#23473a;border-color:#7eaa74}
+#huntPractice[hidden],#huntResult[hidden]{display:none!important}
+#huntPractice{position:absolute;top:max(171px,calc(158px + env(safe-area-inset-top)));left:50%;transform:translateX(-50%);width:min(94vw,365px);z-index:4;pointer-events:none;text-align:center}
+#huntPractice .hunt-head{display:flex;justify-content:center;gap:5px;align-items:center}
+#huntPractice .hunt-head small{padding:4px 8px;border-radius:10px;background:#163d37ed;border:1px solid #cce7c9;color:#f9fff0;font-size:10px;font-weight:bold}
+#huntPractice .hunt-loadout{display:flex;gap:4px;pointer-events:auto}
+#huntPractice .hunt-loadout button{min-height:40px;font-size:12px;padding:4px 8px;color:#503a2b;background:#fff9e9;border:1.5px solid #b69269;border-radius:12px;box-shadow:0 2px 2px #14302966;touch-action:manipulation}
+#huntPractice .hunt-loadout button[aria-pressed=true]{outline:2px solid #f0e5a3;outline-offset:1px;background:#f4d778;color:#3f310b}
+#huntCue{margin:5px auto 0;width:fit-content;max-width:100%;padding:6px 12px;border:1px solid #9ec3a9;border-radius:14px;background:#143d34ec;color:#faffee;font-size:13px;font-weight:850;line-height:1.4;box-shadow:0 3px 12px #0c2118a8;overflow-wrap:anywhere}
+#huntPractice[data-phase^=wind] #huntCue{background:#603b24f5;color:#fff3d1;border-color:#ffe0a5}
+#huntPractice[data-phase=open] #huntCue{background:#fff2ad;color:#4e3616;border-color:#cb9655}
+#huntResult{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(88vw,330px);max-height:70%;overflow:auto;box-sizing:border-box;background:#fff8e8;color:#4b3528;border:2px solid #b9986d;border-radius:20px;padding:16px;box-shadow:0 8px 35px #092c2e88;z-index:9}
+#huntResult h2{font-size:21px;margin:0 0 5px;color:#274d45}
+#huntResult p{font-size:13px;line-height:1.55;margin:0 0 12px}
+#huntResult footer{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#huntResult footer button{border:1px solid #9aab74;color:#294435;border-radius:12px;min-height:42px;padding:6px 12px;background:#e4f0d4}
+#huntResult footer button+button{background:#fff5de;border-color:#c0a170}
+#advUI.hunt-active #shotBtn2,#advUI.hunt-active #mapBtn,#advUI.hunt-active .advTip{display:none!important}
+@media(orientation:landscape) and (max-height:500px){#huntPractice{top:69px;width:min(43vw,420px)}#huntPractice .hunt-loadout button{min-height:34px}#huntCue{font-size:11px;padding:4px 9px}}
+
+#advUI.hunt-active .hudRow,#advUI.hunt-active #advVisit,#advUI.hunt-active #advXpTrack{display:none!important}
+#advUI.hunt-active .hud{gap:5px}
+#advUI.hunt-active #advMon{width:min(86%,340px);padding:4px 10px 6px;border-radius:13px}
+#advUI.hunt-active #advMon.big .bar{height:9px;margin-top:3px}
+#advUI.hunt-active #huntPractice{top:calc(106px + env(safe-area-inset-top))}
+#huntPractice .hunt-head small{border-radius:7px;font-size:11px;letter-spacing:.04em}
+#huntPractice .hunt-loadout button{border:2px solid #fff7d7;outline:none;background:#12302fdf;color:#fffae8;box-shadow:0 2px 4px #0d24464d}
+#huntPractice #huntWood[aria-pressed=true]{background:#d2f296;color:#244330;border-color:#fcfbd7}
+#huntPractice #huntThunder[aria-pressed=true]{background:#ffe07c;color:#543511;border-color:#fff5cf}
+#huntCue{border-radius:10px}
+#huntPractice[data-phase^=wind] #huntCue{background:#0d4258f5;color:#edfdfc;border-color:#a6eff4}
+@media(max-height:640px){#advUI.hunt-active #huntPractice{top:calc(99px + env(safe-area-inset-top))}#huntPractice .hunt-loadout button{min-height:36px}#huntCue{padding:4px 9px;font-size:12px}}
+@media(orientation:landscape) and (max-height:500px){#advUI.hunt-active #huntPractice{top:68px}}

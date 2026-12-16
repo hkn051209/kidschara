@@ -195,3 +195,7 @@
 }
 #nature .activity header .natureConditions {display:flex;flex-wrap:wrap;column-gap:7px;row-gap:1px;font-size:13px}
 #nature .activity .natureConditions span {white-space:nowrap}
+
+/* Use touch-player controls instead of panning while dragging fishing aim or sneaking. */
+#nature .activity canvas {touch-action:none;}
+#nature .woodland[data-cast=approach] .fishingSteps b:nth-child(2) {background:#236b5e;color:white;}

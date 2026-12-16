@@ -289,7 +289,7 @@
   const MONS = {
     // 独立の野生生物。元の敵ID、ボスの進み方、おともは差し替えない。
     mugitsuno:{name:'ムギツノ', sub:'はらっぱの おおもの', beast:true,height:1.94,length:3.55,centerZ:.04,
-      hp:100,r:.96,cy:.94,speed:1.42,aggro:5.25,moves:['charge'],roar:'ふしゅっ',drops:[['fur',1],['horn',1,.44]],respawn:[60,8*60]},
+      hp:246,r:.96,cy:.94,speed:1.42,aggro:5.25,moves:['charge'],roar:'ふしゅっ',drops:[['fur',1],['horn',1,.44]],respawn:[60,8*60]},
     chibimoko: {name: 'ちびもこ',   sub: 'もりの こども',        hp: 50,  r: .7,  cy: .55, scale: .5, build: buildChibi, speed: 2.1, moves: ['tackle'], aggro: 5.5, shy: true, recruit: 'chibimoko',
                 roar: 'もこっ', drops: [['fur', 1, .6], ['berry', 1]], respawn: [40, 8 * 60]},
     mokodon:   {name: 'モコドン',   sub: 'もりの ぬし',          hp: 360, r: 1.25, cy: 1.1, build: buildMoko, speed: 1.6, moves: ['charge', 'jump'], jumpR: 2.6, aggro: 8, recruit: 'mokodon',
@@ -435,6 +435,34 @@
   const BEAST_GUIDE=R.guide;
   const WATER = [{x: 55, z: -6, r: 6.5}];   // みずうみ(はいれない、木も生えない)
   const SPRING = {x: -38, z: -13};
+  // Bridge art and footing share a single profile; Three.js's Y yaw maps U to
+  // (cos,-sin) and V to (sin,cos) in world XZ.
+  const BRIDGE = {x:27.81,z:-3.75,yaw:Math.atan2(5,-1.4),halfWidth:1.30,rail:1.22,flat:2.40,ramp:.76,top:.18};
+  const RIVER = {x:28,z:-3,yaw:.25,halfWidth:1.6,halfLength:15};
+  const BC=Math.cos(BRIDGE.yaw),BS=Math.sin(BRIDGE.yaw), RC=Math.cos(RIVER.yaw),RS=Math.sin(RIVER.yaw);
+  function bridgePoint(u,v) { return [BRIDGE.x + BC*u + BS*v, BRIDGE.z - BS*u + BC*v]; }
+  function bridgeUV(x,z) { return [(x-BRIDGE.x)*BC-(z-BRIDGE.z)*BS,(x-BRIDGE.x)*BS+(z-BRIDGE.z)*BC]; }
+  function bridgeTop(v) { return BRIDGE.top * Math.max(0,Math.min(1,(BRIDGE.flat+BRIDGE.ramp-Math.abs(v))/BRIDGE.ramp)); }
+  function bridgeFoot(x,z) {
+    const [u,v]=bridgeUV(x,z);
+    return Math.abs(u)<BRIDGE.halfWidth?bridgeTop(v):0;
+  }
+  function constrainBridge(p,r) {
+    const [u,v]=bridgeUV(p.x,p.z), bound=Math.abs(v);
+    const dx=p.x-RIVER.x,dz=p.z-RIVER.z,across=dx*RC-dz*RS,along=-dx*RS-dz*RC;
+    const pad=Math.min(.36,r), lim=RIVER.halfWidth+pad;
+    const atWater=Math.abs(across)<lim&&Math.abs(along)<RIVER.halfLength;
+    if(bound<BRIDGE.flat+BRIDGE.ramp&&Math.abs(u)<BRIDGE.halfWidth+pad+.13){
+      const inside=BRIDGE.rail-Math.min(r,.62)-.04;
+      if(Math.abs(u)<=inside)return false;
+      [p.x,p.z]=bridgePoint(Math.sign(u)*inside,v);return true;
+    }
+    if(atWater){
+      const du=(across<0?-lim:lim)-across;
+      p.x+=du*RC;p.z-=du*RS;return true;
+    }
+    return false;
+  }
   const GATE = {x: 0, z: -11, w: 2.4};   // おくのもりへの いばらの とびら(モコドンに かつと ひらく)
   const SPAWNS = R.spawns;
   // さがせるもの: x,z が ある物は いつも同じ場所(木)。ないものは 行くたびに その場所の どこかに出る
@@ -443,13 +471,13 @@
     ['berry', 'field'], ['berry', 'field'], ['flower', 'field'], ['flower', 'field'], ['flower', 'field'],
     ['mushroom', 'shroom'], ['mushroom', 'shroom'], ['mushroom', 'shroom'], ['berry', 'shroom'],
     ['stone', 'river'], ['stone', 'river'], ['stone', 'deep'], ['mushroom', 'deep'],
-    ['flower', 'camp'], ['berry', 'camp', 1.13, 26.48],
+    ['flower', 'camp'], ['berry', 'camp', 2.14, 26.12],
     ['flower', 'hana'], ['flower', 'hana'], ['flower', 'hana'], ['flower', 'hana'], ['berry', 'hana'],
     ['stone', 'lake'], ['stone', 'lake'], ['flower', 'lake'],
     ['stone', 'spring'], ['stone', 'spring'], ['mushroom', 'spring'],
     ['flower', 'hill'], ['flower', 'hill'], ['berry', 'hill'],
     ['flower','windmeadow',-12,15],['berry','sunnybank',12,20],
-    ['berry','camp',-.12,24.8] // カラポッケの好物。既存の採取IDが変わらないよう末尾に。
+    ['berry','camp',-2.35,25.35] // カラポッケの好物。既存の採取IDが変わらないよう末尾に。
   ];
   const WEATHER = [{id: 'sun', name: 'はれ', w: 55}, {id: 'cloud', name: 'くもり', w: 20}, {id: 'rain', name: 'あめ', w: 15}, {id: 'mist', name: 'きり', w: 10}];
   function segInfo(px, pz, s) {
@@ -501,7 +529,7 @@
     const fallback = grp.children.slice();
     const waterMat = () => new T.MeshStandardMaterial({color: '#7cc6fe', roughness: .2, metalness: .1, emissive: '#4aa3df', emissiveIntensity: .15});
     // かわ と はし
-    const river = flat(add(new T.PlaneGeometry(3.2, 30), waterMat(), 28, .02, -3)); river.rotation.z = .25;
+    const river = flat(add(new T.PlaneGeometry(RIVER.halfWidth*2, RIVER.halfLength*2), waterMat(), RIVER.x, .02, RIVER.z)); river.rotation.z = RIVER.yaw;
     // 水の底は道もうっすら見える。光の線は1枚の平面で流す。
     river.material=new T.ShaderMaterial({transparent:true,depthWrite:false,
       uniforms:{clock:{value:0},sun:{value:1}},
@@ -525,12 +553,27 @@
         }`});
     river.renderOrder=2;
     // はしは かわの まんなかに おいて、かわの はばより ながく(りょうがわの きしに のる)
-    const bridge = new T.Group(); bridge.position.set(27.81, 0, -3.75); bridge.rotation.y = Math.atan2(5, -1.4); grp.add(bridge);
-    for (let i = 0; i < 9; i++) add(new T.BoxGeometry(2.6, .12, .5), std('#b07a4a', .9), 0, .12 + Math.sin((i / 8) * Math.PI) * .18, (i - 4) * .55, bridge);
-    [-1, 1].forEach(s => { add(new T.BoxGeometry(.12, .12, 5.2), std('#7d5636'), s * 1.25, .68, 0, bridge); [-2.4, -1.2, 0, 1.2, 2.4].forEach(z => add(new T.CylinderGeometry(.06, .06, .6, 6), std('#7d5636'), s * 1.25, .38, z, bridge)); });
-    [-1, 1].forEach(e => add(new T.BoxGeometry(3, .1, .9), std('#c7b59a', .95), 0, .05, e * 2.9, bridge));   // きしの いしだたみ
+    const bridge = new T.Group(); bridge.name='KechaoBridge'; bridge.position.set(BRIDGE.x,0,BRIDGE.z); bridge.rotation.y=BRIDGE.yaw;grp.add(bridge);
+    const plankMats=['#bd9062','#d3a77a','#cb996f','#c59d71'].map(c=>std(c,.97)), railMat=std('#8b624a',.95), cap=std('#b28762',.94);
+    const row=BRIDGE.flat*2/10, depth=.10;
+    for(let i=0;i<10;i++)add(new T.BoxGeometry(BRIDGE.halfWidth*2,depth,row-.018),plankMats[i%4],0,BRIDGE.top-depth/2,-BRIDGE.flat+(i+.5)*row,bridge);
+    for(const s of [-1,1]){
+      const slope=Math.atan2(BRIDGE.top,BRIDGE.ramp);
+      const ramp=add(new T.BoxGeometry(BRIDGE.halfWidth*2,.08,Math.hypot(BRIDGE.top,BRIDGE.ramp)),plankMats[1],0,BRIDGE.top/2-.04*Math.cos(slope),s*(BRIDGE.flat+BRIDGE.ramp/2)-s*.04*Math.sin(slope),bridge);
+      ramp.rotation.x=s*slope;
+      add(new T.BoxGeometry(.115,.105,BRIDGE.flat*2+.18),railMat,s*BRIDGE.rail,.61,0,bridge);
+      for(const v of [-2.35,-1.20,0,1.20,2.35]){
+        add(new T.BoxGeometry(.128,.49,.145),railMat,s*BRIDGE.rail,.391,v,bridge);
+        add(new T.BoxGeometry(.175,.058,.19),cap,s*BRIDGE.rail,.64,v,bridge);
+      }
+      // Recessed muddy bank blends with the existing path, rather than a raised gray block.
+      const m=std('#bca772',1);
+      if(Look?.edgeTex)Object.assign(m,{map:Look.edgeTex(T).clone(),transparent:true,depthWrite:false});
+      const bank=flat(add(new T.PlaneGeometry(3.07,1.01),m,0,.017,s*(BRIDGE.flat+BRIDGE.ramp+.22),bridge));
+      bank.renderOrder=2;
+    }
     // みずうみ
-    WATER.forEach(w => { flat(add(new T.CircleGeometry(w.r + .6, 36), std('#d8cf9e'), w.x, .012, w.z)); flat(add(new T.CircleGeometry(w.r, 36), waterMat(), w.x, .022, w.z)); });
+    WATER.forEach(w => { flat(add(new T.CircleGeometry(w.r+.44, 72), g.StarArt.pond(T,river.material.uniforms), w.x, .022, w.z)); });
     [[52, -11], [51.5, -1.5], [49.6, -7.5]].forEach(([x, z], i) => { const r = add(new T.CylinderGeometry(.04, .04, .9 + i * .2, 5), std('#7aa05a'), x, .45, z); r.userData.noLine = true; add(new T.CapsuleGeometry ? new T.CapsuleGeometry(.07, .25, 2, 6) : new T.CylinderGeometry(.07, .07, .3, 6), std('#8a5d3b'), x, .95 + i * .2, z); });
     // ひみつのいずみ: 光る小さな いずみ と まわりの いし
     flat(add(new T.CircleGeometry(1.7, 28), new T.MeshBasicMaterial({color: '#9ff3ff'}), SPRING.x, .03, SPRING.z));
@@ -686,7 +729,7 @@
       }
     }
     // 出発すると最初に見える、林の入口を示すあたたかい色の旗。
-    { const v=new T.Group();v.position.set(0,0,23.2);grp.add(v);
+    { const v=new T.Group();v.position.set(0,0,23.2);v.name='entry-bunting';grp.add(v);
       const curve=new T.QuadraticBezierCurve3(new T.Vector3(-3.15,2.68,0),new T.Vector3(0,1.93,-.08),new T.Vector3(3.15,2.68,0));
       add(new T.TubeGeometry(curve,16,.018,5,false),oak,0,0,0,v);
       for(const side of [-1,1]){
@@ -765,7 +808,7 @@
     const plank=add(new T.BoxGeometry(1.05,.525,.1),std('#673a20'),0,1.23,.06,sign);
     const mark=add(new T.PlaneGeometry(1.05,.525),new T.MeshBasicMaterial({map:panelTex,toneMapped:false}),0,0,.056,plank);
     mark.userData.noLine=true;sign.rotation.y=-.21;sign.rotation.z=-.041;
-    const trailBoards = [[-5.2,32.4,'← おか','#386a53'],[5.9,30.2,'はな →','#a45066'],[.05,25,'↑ はらっぱ','#245b73'],[-8.5,19.75,'← かぜのはら','#386a53'],[9.8,25.9,'ひだまり →','#7b572f']];
+    const trailBoards = [[-5.2,32.4,'← おか','#386a53'],[5.9,30.2,'はな →','#a45066'],[2.16,24.48,'↑ はらっぱ','#245b73'],[-8.5,19.75,'← かぜのはら','#386a53'],[9.8,25.9,'ひだまり →','#7b572f']];
     for (const [x,z,label,col] of trailBoards){
       const g0=new T.Group();g0.position.set(x,0,z);grp.add(g0);
       add(new T.CylinderGeometry(.055,.08,1.16,7),std('#755032'),0,.58,0,g0);
@@ -977,6 +1020,212 @@
     const camRay = new T.Raycaster(), camDir = new T.Vector3(), framing = new T.Vector3(); let camD = 7, camHit = 0, camN = 0, combatLift = 0;
     const A = {active: false, lock: true, yaw: 0, pitch: .42, input: {x: 0, y: 0, cam: 0, camY: 0}, holdAtk: false, STYLES, ROLES, MONS, AREAS, style: styleId, target: null, speaker: null};
     let P = null, mons = [], roleId = 'power', trip = null, area = null, downT = 0, ending = false, routeMark = null;
+    let hunt=null;
+    const huntArt=new Map();
+    function hunterArt(key){
+      if(huntArt.has(key))return huntArt.get(key);
+      const thunder=key==='thunder', root=new T.Group();
+      const mat=c=>new T.MeshStandardMaterial({color:c,roughness:.85});
+      const stem=new T.Mesh(new T.CylinderGeometry(.045,.065,.64,9),mat('#8b5a41'));stem.position.y=.16;root.add(stem);
+      const cap=new T.Mesh(new T.OctahedronGeometry(.15),mat(thunder?'#e5baff':'#e8bf79'));
+      cap.position.y=.51;root.add(cap);huntArt.set(key,root);
+      if(T.GLTFLoader)new T.GLTFLoader().load('hunting-assets/'+(thunder?'thunder':'wood')+'-wand.glb',gl=>{
+        if(!gl?.scene)return;
+        root.clear();root.add(gl.scene);
+      },undefined,()=>{});
+      return root;
+    }
+    function huntSetWeapon(key){
+      if(!hunt||!['normal','thunder'].includes(key))return false;
+      if(hunt.wand)W.grp.remove(hunt.wand);
+      hunt.wand=hunterArt(key);W.grp.add(hunt.wand);hunt.weapon=key;
+      return true;
+    }
+    A.setHuntWeapon=huntSetWeapon;
+    function huntPhase(phase){
+      if(!hunt)return;
+      hunt.phase=phase;hunt.age=0;
+      hunt.notice='';hunt.noticeFor=0;
+    }
+    A.huntStatus=()=>hunt&&({
+      phase:hunt.phase,age:hunt.age,flash:hunt.flash,leaf:hunt.leaf,volume:!!hunt.fx.world,weapon:hunt.weapon,hp:Math.ceil(hunt.frog.hp),max:hunt.frog.max,
+      opened:hunt.phase==='open',wins:hunt.phase==='won'?1:0,won:hunt.phase==='won',
+      playerHp:P.hp,playerMax:P.max,lastHit:hunt.lastHit||null, fx:{foam:hunt.fx.foam.visible,water:hunt.fx.world.line.visible||hunt.fx.world.ring.visible,lightning:hunt.flash>0,leaves:hunt.leaf>0,slash:hunt.slash>0},
+      notice:hunt.notice||'',remaining:hunt.phase==='open'?Math.max(0,hunt.duration-hunt.age):0
+    });
+    function huntNotice(words,secs=1.5){hunt.notice=words;hunt.noticeFor=secs;}
+    function huntMakeFx(){
+      const root=new T.Group();scene.add(root);
+      const plain=(c,opacity=1)=>new T.MeshBasicMaterial({color:c,transparent:true,opacity,depthWrite:false,side:T.DoubleSide,fog:false,toneMapped:false});
+      const add=(geo,mat,parent=root)=>{const m=new T.Mesh(geo,mat);m.userData.noLine=true;m.userData.noCast=true;parent.add(m);return m;};
+      const floor=(g,c,a,p=root)=>{const m=add(g,plain(c,a),p);m.rotation.x=-Math.PI/2;return m};
+      const line=new T.Group(),foam=new T.Group();root.add(line,foam);
+      const lane=floor(new T.PlaneGeometry(2.58,10.1),'#0984af',.46,line);lane.position.z=5.05;
+      for(const side of [-1,1]){
+        const edge=floor(new T.PlaneGeometry(.052,10.1),'#dbffff',.92,line);edge.position.set(side*1.29,.004,5.05);
+      }
+      const bubbles=Array.from({length:18},(_,i)=>{
+        const b=floor(new T.RingGeometry(.79,1,16),i%3?'#dffaff':'#fbffff',.8,foam);
+        b.position.set(Math.sin(i*2.4)*.97,.004*(i%3),.7+(i%6)*1.64);return b;
+      });
+      const ring=floor(new T.RingGeometry(.963,1,64),'#e4ffff',.88);
+      const circle=floor(new T.CircleGeometry(1,64),'#197eb0',.32);
+      const knot=new T.Group();root.add(knot);
+      const weak=add(new T.OctahedronGeometry(.20),plain('#fff3a1'),knot);
+      const hoop=add(new T.TorusGeometry(.31,.03,6,32),plain('#ffb73a'),knot);
+      for(const m of [weak,hoop]){m.material.depthTest=false;m.renderOrder=9;}
+      root.children.forEach(o=>o.visible=false);
+      const world=g.HuntVolume.make(T,root);
+      return {root,world,line,lane,ring,circle,foam,bubbles,knot,weak,hoop};
+    }
+    // Draw and resolve the impact from the same leading position in world space.
+    function huntFront(h){
+      return h.method==='ring'?1.15+5.2*Math.min(1,h.age/.56):1.55+8.55*Math.min(1,h.age/.79);
+    }
+    function huntDisposeFx(H){
+      scene.remove(H.fx.root);
+      const geo=new Set(),mat=new Set();
+      H.fx.root.traverse(o=>{if(o.geometry)geo.add(o.geometry);if(o.material)mat.add(o.material);});
+      geo.forEach(q=>q.dispose());mat.forEach(q=>q.dispose());
+      if(H.wand)W.grp.remove(H.wand);
+      W.inner.visible=true;W.grp.scale.copy(H.weaponScale);W.grp.quaternion.identity();
+      const f=H.frog;monLayer.remove(f.parts.root);for(const x of [f.shadow,f.ring,f.laneG,...f.small]){
+        monLayer.remove(x);x.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});
+      }
+      H.ar.closed=H.oldClosed;
+      mons=H.other;
+      for(const m of mons){const v=H.before.get(m);if(!v)continue;m.parts.root.visible=v.root;m.shadow.visible=v.shadow;}
+      if(world.roots[H.ar.id])world.roots[H.ar.id].visible=H.oldClosed;
+    }
+    // A separate no-reward encounter. Enter returns to this revision's ordinary
+    // adventure on exit; the caller provides a disposable save before A.enter.
+    A.beginFrogPractice=function(initialWeapon='normal'){
+      if(!A.active||!P||hunt)return false;
+      const ar=AREAS.find(a=>a.arena==='suiren'),oldClosed=ar.closed;ar.closed=false;
+      const other=mons,before=new Map(other.map(m=>[m,{root:m.parts.root.visible,shadow:m.shadow.visible}]));
+      other.forEach(m=>{m.parts.root.visible=m.shadow.visible=m.ring.visible=m.laneG.visible=false;m.small.forEach(o=>o.visible=false);});
+      const frog=newMon('suiren',ar,ar.x,ar.z,0);
+      frog.temp=true;frog.metOk=true;frog.far=false;frog.aggro=true;frog.yaw=0;frog.hp=frog.max=128;
+      frog.st='hunt-idle';frog.t=0;mons=[frog];
+      clearWild();if(bud?.B?.root){scene.remove(bud.B.root);bud.B.root.removeFromParent();}bud=null;feedUi(null);
+      hunt={ar,oldClosed,other,before,frog,fx:huntMakeFx(),phase:'ready',age:0,cycle:0,weapon:'normal',weaponScale:W.grp.scale.clone(),method:'line',notices:new Set(),origin:new T.Vector3(),yaw:0,flash:0,leaf:0,slash:0,fxAt:new T.Vector3(),slashAt:new T.Vector3(),slashYaw:0,lastHit:null,recover:false};
+      W.inner.visible=false;huntSetWeapon(initialWeapon);
+      weather=WEATHER[0];applySky();if(rain)rain.visible=false;
+      area=ar;A.target=frog;A.lock=true;A.yaw=.22;A.pitch=.31;camD=8.9;P.hp=P.max=5;
+      me.root.position.set(ar.x,0,ar.z+5.65);me.root.rotation.y=Math.PI;
+      W.grp.position.copy(anchor(tmp));framing.set(0,0,0);
+      const rocks=world.roots[ar.id];if(rocks)rocks.visible=false;
+      grove.root.visible=false;X.say('',0);X.monSay('',0);mapOpen(false);ui(true);
+      return true;
+    };
+    function huntPaint(m,dt){
+      const h=hunt,f=h.fx,t=h.age,wind=h.phase.startsWith('wind-'),straight=h.method==='line',o=h.origin;
+      f.line.visible=f.foam.visible=wind&&straight;
+      f.ring.visible=f.circle.visible=wind&&!straight;
+      if(f.line.visible){
+        f.line.position.copy(o).setY(.055);f.line.rotation.y=h.yaw;f.lane.material.opacity=.28+.16*Math.sin(t*7)**2;
+        f.foam.position.copy(o).setY(.079);f.foam.rotation.y=h.yaw;
+        f.bubbles.forEach((b,i)=>{const a=(t*(1.8+i%3*.21)+i*.237)%1;b.scale.setScalar(.08+.26*a);b.material.opacity=(.93-.72*a)*Math.min(1,t/.23);});
+      }
+      if(f.ring.visible){f.ring.position.copy(o).setY(.054);f.circle.position.copy(o).setY(.05);f.ring.scale.setScalar(6.35);f.circle.scale.setScalar(6.35);f.circle.material.opacity=.21+.15*Math.sin(t*7)**2;}
+      h.flash=Math.max(0,h.flash-dt);h.leaf=Math.max(0,h.leaf-dt);h.slash=Math.max(0,h.slash-dt);
+      f.knot.visible=h.phase==='open'&&h.flash<.18&&h.leaf<.15;
+      if(f.knot.visible){
+        f.knot.position.set(m.pos.x+Math.sin(m.yaw)*2.13,1.18+Math.sin(t*5)*.07,m.pos.z+Math.cos(m.yaw)*2.13);
+        f.knot.lookAt(camera.position);f.weak.rotation.y=t*5;f.hoop.rotation.z=t*1.5;f.knot.scale.setScalar(1+.17*Math.sin(t*9));
+      }
+      f.world.time(h,m,huntFront(h));
+    }
+    function huntWaterResolve(m,p){
+      const h=hunt,dx=p.x-h.origin.x,dz=p.z-h.origin.z;
+      const side=dx*Math.cos(h.yaw)-dz*Math.sin(h.yaw),front=dx*Math.sin(h.yaw)+dz*Math.cos(h.yaw);
+      const inside=h.method==='ring'?Math.hypot(dx,dz)<6.35:(Math.abs(side)<1.29&&front>.45&&front<10.1);
+      h.avoided=!inside||!!P.dodge;
+      if(h.avoided){Sound.huntDodge?.();huntNotice('よけた！',.63);}
+      else {Sound.huntSplash?.();h.recover=P.hp<=1;P.hp=Math.max(1,P.hp-1);P.atk=null;P.queue=false;me.doAct('hurt',.50);X.shake();ui(true);}
+    }
+    function huntCycle(m,dt,p,look){
+      const h=hunt;h.age+=dt;
+      if(h.noticeFor>0&&(h.noticeFor-=dt)<=0)h.notice='';
+      if(h.phase==='won'||h.phase==='lost'){m.st=h.phase==='won'?'friend':'hunt-idle';return;}
+      if(h.phase==='ready'){
+        m.st='hunt-idle';look(5);
+        const delay=h.cycle===0?1.9:h.frog.hp<65?.79:1.09;
+        if(h.age>=delay){
+          h.method=h.cycle%2===0?'line':'ring';h.cycle++;h.origin.copy(m.pos);h.yaw=m.yaw;
+          huntPhase('wind-'+h.method);Sound.huntTelegraph?.();
+          huntNotice(h.method==='line'?'あわだ！ 水色の 外へ よけよう':'足もとの 輪から 出よう！',2);
+        }
+      }else if(h.phase.startsWith('wind-')){
+        m.st='hunt-wind';
+        // The warning is locked to its landing lane from the first bubble.
+        if(h.age>=(m.hp<65?1.26:1.56)){
+          h.impact=0;h.hitZ=0;
+          huntPhase('water');m.st='hunt-water';h.resolved=false;Sound.huntWater?.();
+        }
+      }else if(h.phase==='water'){
+        m.st='hunt-water';
+        if(!h.resolved){
+          const dx=p.x-h.origin.x,dz=p.z-h.origin.z;
+          const distance=h.method==='ring'?Math.hypot(dx,dz):dx*Math.sin(h.yaw)+dz*Math.cos(h.yaw);
+          const lip=huntFront(h);
+          if(lip>=distance||h.age>=(h.method==='ring'?.56:.79)){
+            h.impact=h.age;h.hitZ=lip;h.resolved=true;huntWaterResolve(m,p);
+          }
+        }
+        if(h.age>(h.method==='line'?1.25:.94)){
+          if(h.recover){h.recover=false;P.hp=P.max;huntPhase('ready');huntNotice('ひとやすみ。 げんきが もどったよ！',1.72);h.age=-1.6;effects.pop(me.root.position,'heal',lite,.72);ui(true);}
+          else if(h.avoided){huntPhase('open');h.duration=2.75;m.st='hunt-open';Sound.huntOpen?.();huntNotice('ひかった ところが じゃくてん！',2.4);}
+          else {huntPhase('ready');huntNotice('つぎは しるしの 外へ',1.5);}
+        }
+      }else if(weakHunt(h)){
+        m.st='hunt-open';if(h.age>=h.duration)huntPhase('ready');
+      }
+    }
+    const weakHunt=h=>h.phase==='open';
+    function huntHit(m,dmg,kind,at){
+      const h=hunt;if(!h||m!==h.frog||h.phase==='won'||h.phase==='lost'||P.hp<=0)return;
+      const thunder=kind==='thunder', exposed=weakHunt(h), raw=thunder?13:10;
+      let n=exposed?(thunder?24:18):(thunder?3:2);
+      if(dmg>raw+8)n+=exposed?5:1;
+      m.hp=Math.max(0,m.hp-n);m.hitFlash=.16;m.sqv-=exposed&&thunder?4.6:1.1;
+      h.lastHit={weapon:thunder?'thunder':'normal',damage:n,weak:exposed};
+      const hit=at?.clone?.()||m.pos.clone().setY(1.85);
+      effects.pop(hit,exposed?'weak':'hit',lite,exposed?.68:.53);
+      if(!exposed)effects.burst(m.pos,m.def.r*.5,thunder?'#8de9ff':'#d3ecd6',lite?0:1,m.def.cy);
+      if(thunder){h.fxAt.copy(hit).lerp(m.pos.clone().setY(1.42),.25);h.flash=exposed?.59:.26;h.leaf=0;}
+      else if(!thunder){h.fxAt.copy(hit);h.leaf=.53;h.flash=0;}
+      if(thunder&&exposed&&!h.staggered){h.duration=Math.min(3.30,h.duration+.48);h.staggered=true;}
+      if(exposed){Sound.huntWeak?.();huntNotice((thunder?'かみなりが じゃくてんに！':'じゃくてんに あたった！')+'  −'+n,1.23);}
+      else if(thunder){Sound.huntThunder?.();}
+      else {Sound.huntHit?.();}
+      X.plus((exposed?'じゃくてん ':'')+n,m.pos.clone().setY(3.16));
+      if(!exposed&&h.phase==='ready')huntNotice('あたった！  −'+n,.61);
+      if(m.hp<=0){
+        huntPhase('won');huntNotice('やったね！ トバリワニに かったよ',90);
+        m.st='friend';m.t=0;me.doAct('happy');Sound.happy();
+      }
+      ui();
+    }
+    function huntBolt(kind,big){
+      const h=hunt, m=h.frog, electric=kind==='thunder';
+      if(h.phase==='won'||h.phase==='lost')return;
+      const color=electric?'#97eeff':'#e0efad', geo=electric?new T.OctahedronGeometry(.17):new T.SphereGeometry(.10,8,6);
+      if(!electric){h.slash=.30;h.slashYaw=me.root.rotation.y-(Math.PI/2+.93);h.slashAt.copy(me.root.position);h.slashAt.y+=.64;geo.scale(.53,.57,2.7);}
+      const material=new T.MeshBasicMaterial({color,toneMapped:false});
+      const orb=new T.Mesh(geo,material);
+      if(electric){
+        const pts=[new T.Vector3(-.23,.23,0),new T.Vector3(-.02,.20,0),new T.Vector3(-.05,-.05,0),new T.Vector3(.19,-.04,0),new T.Vector3(.04,-.27,0)];
+        orb.add(new T.Line(new T.BufferGeometry().setFromPoints(pts),new T.LineBasicMaterial({color:'#ffefa2',toneMapped:false})));
+      }
+      orb.position.copy(anchor(tmp));scene.add(orb);
+      const target=new T.Vector3(m.pos.x,m.def.cy,m.pos.z),vec=target.sub(orb.position);
+      const speed=electric?13:18,maxRange=electric?9.6:7.2;
+      if(vec.length()>maxRange+m.def.r*.35)vec.set(Math.sin(me.root.rotation.y),0,Math.cos(me.root.rotation.y));
+      const b={m:orb,v:vec.normalize().multiplyScalar(speed),life:maxRange/speed,r:electric?.12:.09,dmg:(electric?13:10)+(big?12:0),tg:vec.lengthSq()>0?m:null,huntKind:kind,huntMax:maxRange};
+      if(Math.hypot(m.pos.x-orb.position.x,m.pos.z-orb.position.z)>maxRange){b.tg=null;}
+      bolts.push(b);
+    }
     const size = () => Care.SIZE[X.s().stage];
     const gear = () => Care.gear ? Care.gear(X.s()) : {atk: 1, hp: 0, spd: 1, on: {}};
     let cheerT = 0;   // ちびもこの おうえん
@@ -1052,7 +1301,7 @@
       if (!g.Woodland && Look) { const tz = Look.toonify(T, m.parts.root); m.parts.mats = m.parts.mats.map(x => tz.map.get(x) || x); forestFur(m.parts.root); if (!lite) Look.outline(T, m.parts.root, {thick: .019, color:'#41272e'}); }
       // つよい すがた: いちど かった ボスは つぎから つよく なって まっている(かりの いらいの 星が ふえる)
       const strong = !!D.boss && !m.temp && (advData().wins[m.kind] || 0) > 0;
-      const hp = D.hp * (strong ? 1.5 : 1) * (D.big && g.Net ? 1 + (D.hpPer || 0) * Math.max(0, g.Net.count() - 1) : 1);
+      const hp = (D.shy&&!D.rare?Math.max(82,D.hp):D.hp) * (strong ? 1.5 : 1) * (D.big && g.Net ? 1 + (D.hpPer || 0) * Math.max(0, g.Net.count() - 1) : 1);
       // キラの すがた(なかまに なる子だけ。とても まれ)
       const kira = !!D.recruit && !m.temp && Math.random() < (C.trial ? .08 : .04);
       Object.assign(m, {hp, max: hp, strong, kira, helped:false,taps:0,wearyDone: false, fedCd: 0, hinted: false, broke: false, partDmg: 0, weakSaid: false, rage: false, callT: 8, shellT: 10, saidF: false, st: 'wander', t: Math.random() * 2, pos: new T.Vector3(m.hx, 0, m.hz), dir: new T.Vector3(0, 0, 1), target: new T.Vector3(),
@@ -1329,7 +1578,7 @@
       if (dd > 12) r.position.copy(want);
       else if (moving) { r.position.addScaledVector(dv.normalize(), Math.min(dd, (2.6 + dd * 1.8) * dt)); const fy = Math.atan2(dv.x, dv.z); let dy = fy - r.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); r.rotation.y += dy * Math.min(1, dt * 8); }
       if(bud.welcome>0)r.rotation.y=A.yaw+.23;
-      r.position.y = 0; keepIn(r.position, .3, true);
+      keepIn(r.position, .30, true); r.position.y=bridgeFoot(r.position.x,r.position.z);
       B.update(dt, t, moving);
       const D = OT.DEFS[bud.kind];
       if(P.hp>0&&!ending)fieldHelp(dt,p,bud);
@@ -1374,7 +1623,8 @@
       for (let k = 0; k < 20; k++) {
         const r = Math.sqrt(rng()) * (a.r - pad), an = rng() * 6.283, x = a.x + Math.cos(an) * r, z = a.z + Math.sin(an) * r;
         // 出発時にはカメラから見える道の中央をあける。
-        if(a.id==='camp' && Math.abs(x)<2.6 && z>24.5 && z<34.5)continue;
+        if(a.id==='camp' && Math.abs(x)<2.9 && z>21 && z<34.5)continue;
+        if(a.id==='field' && Math.abs(x)<3.3 && z>14)continue;
         if (inside(x, z, .6).out > 0 || world.rocks.some(c => Math.hypot(x - c.x, z - c.z) < c.r + 1)) continue;
         if (Math.hypot(x - world.fire.position.x, z - world.fire.position.z) < 2.4 || Math.hypot(x - world.tent.x, z - world.tent.z - 1.5) < 3) continue;
         if (Math.hypot(x - SPRING.x, z - SPRING.z) < 2.6 || avoid.some(q => Math.hypot(x - q[0], z - q[1]) < 2)) continue;
@@ -1413,11 +1663,11 @@
       if (C.trial && dbg.weather >= 0) weather = WEATHER[dbg.weather];
     }
     // ---- 空と光(朝・昼・夕方・夜 + てんき) ----
-    let weather = WEATHER[0], sky = null, prevLook = null, lineUndo = null;
+    let weather = WEATHER[0], sky = null, prevLook = null, lineUndo = null,baseFogNear=9;
     const hourNow = () => (C.trial && dbg.hour >= 0 ? [7, 12, 17, 21][dbg.hour] : new Date().getHours());
     function applySky() {
       if (!Look) { scene.background = new T.Color('#cfe8d0'); scene.fog = new T.Fog(0xcfe8d0, 22, 52); return; }
-      const S = Look.SKY[Look.phase(hourNow())], grey = new T.Color('#9aa3ab'), white = new T.Color('#e9eef0');
+      const S = Look.SKY[Look.phase(hunt?12:hourNow())], grey = new T.Color('#9aa3ab'), white = new T.Color('#e9eef0');
       const bg = new T.Color(S.bg), fc = new T.Color(S.fog); let near = S.near, far = S.far, hi = S.hi, si = S.si;
       if (weather.id === 'cloud') { bg.lerp(grey, .3); fc.lerp(grey, .25); near *= .8; far *= .85; hi *= .88; si *= .55; }
       if (weather.id === 'rain') { bg.lerp(grey, .45); fc.lerp(grey, .4); near *= .55; far *= .7; hi *= .8; si *= .35; }
@@ -1430,14 +1680,23 @@
         far = Math.min(far, weather.id === 'rain' ? 28 : weather.id === 'mist' ? 20 : lite ? 30 : 35);
       }
       if (lite) far = Math.min(far, 44);
+      if(hunt){near=15;far=34;}else{near=Math.max(near,weather.id==='mist'?6:9);far=Math.max(far,weather.id==='mist'?24:34);hi*=S.night>.35?1.29:1.06;}
       // 空は 上から 下への グラデーション(てんきの くもりは 上の 色にも まぜる)
       const top = new T.Color(S.top || S.bg); if (weather.id === 'cloud') top.lerp(grey, .35); if (weather.id === 'rain') top.lerp(grey, .55); if (weather.id === 'mist') top.copy(fc);
       if (Look.setSky) Look.setSky(T, top, bg, fc);
-      const fo = Look.outCol ? Look.outCol(T, fc) : fc; scene.background = fo; scene.fog = new T.Fog(fo, near, far);
+      const fo = Look.outCol ? Look.outCol(T, fc) : fc; scene.background = fo; scene.fog = new T.Fog(fo, near, far);baseFogNear=near;
       // ACES で 明るく なるぶん 弱める(ADV_K)。太陽の 向きは main が ぜんぶの 場面で そろえる
       const K = Look.ADV_K || 1;
       if (X.hemi) { X.hemi.color.set(S.hs); X.hemi.groundColor.set(S.hg); X.hemi.intensity = hi * K; }
       if (X.sun) { X.sun.color.set(S.sc); X.sun.intensity = si * K; }
+      // Keep the mossy backdrop cool at night, while lifting the character silhouettes.
+      if(!hunt&&!$('advUI').classList.contains('hunt-active')&&X.hemi&&X.sun){
+        const moon=S.night||0, foggy=weather.id==='rain'||weather.id==='mist';
+        X.hemi.intensity=(hi+.13+moon*.55+(foggy?.14:0))*K;
+        X.hemi.color.lerp(new T.Color('#fff5d9'),moon*.36);
+        X.hemi.groundColor.lerp(new T.Color('#9fa187'),moon*.32);
+        X.sun.intensity=(si+.06+moon*.35+(foggy?.13:0))*K;
+      }
       if (world.book) {
         world.book.light(scene.fog, S, weather.id);
         // 遠い立体物が白抜きのシルエットになるのを防ぐ
@@ -1487,7 +1746,7 @@
       if (Look && !lite) lineUndo = Look.outline(T, me.root, {thick: .022});
       me.root.position.set(world.start.x, 0, world.start.z); me.root.rotation.y = Math.PI; me.setState('idle');
       const G = gear(), totalHp=5+G.hp+level().hp; P = {hp: totalHp, max: totalHp, spd: G.spd, inv: 0, atk: null, queue: false, dodge: null, dodgeCd: 0, kb: new T.Vector3(), skillCd: 0, god: false, guardT: 0};
-      trip = {items: {}, wins: [], firstWins: [], newPlaces: [], chests: 0, rare: false, weather: weather.name, met: [], used: {}, omaUsed: false, hunts: [], broke: [], strong: []}; area = null; downT = 0;
+      trip = {trailLevel:level().lv,items: {}, wins: [], firstWins: [], newPlaces: [], chests: 0, rare: false, weather: weather.name, met: [], used: {}, omaUsed: false, hunts: [], broke: [], strong: []}; area = null; downT = 0;
       const bk = G.on['ぶき']; W.grp.scale.setScalar((knows('ring') ? 1.25 : 1) * (1 + (bk ? +bk.slice(-1) : 0) * .06));   // いい ぶきほど すこし おおきい
       shield.visible = false; bigRing.visible = false; ringT = -1;
       A.yaw = 0; A.pitch = .132; framing.set(0,0,0); combatLift = 0; camHit = 0; camD = 3.1 + 1.24 * size(); A.lock = true; A.holdAtk = false; A.target = null;
@@ -1497,9 +1756,17 @@
       grove.reset(pages.trips%3===1||rng()<.12,weather.id==='sun'&&(!pages.pages.stars||rng()<.48));
       feedWild=null;
       X.say(weather.id === 'rain' ? 'あめだ〜 でも いくぞ！' : weather.id === 'mist' ? 'きりで まっしろ…！' : 'いくぞ〜！', 1.8); X.monSay('', 0);
+      if(!$('advUI').classList.contains('hunt-active')){
+        A.pitch=.25;trail.enter();
+      }
       ui(true); mapOpen(false);
     };
     A.exit = function () {
+      trail.exit();
+      if(hunt){
+        const H=hunt;hunt=null; huntDisposeFx(H);
+        for(const b of bolts)if(b.huntKind)b.m.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
+      }
       A.active = false; A.paused = false; A.holdAtk = false;
       world.group.visible = false; monLayer.visible = false; W.grp.visible = false;
       if(bud&&trip.newPlaces.length+trip.wins.length+Object.keys(trip.items).length>0 && g.Journal) {
@@ -1518,7 +1785,7 @@
     };
     A.state = () => {
       const t = A.target;
-      return {pPos: [me.root.position.x, me.root.position.z], yaw: A.yaw, pHp: P.hp, pMax: P.max, level:level(),basePower:power(),counter:counterT, lock: A.lock, role: roleId, style: styleId, skillCd: P.skillCd, guardT: P.guardT, met: trip.met.slice(), used: Object.assign({}, trip.used), omaUsed: trip.omaUsed, waza: WAZA.filter(w => knows(w.id)).map(w => w.id),
+      return {trail:trail.status(),pPos: [me.root.position.x, me.root.position.z], yaw: A.yaw, pHp: P.hp, pMax: P.max, level:level(),basePower:power(),counter:counterT, lock: A.lock, role: roleId, style: styleId, skillCd: P.skillCd, guardT: P.guardT, met: trip.met.slice(), used: Object.assign({}, trip.used), omaUsed: trip.omaUsed, waza: WAZA.filter(w => knows(w.id)).map(w => w.id),
         area: area && area.id, routeMark: routeMark?.id || null, gateOpen: gateOpen(), items: trip.items, wins: trip.wins.slice(), newPlaces: trip.newPlaces.slice(), chests: trip.chests, rare: trip.rare,
         bigs: ARENAS.map(a => ({id: a.arena, open: !a.closed, stand: !g.Woodland && !MONS[a.arena].proto && !kitOk(MONS[a.arena])})),
         gear: gear(), hunt: Care.hunt ? Care.hunt(X.s()) : null, strongs: mons.filter(q => q.strong).map(q => q.kind),
@@ -1529,13 +1796,14 @@
     };
     A._god = (v) => { P.god = v; };
     A._mons = () => mons; A._world = () => world;
-    A._goto = (x, z) => { me.root.position.set(x, 0, z); };
+    A._goto = (x, z) => { me.root.position.set(x, bridgeFoot(x,z), z); };
     A._hp = (n) => { P.hp = n; ui(true); };
     A._hitAt = (i, dmg, x, z) => hitMonster(mons[i], dmg, new T.Vector3(x, 1, z));
     A._hurt = () => hurtPlayer(me.root.position.clone().add(new T.Vector3(1, 0, 0)), 1);
 
     function anchor(out) {
       const sz = size(), y = me.root.rotation.y, t = performance.now() / 1000;
+      if(hunt)return out.set(me.root.position.x+Math.cos(y)*.52*sz,me.root.position.y+.56*sz+.042*Math.sin(t*3),me.root.position.z-Math.sin(y)*.52*sz);
       return out.set(me.root.position.x + Math.cos(y) * .62 * sz - Math.sin(y) * .1, me.root.position.y + .95 * sz + .08 * Math.sin(t * 2.4), me.root.position.z - Math.sin(y) * .62 * sz - Math.cos(y) * .1);
     }
     function face(yaw, dt, k = 12) { let d = yaw - me.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); me.root.rotation.y += d * Math.min(1, dt * k); }
@@ -1543,25 +1811,33 @@
     function keepIn(p, r, isMon, all) {
       for (const c of world.rocks) { const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), m = c.r + r; if (d < m && d > 1e-4) { p.x = c.x + dx / d * m; p.z = c.z + dz / d * m; } }
       if (!gateOpen() && Math.abs(p.x - GATE.x) < GATE.w + 1 && p.z < GATE.z + r + .3 && p.z > GATE.z - 3 && !isMon) p.z = GATE.z + r + .3;
-      const b = inside(p.x, p.z, r, all); if (b.out > 0) { p.x = b.x; p.z = b.z; return true; }
-      return false;
+      const b=inside(p.x,p.z,r,all);
+      if(b.out>0){p.x=b.x;p.z=b.z;}
+      const bank=constrainBridge(p,r);
+      return b.out>0||bank;
     }
-    const busy = () => !A.active || ending || P.hp <= 0;
+    const busy = () => !A.active || ending || P.hp <= 0 || !!hunt&&(hunt.phase==='won'||hunt.phase==='lost');
     function nearest(maxD, pred) { let b = null, bd = maxD; for (const m of mons) { if (!alive(m) || (pred && !pred(m))) continue; const d = me.root.position.distanceTo(m.pos) - m.def.r; if (d < bd) { bd = d; b = m; } } return b; }
     function aimAt(maxD) { const m = A.target && alive(A.target) && me.root.position.distanceTo(A.target.pos) < maxD ? A.target : nearest(maxD); if (m) me.root.rotation.y = Math.atan2(m.pos.x - me.root.position.x, m.pos.z - me.root.position.z); return m; }
 
     A.attack = function () {
-      if (busy()) return;
+      if (busy()||A.paused||trail.casting) return;
       if (P.atk) { if (P.atk.t > P.atk.dur * .45) P.queue = true; return; }
       if (P.dodge) return;
       startAtk(0);
     };
     function startAtk(n, big) {
-      const dur = big ? .6 : ST.dur[n];
-      P.atk = {n, t: 0, dur, hit: false, big: !!big}; P.queue = false;
+      if(hunt){
+        const kind=hunt.weapon,dur=kind==='thunder'?.62:.32;
+        P.atk={n,t:0,dur,hit:false,big:!!big,huntKind:kind};P.queue=false;
+        aimAt(13);me.doAct('attack',dur);
+        return;
+      }
+      const dur = big ? .6 : trail.duration(ST.dur[n]);
+      P.atk = {n, t: 0, dur, hit: false, big: !!big, starWeapon:trail.weapon}; P.queue = false;
       aimAt(ST.shot ? 14 : 4.5);   // ちかくにいれば自動で向く(小さい子でも当てやすく)
       me.doAct('attack', dur);
-      if (ST.shot) Sound.tone(700 + n * 120, .16, 'sine', .1, 1300 + n * 200); else Sound.noise(.12, .07, 1800 + n * 300);
+      if (ST.shot) Sound.tone((trail.weapon==='thunder'?380:570)+n*90, .14, 'sine', .038, 880 + n * 120); else Sound.noise(.12, .07, 1800 + n * 300);
       if (big) Sound.tone(440, .3, 'triangle', .12, 880);
     }
     let linkHearts=0,perfectT=0,counterT=0,hitCd=0,cueM=null;
@@ -1605,15 +1881,27 @@
       cue();
     }
     A.dodge = function () {
-      if (busy() || P.dodge || P.dodgeCd > 0) return;
+      if (busy() || A.paused || P.dodge || P.dodgeCd > 0) return;
       const mv = moveDir();
       const dir = mv.lengthSq() > .01 ? mv.normalize() : new T.Vector3(-Math.sin(me.root.rotation.y), 0, -Math.cos(me.root.rotation.y));
-      effects.pop(me.root.position,'step',lite,1,Math.atan2(dir.x,dir.z));
+      // No stick input: the dodge button alone should follow the warning.
+      // Stick input always wins, and regular adventure keeps its own rule.
+      if(hunt&&mv.lengthSq()<=.01&&(hunt.phase.startsWith('wind-')||hunt.phase==='water')){
+        const c=Math.cos(hunt.yaw),s=Math.sin(hunt.yaw);
+        const x=me.root.position.x-hunt.origin.x,z=me.root.position.z-hunt.origin.z;
+        if(hunt.method==='line'){
+          const k=x*c-z*s<-.05?-1:1;
+          dir.set(k*c,0,-k*s);
+        }else if(Math.hypot(x,z)>.05)dir.set(x,0,z).normalize();
+      }
+      if(trail.active)trail.dodge(dir,mv.lengthSq()>.01);else effects.pop(me.root.position,'step',lite,1,Math.atan2(dir.x,dir.z));
       P.dodge = {t: 0, dur: .38, dir}; P.atk = null; P.queue = false; P.dodgeCd = .55;
       me.root.rotation.y = Math.atan2(dir.x, dir.z); me.doAct('dodge', .38); Sound.whoosh();
     };
     A.skill = function () {
+      if(trail.active){trail.fire(1);return;}
       if (busy() || P.skillCd > 0 || P.dodge) return;
+      if(hunt){P.skillCd=7;startAtk(0,true);ui();return;}
       const R = ROLES[roleId]; P.skillCd = R.cd;team();
       effects.burst(me.root.position,2.65,R.col,0,.55);
       effects.pop(me.root.position,roleId,lite,.95+.17*size());
@@ -1652,7 +1940,7 @@
     }
     // つくった もちもの(おだんご)を たべる
     A.useItem = function () {
-      if (busy() || P.dodge) return;
+      if (busy() || P.dodge || hunt) return;
       const s = X.s(), k = s.bag.dango > 0 && (P.max - P.hp < 4 || !(s.bag.kindango > 0)) ? 'dango' : s.bag.kindango > 0 ? 'kindango' : null;
       if (!k) return;
       if (P.hp >= P.max) { X.say('いまは げんき！', 1.2); return; }
@@ -1665,7 +1953,7 @@
     A.toggleLock = function () { A.lock = !A.lock; ui(); };
     A.camDrag = function (dx, dy) { A.yaw -= dx * .008; A.pitch = Math.max(.12, Math.min(1.05, A.pitch + dy * .005)); if (A.lock && Math.abs(dx) > 3) { A.lock = false; ui(); } };
     A.leave = function () { if (A.active && !ending) goHomeNow(); };
-    function goHomeNow() { ending = true; A.holdAtk = false; X.onExit({items: trip.items, wins: trip.wins, firstWins: trip.firstWins, newPlaces: trip.newPlaces.map(id => AREAS.find(a => a.id === id).name), chests: trip.chests, rare: trip.rare, otomo: trip.otomo || null, kiraJoin: !!trip.kiraJoin, opened: !!trip.opened, met: trip.met.slice(), used: Object.assign({}, trip.used), hunts: trip.hunts.slice(), broke: trip.broke.slice(), strong: trip.strong.slice(), xp:trip.xp||0, ran: !Object.keys(trip.items).length && !trip.wins.length && !trip.newPlaces.length && !trip.otomo && !trip.xp}); }
+    function goHomeNow() { ending = true; A.holdAtk = false; X.onExit({huntPractice:!!hunt,trails:trail.notes.slice(),trailLevel:trip.trailLevel,items: trip.items, wins: trip.wins, firstWins: trip.firstWins, newPlaces: trip.newPlaces.map(id => AREAS.find(a => a.id === id).name), chests: trip.chests, rare: trip.rare, otomo: trip.otomo || null, kiraJoin: !!trip.kiraJoin, opened: !!trip.opened, met: trip.met.slice(), used: Object.assign({}, trip.used), hunts: trip.hunts.slice(), broke: trip.broke.slice(), strong: trip.strong.slice(), xp:trip.xp||0, ran: !trail.notes.length && !Object.keys(trip.items).length && !trip.wins.length && !trip.newPlaces.length && !trip.otomo && !trip.xp}); }
 
     function moveDir() {
       const ix = A.input.x, iy = A.input.y, f = new T.Vector3(-Math.sin(A.yaw), 0, -Math.cos(A.yaw)), r = new T.Vector3(Math.cos(A.yaw), 0, -Math.sin(A.yaw));
@@ -1687,7 +1975,7 @@
 
     function hurtPlayer(from, kb) {
       if(P.dodge&&!P.dodge.perfect&&P.dodge.t<.29&&P.inv<=0&&!ending&&P.hp>0){
-        P.dodge.perfect=true;perfectT=.28;counterT=level().counter?2.5:0;charge();
+        P.dodge.perfect=true;trail.turn();perfectT=.28;counterT=level().counter?2.5:0;charge();
         effects.pop(me.root.position,'guard',lite);X.plus('ぴったり！',me.root.position.clone().setY(1.6));Sound.pick();
         g.Net?.recordAction?.('dodge',1);
       }
@@ -1712,8 +2000,10 @@
     function wake(m) { if (!m.aggro && alive(m)) { m.aggro = true; effects.greet(m,lite);
         if(m.def.boss||m.kind==='mokodon'){Sound.noise(.4,.065,185);}
         if (m.st === 'wander') setM(m, 'intro'); } }
-    function hitMonster(m, dmg, at) {
-      if (!alive(m)) return;
+    function hitMonster(m, dmg, at, tech) {
+      if(!alive(m))return;
+      if(hunt){huntHit(m,dmg,hunt.weapon,at);return;}
+      dmg=trail.scale(m,dmg,tech);
       wake(m);
       if(hitCd<=0){charge();hitCd=.32}
       if(counterT>0&&level().counter){counterT=0;dmg*=1.55;effects.pop(m.pos,'weak',lite);X.plus('はんげき！',m.pos.clone().setY(m.def.cy+1));}
@@ -1726,13 +2016,13 @@
       if (weak) dmg *= 1.5;
       if (D.part && !m.broke && !hard && sd === D.part.side) m.partDmg += dmg;
       m.hp = Math.max(0, m.hp - dmg); m.hitFlash = .16; m.spinEyes=.38; m.sqv -= m.def.boss ? 2.5 : 4; m.flinch += dmg; A.target = m;
-      effects.burst(m.pos,D.r+.68,hard?'#a0ebff':weak?'#ffb32c':'#fff6aa',lite?0:2,D.cy);
+      if(!trail.active)effects.burst(m.pos,D.r+.68,hard?'#a0ebff':weak?'#ffb32c':'#fff6aa',lite?0:2,D.cy);
       // 当たった側に光を出す。大きな相手の胴体の奥に隠れないよう、外側に置く。
       const contact=tmp2.copy(at||me.root.position).sub(m.pos).setY(0);
       if(contact.lengthSq()<.001)contact.copy(camera.position).sub(m.pos).setY(0);
       contact.normalize().multiplyScalar(D.r+.09).add(m.pos).setY(m.y+D.cy*.76);
-      effects.pop(contact,hard?'hard':weak?'weak':'hit',lite,Math.min(1.52,.85+D.r*.39));
-      Sound.kick();
+      if(trail.active)trail.impact(m,contact,dmg,tech,weak,hard);
+      else {effects.pop(contact,hard?'hard':weak?'weak':'hit',lite,Math.min(1.52,.85+D.r*.39));Sound.kick();}
       X.plus((weak ? 'じゃくてん ' : '') + Math.round(dmg), tmp2.set(m.pos.x, m.y + m.def.cy * 2, m.pos.z));
       if (hard) say(m, 'カチン！', .6);
       else if (weak && !m.weakSaid) { m.weakSaid = true; X.banner('じゃくてんに あたった！ ' + (D.weak === 'back' ? 'うしろ' : 'まえ') + 'が よわいみたい', 2.4); }
@@ -1745,7 +2035,7 @@
         const ad = advData(); if (!ad.tipJoin) { ad.tipJoin = 1; X.banner('へとへとだ… すきな たべものを あげると なかまに なるかも', 3.2); }
       }
       else if (!m.def.shy && !m.tiredDone && m.hp < m.max * .3) { m.tiredDone = true; setM(m, 'tired'); say(m, 'つかれた…', 2); }
-      else if (m.flinch >= m.def.hp * .2 && (m.st === 'idle' || m.st === 'chase' || /^wind/.test(m.st))) { m.flinch = 0; setM(m, 'flinch'); }
+      else if (m.flinch >= m.max * .27 && (m.st === 'idle' || m.st === 'chase'&&m.t>.83) && (!trail.active||trail.ward(m))) { m.flinch = 0; setM(m, 'flinch'); }
       ui();
     }
     function say(m, text, dur) { A.speaker = m; X.monSay(text, dur); }
@@ -1832,7 +2122,7 @@
       X.banner(D.name + 'の ' + D.part.name + 'が ぽろっと とれた！', 2.8); X.shake(); Sound.catch_(); X.sparks(12, m.pos.clone().setY(D.cy + .6));
       if (m.st !== 'friend' && m.st !== 'down') { setM(m, 'dizzy'); m.t = -1.2; say(m, 'あわわ…', 1.6); }
     }
-    function setM(m, st) { m.st = st; m.t = 0; m.ring.visible = false; m.laneG.visible = false; if (!acorns.some(a => a.owner === m) && !pops.some(q => q.owner === m)) m.small.forEach(r => { r.visible = false; }); }
+    function setM(m, st) { const prior=m.st;m.st = st; m.t = 0; if(trail.active)trail.state(m,st,prior); m.ring.visible = false; m.laneG.visible = false; if (!acorns.some(a => a.owner === m) && !pops.some(q => q.owner === m)) m.small.forEach(r => { r.visible = false; }); }
     function defeated(m) {
       const s = X.s(), give = (k, n) => { for (let i = 0; i < n; i++) { Care.take(s, k); spawnDrop(m, k, i); } trip.items[k] = (trip.items[k] || 0) + n; };
       m.def.drops.forEach(([k, n, p]) => { if (p == null || Math.random() < p + .15 * s.stage) give(k, n); });
@@ -1847,6 +2137,7 @@
       if (m.kind !== 'chibimoko') { X.say('やったー！', 2); me.doAct('happy'); Sound.grow(); }
       if (m.kind === 'mokodon' && ad.wins.mokodon === 1) setTimeout(() => { X.banner('おくのもりへの みちが ひらいた！', 3.5); Sound.catch_(); }, 1800);
       if (ARENAS.some(a => MONS[a.arena].after === m.kind && a.closed)) { openArenas(); if (ARENAS.some(a => MONS[a.arena].after === m.kind && !a.closed)) { trip.opened = true; setTimeout(() => { X.banner('だいボスの ひろばへの みちが ひらいた！', 3.5); Sound.catch_(); }, 2600); } }
+      trail.defeated(m);
       if (m.def.big) mons.forEach(q => { if (q.owner === m && alive(q)) setM(q, 'down'); });
       if (A.target === m) A.target = null;
     }
@@ -1858,12 +2149,15 @@
       drops.push({m: o, k, v: new T.Vector3(Math.cos(a) * 2.2, 4 + Math.random(), Math.sin(a) * 2.2), t: -i * .15, got: false});
     }
 
+    let bridgePace=0;
     A.update = function (dt) {
       if (!A.active || A.paused) return;
       hitCd-=dt;counterT-=dt;const ct=$('advCounter');if(ct)ct.hidden=!(counterT>0);if(perfectT>0){perfectT-=dt;dt*=.47}
+      trail.beginFrame(dt);
       pollPad(); keysToInput();
       if (A.holdAtk) A.attack();
       const p = me.root.position, sz = size(), now = Date.now();
+      const stepX=p.x,stepZ=p.z;
       nearT -= dt; if (nearT <= 0) { nearT = 1; loadNear(p.x, p.z, 40); }
       // ---- じぶん ----
       P.inv = Math.max(0, P.inv - dt); P.dodgeCd = Math.max(0, P.dodgeCd - dt);
@@ -1874,19 +2168,24 @@
       if (ringT >= 0) { ringT += dt; const q = ringT / .5; bigRing.scale.setScalar(.6 + q * 3.4); bigRing.material.opacity = Math.max(0, .9 * (1 - q)); if (q >= 1) { ringT = -1; bigRing.visible = false; } }
       if (P.skillCd > 0) { P.skillCd = Math.max(0, P.skillCd - dt); skillUi(); }
       const mv = moveDir(); let speed = 0;
+      if(hunt&&(hunt.phase==='won'||hunt.phase==='lost')){P.atk=null;P.dodge=null;P.kb.set(0,0,0);A.holdAtk=false;me.setState('idle');}
       if (downT > 0) {   // ハートが なくなったら キャンプで ひとやすみ
         downT -= dt; me.setState('idle');
         if (downT <= 0) { X.fade(() => { p.set(world.start.x, 0, world.start.z); P.hp = P.max; P.inv = 2; mons.forEach(m => { if (alive(m)) { m.aggro = false; setM(m, 'return'); } }); X.say('キャンプで ひとやすみ', 2); ui(true); }); }
       } else if (P.dodge) {
-        P.dodge.t += dt; p.addScaledVector(P.dodge.dir, 8.5 * dt * (1 - P.dodge.t / P.dodge.dur * .6));
+        P.dodge.t += dt; p.addScaledVector(P.dodge.dir, (trail.active?11.3:8.5) * dt * (1 - P.dodge.t / P.dodge.dur * .6));
         if (P.dodge.t >= P.dodge.dur) P.dodge = null;
+      } else if(P.atk?.huntKind){
+        const a=P.atk;a.t+=dt;
+        if(!a.hit&&a.t>=a.dur*.43){a.hit=true;huntBolt(a.huntKind,a.big);}
+        if(a.t>=a.dur){const qd=P.queue;P.atk=null;if(qd&&!a.big)startAtk(0,false);}
       } else if (P.atk) {
         const a = P.atk; a.t += dt;
         if (a.t < .14 && !ST.shot) p.addScaledVector(tmp.set(Math.sin(me.root.rotation.y), 0, Math.cos(me.root.rotation.y)), (a.n === 2 ? 4.5 : 3) * dt);
         if (!a.hit && a.t >= a.dur * (ST.shot ? .3 : .4)) {
           a.hit = true;
           if (a.n === 2 && !a.big && knows('ring')) lightRing(p);
-          if (ST.shot) { const b = bolt(a.n === 2 || a.big); b.dmg = (a.big ? 30 : ST.dmg[a.n]) * power(); }
+          if (ST.shot) { const b = bolt(a.n === 2 || a.big); b.dmg = (a.big ? 30 : ST.dmg[a.n]) * power(); trail.bolt(b,a); }
           else {
             const big = a.big, R = big ? 2.6 : ST.reach[a.n];
             swG.position.copy(p).setY(.35 * sz + .2); swG.rotation.y = me.root.rotation.y; swG.scale.setScalar(sz * (big ? 2.1 : a.n === 2 ? 1.5 : 1.15)); swoosh.material.opacity = .8;
@@ -1899,13 +2198,17 @@
           }
         }
         if (a.t >= a.dur) { const qd = P.queue; P.atk = null; if (qd && !a.big) startAtk((a.n + 1) % 3); }
-      } else if (P.hp > 0 && !ending) {
+      } else if (P.hp > 0 && !ending && hunt?.phase!=='won') {
         const l = Math.min(1, mv.length());
         if (l > .05) { speed = (2.4 + 3 * l) * (.75 + .25 * sz) * (P.spd || 1); p.addScaledVector(mv.normalize(), speed * dt); face(Math.atan2(mv.x, mv.z), dt); }
       }
       if (P.kb.lengthSq() > .01) { p.addScaledVector(P.kb, dt); P.kb.multiplyScalar(Math.pow(.02, dt)); }
       for (const m of mons) { if ((!alive(m) && m.st !== 'friend') || m.gone || m.y > .8) continue; const dx = p.x - m.pos.x, dz = p.z - m.pos.z, d = Math.hypot(dx, dz), mm = m.def.r + .35 * sz; if (d < mm && d > 1e-4) { p.x = m.pos.x + dx / d * mm; p.z = m.pos.z + dz / d * mm; } }
-      keepIn(p, .35 * sz);
+      keepIn(p, .35 * sz); p.y=bridgeFoot(p.x,p.z);
+      if(speed>0&&p.y>.035){
+        bridgePace+=Math.hypot(p.x-stepX,p.z-stepZ);
+        if(bridgePace>=.86*Math.max(.72,sz)){bridgePace=0;Sound.bridgeStep?.();}
+      }else bridgePace=0;
       if (!P.atk && !P.dodge && downT <= 0) me.setState(speed > 4 ? 'run' : speed > 0 ? 'walk' : 'idle');
       me.root.visible = !(P.inv > 0 && P.inv < 1.2 && Math.floor(P.inv * 12) % 2 === 0);
       swoosh.material.opacity = Math.max(0, swoosh.material.opacity - dt * 4);
@@ -1916,11 +2219,11 @@
 
       // ---- 場所・キャンプ・さがしもの ----
       const ar = areaAt(p.x, p.z);
-      if (ar && ar !== area) {
+      if (!hunt && ar && ar !== area) {
         const first = !area, ad0 = advData(); area = ar;
         if (!ad0.seen[ar.id] && !ar.side) { ad0.seen[ar.id] = 1; trip.newPlaces.push(ar.id); X.firstVisit(); Sound.catch_(); if (me.boing) me.boing(3); }
-        else if (!first) X.banner(ar.name, 1.8);
-        if(BEAST_GUIDE[ar.id]&&!trip.met.some(k=>MONS[k]?.name===BEAST_GUIDE[ar.id])) X.banner(BEAST_GUIDE[ar.id]+'の けはい…',2.1);
+        else if (!first&&!trail.active) X.banner(ar.name, 1.8);
+        if(!trail.active&&BEAST_GUIDE[ar.id]&&!trip.met.some(k=>MONS[k]?.name===BEAST_GUIDE[ar.id])) X.banner(BEAST_GUIDE[ar.id]+'の けはい…',2.1);
         if (routeMark === ar) { routeMark = null; renderRouteMark(); }
         hud();if(ar.id==='field')memory('walk');
       }
@@ -1930,12 +2233,13 @@
       if (world.fk && g.ForestGlue) g.ForestGlue.tick(dt);
       world.flame.scale.set(1, 1 + .15 * Math.sin(t * 13), 1); world.flame2.scale.set(1, 1 + .2 * Math.sin(t * 17 + 1), 1);
       fxStep(dt, t, p);
-      grove.update(dt,t,p,area&&area.id,sky.night,weather.id,lite,memory,()=>{
+      if(!hunt)grove.update(dt,t,p,area&&area.id,sky.night,weather.id,lite,memory,()=>{
         weather=WEATHER[0];applySky();if(rain)rain.visible=false;X.say('あっ、にじだ！');
       });
       effects.update(dt,lite);
       const ad = advData(), night = sky ? sky.night : 0;
       for (const sp of world.spots) {
+        if(hunt){sp.o.visible=false;continue;}
         const ok = (ad.spots[sp.id] || 0) <= now, near = Math.hypot(p.x-sp.x,p.z-sp.z)<23;   // とおくの物は 描かない
         sp.o.visible = near && (ok || sp.k === 'apple' || sp.k === 'berry');
         sp.crop.visible=ok;sp.glow.visible = ok; if (ok) sp.glow.material.opacity = .35 + .25 * Math.sin(t * 3 + sp.x);
@@ -1945,10 +2249,10 @@
           for (let i = 0; i < n; i++) Care.take(s, sp.k);
           trip.items[sp.k] = (trip.items[sp.k] || 0) + n;
           ad.spots[sp.id] = now + 1000 * (fast() ? 60 : 30 * 60);
-          X.plus(X.itemName(sp.k) + ' +' + n); Sound.pick(); if (me.boing) me.boing(3.5); effects.pop(tmp2.set(sp.x,.19,sp.z),g.ForestEffects.loot(sp.k),lite);
+          if(trail.active)trail.take(sp.k,n);else X.plus(X.itemName(sp.k) + ' +' + n); Sound.pick(); if (me.boing) me.boing(3.5); effects.pop(tmp2.set(sp.x,.19,sp.z),g.ForestEffects.loot(sp.k),lite);
         }
       }
-      chestStep(dt, p, now);
+      if(!hunt)chestStep(dt, p, now);
       if (gateOpen() && world.gate.visible) { world.gate.scale.y = Math.max(0, world.gate.scale.y - dt); if (world.gate.scale.y <= 0) world.gate.visible = false; }
 
       // ---- モンスター ----
@@ -1973,30 +2277,32 @@
       sepStep(p, sz);   // かさならない: じぶんと モンスター、モンスターどうし
       acornStep(dt); popStep(dt);
       ARENAS.forEach(a => { const r = world.roots[a.id]; if (r && r.visible && !a.closed) { r.scale.y = Math.max(0, r.scale.y - dt); if (r.scale.y <= 0) r.visible = false; } });
-      if (OT) { wildStep(dt, t, p); buddyStep(dt, t, p); recruitStep(dt, p); }
+      if (OT&&!hunt) { wildStep(dt, t, p); buddyStep(dt, t, p); recruitStep(dt, p); }
       // ねらう相手: たたかっている いちばん近い子
-      if (!alive(A.target) || me.root.position.distanceTo(A.target.pos) > 16) A.target = nearest(14, m => m.aggro) || null;
+      const guideTarget=trail.focus();
+      if(guideTarget)A.target=guideTarget;
+      else if (!alive(A.target) || me.root.position.distanceTo(A.target.pos) > 16) A.target = nearest(14, m => m.aggro) || null;
 
       // ---- 落とし物 ----
       for (const d of drops) {
         d.t += dt; if (d.t < 0 || d.got) continue;
         if (d.t < 1.1) { d.v.y -= 12 * dt; d.m.position.addScaledVector(d.v, dt); if (d.m.position.y < .2) { d.m.position.y = .2; d.v.multiplyScalar(.4); d.v.y = Math.abs(d.v.y) * .5; } }
-        else { d.m.position.lerp(tmp.copy(p).setY(.6), Math.min(1, dt * 7)); if (d.m.position.distanceTo(tmp) < .3) { d.got = true; d.m.visible = false; X.plus(X.itemName(d.k) + ' +1'); Sound.pick(); if (me.boing) me.boing(2.5); } }
+        else { d.m.position.lerp(tmp.copy(p).setY(.6), Math.min(1, dt * 7)); if (d.m.position.distanceTo(tmp) < .3) { d.got = true; d.m.visible = false; if(trail.active)trail.take(d.k,1);else X.plus(X.itemName(d.k) + ' +1'); Sound.pick(); if (me.boing) me.boing(2.5); } }
         d.m.rotation.y += dt * 3;
       }
       for (let i = drops.length - 1; i >= 0; i--) if (drops[i].got) { scene.remove(drops[i].m); drops.splice(i, 1); }
 
       // ---- 視点 ----
       A.yaw -= A.input.cam * dt * 2.2; A.pitch = Math.max(.12, Math.min(1.05, A.pitch + A.input.camY * dt * 1.2));
-      cue();const tg = A.lock && alive(A.target) ? A.target : null;
-      if (tg) { const side = (tg.def.boss || tg.kind==='mokodon') ? (camera.aspect<1?.18:.46) : .13;
+      if(!hunt)cue();const tg = A.lock && alive(A.target) ? A.target : null;
+      if (tg) { const side = hunt?.175:(tg.def.boss || tg.kind==='mokodon') ? (camera.aspect<1?.18:.46) : .13;
         const want = Math.atan2(p.x - tg.pos.x, p.z - tg.pos.z)+side; let d = want - A.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); A.yaw += d * Math.min(1, dt * 3); }
       else if (speed > 0 && A.input.cam === 0 && !cam.id) { const want = me.root.rotation.y + Math.PI; let d = want - A.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 2.2) A.yaw += d * Math.min(1, dt * .8); }
       const tall = tg && (tg.def.boss || tg.kind === 'mokodon');
       const big = tg && tg.def.big ? 6.9 : tall ? 3.35 : 0;
       // 登場の一拍だけカメラを引く。ズームや操作中の角度は書き換えない。
       const reveal=tall && tg.st==='intro' && !lite ? Math.sin(Math.min(1,tg.t/1.1)*Math.PI)**2 : 0;
-      const dist = Math.max(3.2, 3.1 + 1.24 * sz + big + dbg.dist + (tg ? 1.55 : 0))
+      const dist = hunt&&tg?8.86+Math.max(0,p.distanceTo(tg.pos)-5.7)*.66:Math.max(3.2, 3.72 + 1.24 * sz + big + dbg.dist + (tg ? 1.55 + Math.max(0,p.distanceTo(tg.pos)-5.5)*.44 : 0))
                    + reveal*(tg?.def.big ? 1.3 : .8);
       const cp = tmp.copy(p).setY(.8 * sz + .34);
       // 相手を捉えた瞬間に注視点だけが先に飛ぶと手前の子が画面の下に切れる。
@@ -2004,7 +2310,14 @@
       tmp2.set(0,0,0);
       if(tg) {
         tmp2.subVectors(tg.pos,p).setY(0).multiplyScalar(tall?.35:.24).clampLength(0,tall?1.6:.98);
-        tmp2.y=tall ? (tg.def.big?1.53:.85) : .02;
+        if(hunt && hunt.method==='line' && (hunt.phase==='water'||hunt.phase==='wind-line')){
+          // Look part-way back at the locked track during a sidestep. Otherwise
+          // the wave is cropped out just as a good dodge takes effect.
+          const c=Math.cos(hunt.yaw),s=Math.sin(hunt.yaw);
+          const n=Math.max(-1.7,Math.min(1.7,.49*((p.x-hunt.origin.x)*c-(p.z-hunt.origin.z)*s)));
+          tmp2.x-=n*c;tmp2.z+=n*s;
+        }
+        tmp2.y=hunt?1.04:tall ? (tg.def.big?1.53:.85) : .02;
         if(reveal>0){
           tmp2.x+=reveal*.33*Math.cos(A.yaw); tmp2.z-=reveal*.33*Math.sin(A.yaw);
           tmp2.y+=reveal*.22;
@@ -2029,12 +2342,36 @@
         camera.position.set(cp.x + camDir.x * camD, cp.y + camDir.y * camD, cp.z + camDir.z * camD);
       }
       camera.lookAt(cp);
+      if(world.book){
+        const focus=trail.active&&A.lock&&tg?tg:null;
+        world.book.sight(focus,dt,trail.active);
+        if(trail.active&&scene.fog?.isFog){
+          // Storybook mist stays in place even in rain. Local 3D silhouettes
+          // keep a little contrast while a large opponent pulls the view out.
+          const near=baseFogNear+(focus?(focus.def.big?5.2:1.55):0);
+          scene.fog.near+=(Math.min(scene.fog.far-6.2,near)-scene.fog.near)*(1-Math.exp(-dt*4.8));
+        }
+      }
       // 見上げる側のカメラと主人公の間だけ、手前の採集用の木や茂みを隠す。判定はそのまま。
       const rx=camera.position.x-p.x, rz=camera.position.z-p.z, len=Math.hypot(rx,rz)||1;
       for(const sp of world.spots){
+        // Carry over the sightline to small fruit props. The gameplay
+        // hitboxes for picking and collision stay where they were.
+        if(trail.active&&tg&&A.lock&&sp.o.visible&&(sp.k==='berry'||sp.k==='apple')){
+          const tx=tg.pos.x-camera.position.x,tz=tg.pos.z-camera.position.z;
+          const px=sp.x-camera.position.x,pz=sp.z-camera.position.z;
+          const k=(px*tx+pz*tz)/Math.max(.1,tx*tx+tz*tz);
+          const side=Math.hypot(px-tx*k,pz-tz*k);
+          if(k>.08&&k<1.07&&side<(sp.k==='apple'?1.23:.85)+tg.def.r*.44*k)sp.o.visible=false;
+        }
         if(!sp.o.visible || (sp.k!=='apple' && sp.k!=='berry'))continue;
         const dx=sp.x-p.x,dz=sp.z-p.z,d=(dx*rx+dz*rz)/len;
         if(d>.1 && d<len+.7 && Math.abs(dx*rz-dz*rx)/len < (sp.k==='apple'?1.68:1.02))sp.o.visible=false;
+      }
+      if(trail.active){
+        if(!world.bunting)world.bunting=world.group.getObjectByName('entry-bunting');
+        if(world.bunting)world.bunting.visible=!(p.z<23.95&&camera.position.z>22.5&&Math.abs(p.x)<6);
+        trail.endFrame(dt,speed);
       }
       hpUi();
     };
@@ -2077,6 +2414,14 @@
       W.grp.visible=!P.dodge;
       const sz = size(), a = P.atk, k = Math.min(1, dt * 22);
       const want = anchor(tmp), wq = q1;
+      if(hunt){
+        const reach=a?Math.sin(Math.PI*Math.min(1,a.t/a.dur))*.40:0,y=me.root.rotation.y;
+        want.addScaledVector(tmp2.set(Math.sin(y),0,Math.cos(y)),reach);
+        W.grp.position.lerp(want,k);W.grp.scale.setScalar(1.15);
+        wq.setFromAxisAngle(tmp2.set(Math.cos(y),0,-Math.sin(y)),a?-.72:-.35);
+        W.grp.quaternion.slerp(wq,k);return;
+      }
+      if(trail.active&&trail.animate(dt,want,wq,k))return;
       if (styleId === 'magic') {
         if (a) { const f = Math.sin(Math.min(1, a.t / a.dur) * Math.PI); want.addScaledVector(tmp2.set(Math.sin(me.root.rotation.y), 0, Math.cos(me.root.rotation.y)), .35 * f); W.inner.scale.setScalar(1 + .5 * f * (a.big ? 2 : 1)); }
         else W.inner.scale.setScalar(1);
@@ -2101,20 +2446,25 @@
     function boltStep(dt) {
       for (let i = bolts.length - 1; i >= 0; i--) {
         const b = bolts[i]; b.life -= dt;
+        // A projectile aimed at an already-defeated opponent cannot wake a distant neutral pet.
+        if(trail.active&&b.tg&&!alive(b.tg)){b.dmg=0;b.slow=false;b.life=0;}
         if (alive(b.tg) && b.life > 0) {   // ゆるく追いかける
           const want = tmp.set(b.tg.pos.x, b.tg.y + b.tg.def.cy, b.tg.pos.z).sub(b.m.position);
           if (want.length() < 9) b.v.lerp(want.normalize().multiplyScalar(b.v.length()), Math.min(1, dt * 3));
         }
         b.trail=(b.trail||0)-dt;
-        if(b.trail<=0){effects.trail(b.m.position);b.trail=lite?.086:.043;}
-        b.m.position.addScaledVector(b.v, dt); b.m.rotation.x += dt * 8;
+        if(b.trail<=0){if(trail.active)trail.spark(b);else if(b.huntKind!=='normal')effects.trail(b.m.position);b.trail=lite?.086:.043;}
+        b.m.position.addScaledVector(b.v, dt); if(b.huntKind==='normal')b.m.lookAt(tmp.copy(b.m.position).add(b.v));else b.m.rotation.x += dt * 8;
         let hit = null;
-        for (const m of mons) { if (!alive(m)) continue; const c = tmp.set(m.pos.x, m.y + m.def.cy, m.pos.z); if (b.m.position.distanceTo(c) < m.def.r + b.r + .1) { hit = m; break; } }
+        for (const m of mons) { if (!alive(m)||trail.active&&b.tg&&m!==b.tg&&!m.aggro) continue; const c = tmp.set(m.pos.x, m.y + m.def.cy, m.pos.z); if (b.m.position.distanceTo(c) < m.def.r + b.r + .1) { hit = m; break; } }
         if (hit) {
           if (b.slow) { hit.slowT = 6; wake(hit); say(hit, 'ねばねば…', 1.6);effects.pop(hit.pos,'slow',lite); }
-          if (b.dmg) hitMonster(hit, b.dmg, b.m.position.clone());
+          if(b.huntKind)huntHit(hit,b.dmg,b.huntKind,b.m.position);
+          else if (b.dmg) hitMonster(hit, b.dmg, b.m.position.clone(),b.starWeapon?{kind:0,weapon:b.starWeapon,main:true}:null);
         }
-        if (hit || b.life <= 0 || b.m.position.y < 0) { scene.remove(b.m); bolts.splice(i, 1); }
+        if (hit || b.life <= 0 || b.m.position.y < 0) {
+          scene.remove(b.m);if(b.huntKind||trail.active)b.m.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});bolts.splice(i, 1);
+        }
       }
     }
     function acornStep(dt) {
@@ -2154,6 +2504,19 @@
         if (q >= 1) { scene.remove(w.m); waves.splice(i, 1); }
       }
     }
+    // This guardian stops at the trailhead lamp, rather than running through
+    // the camp's signs, lamps and benches. The ground warning uses the same
+    // endpoint; a turn is a recovery, not an invisible collision or a reset.
+    const CAMP_APPROACH=22.95;
+    function trailChargeLen(m){
+      if(!trail.active||m.kind!=='mugitsuno'||m.home?.id!=='field')return 11;
+      const dz=Math.cos(m.yaw);
+      return dz>.025?Math.max(.45,Math.min(11,(CAMP_APPROACH-m.pos.z)/dz+.13)):11;
+    }
+    function campApproach(m){
+      if(!trail.active||m.kind!=='mugitsuno'||m.home?.id!=='field'||m.pos.z<=CAMP_APPROACH)return false;
+      m.pos.z=CAMP_APPROACH;return true;
+    }
     function pickMove(m, dist) {
       const D = m.def, w = D.moves.map(k => k === 'charge' ? (dist > 5 ? 3 : 1) : k === 'jump' ? 2 : k === 'throw' ? (dist > 4 ? 3 : 1) : k === 'spin' ? (dist < 4 ? 4 : .4)
         : k === 'stomp' ? (dist < D.stompR * .8 ? 4 : .3) : k === 'quake' ? (dist > 4 ? 3 : 1.2) : k === 'call' ? (m.callT <= 0 && adds(m) < 2 ? 1.5 : 0) : k === 'shell' ? (m.shellT <= 0 && m.hp < m.max * .75 ? 1 : 0) : 1);
@@ -2180,7 +2543,7 @@
         a.pos.x -= dx * k * wa * 2; a.pos.z -= dz * k * wa * 2; b.pos.x += dx * k * wb * 2; b.pos.z += dz * k * wb * 2;
       }
       for (const m of near) { const R = m.parts && m.parts.root; if (R) { R.position.x = m.pos.x; R.position.z = m.pos.z; } }
-      keepIn(p, pr);
+      keepIn(p, pr); p.y=bridgeFoot(p.x,p.z);
     }
     function monsterStep(m, dt, p) {
       const D = m.def; m.t += dt;
@@ -2192,9 +2555,20 @@
       let hide = false; if (D.big) { m.callT -= dt; m.shellT -= dt; }
       const blink = (o) => { o.material.opacity = .2 + .2 * Math.abs(Math.sin(m.t * 10)); };
       const playerOk = P.hp > 0 && downT <= 0;
+      if(hunt&&m===hunt.frog){
+        huntCycle(m,dt,p,look);
+        if(m.st==='hunt-wind'){const q=Math.min(1,hunt.age/.52);crouch=.20*q;lean=-.034*q;shake=.035*Math.sin(4.9*hunt.age)*q;}
+        if(m.st==='hunt-water'){const q=Math.cos(Math.min(Math.PI*.5,hunt.age*3.22));lean=.085*q;crouch=.30*q;}
+        if(m.st==='hunt-open'){crouch=.07;lean=-.11;shake=Math.sin(hunt.age*8)*.022;}
+        if(m.st==='friend')crouch=.23;
+        const recoil=Math.max(hunt.flash,hunt.leaf*.66);
+        lean-=.135*recoil;shake+=recoil*.19*Math.sin(recoil*17);
+        if(!weakHunt(hunt))hunt.staggered=false;
+        huntPaint(m,dt);
+      }
       // 気づく・あきらめる
-      if (!m.aggro && alive(m) && playerOk && dist < (D.shy ? D.aggro * .6 : D.aggro) && m.st === 'wander') wake(m);
-      if (m.aggro && (!playerOk || fromHome > (D.flee ? 30 : D.big ? 17 : 22) || dist > D.aggro * 3) && !/^(wind|charge|jump|throw|spin|down|stomp|quake|call|shell|friend)/.test(m.st)) { m.aggro = false; setM(m, 'return'); }
+      if (!m.aggro && alive(m) && playerOk && trail.canNotice(m,dist) && dist < (D.shy ? D.aggro * .6 : D.aggro) && m.st === 'wander') wake(m);
+      if (!hunt && m.aggro && (!playerOk || fromHome > (D.flee ? 30 : D.big ? 17 : 22) || dist > D.aggro * 3) && !/^(wind|charge|jump|throw|spin|down|stomp|quake|call|shell|friend)/.test(m.st)) { m.aggro = false; setM(m, 'return'); }
       switch (m.st) {
         case 'wander':
           if (!m.wp || m.t > 6) { const a = Math.random() * 6.28, r = Math.random() * Math.min(5, m.home.r * .5); m.wp = new T.Vector3(m.hx + Math.cos(a) * r, 0, m.hz + Math.sin(a) * r); m.t = 0; m.rest = 1 + Math.random() * 2.5; }
@@ -2213,7 +2587,7 @@
           if((D.boss||m.kind==='mokodon')&&m.t>=.32&&m.t-dt<.32)X.shake();
           shake=m.t<.8 ? Math.sin(m.t*30)*.05 : 0;
           if(m.t>=delay&&m.t-dt<delay&&D.roar)say(m,D.roar,1.2);
-          if(m.t>(D.shy ? .5 : 1.1))setM(m,'chase');
+          if(m.t>(D.shy ? .5 : .94))setM(m,'chase');
           break;
         }
         case 'idle': look(); if (m.t > .9 / hard) setM(m, 'chase'); break;
@@ -2225,7 +2599,8 @@
           }
           look(); angry = true;
           if (dist > (D.big ? D.r + 1.2 : D.spinR ? 2.6 : D.shy ? 1.6 : 3.2)) { m.pos.addScaledVector(tmp2.copy(to).normalize(), D.speed * hard * dt); walk = 1; }
-          if (m.t > (D.shy || D.big ? 1.2 : 1.6) && dist < (D.big ? 14 : 12)) setM(m, 'wind' + pickMove(m, dist));
+          if(campApproach(m)&&dist>2.70){walk=.52;break;}
+          if (m.t > (m.kind==='mugitsuno'?.72:D.shy || D.big ? 1.18 : 1.28) && dist < (D.big ? 14 : 12)) setM(m, 'wind' + pickMove(m, dist));
           break;
         case 'windtackle':
           if (m.t < .4) look(8); angry = true; shake = Math.sin(m.t * 40) * .03; lean = -.12;
@@ -2239,22 +2614,28 @@
           if (m.t > .38) setM(m, 'idle');
           break;
         case 'windcharge':
-          if (m.t < .7) look(8); angry = true; shake = Math.sin(m.t * 40) * .04; lean = -.15;
+          if (m.t < .54) look(8); angry = true; shake = Math.sin(m.t * 40) * .04; lean = -.15;
           if (m.t < dt * 1.5) {
             say(m,R.places[D.beastId]||'！',1.3);Sound.no();
             if(m.kind==='mugitsuno')effects.pop(m.pos,'step',lite,.86,m.yaw);
           }
           if(m.kind==='mugitsuno')lean=.21*Math.min(1,m.t*2.05);
           m.dir.set(Math.sin(m.yaw), 0, Math.cos(m.yaw));
-          m.lane.scale.set(2.2, 11, 1); m.lane.position.set(0, .02, 5.5); m.laneG.visible = true; m.laneG.position.copy(m.pos).setY(0); m.laneG.rotation.y = m.yaw; blink(m.lane);
+          {const l=trailChargeLen(m);m.lane.scale.set(Math.max(2.2,2*D.r+.6), l, 1); m.lane.position.set(0,.02,l*.5);}
+          m.laneG.visible = true; m.laneG.position.copy(m.pos).setY(0); m.laneG.rotation.y = m.yaw; blink(m.lane);
           if (m.t > 1.15 / Math.sqrt(hard)) setM(m, 'charge');
           break;
         case 'charge': {
           lean = .25; walk = 2;
           m.pos.addScaledVector(m.dir, 8.5 * hard * dt);
+          if(campApproach(m)){
+            if(dist<D.r+.3)hurtPlayer(m.pos,1);
+            effects.pop(m.pos,'step',lite,1.06,m.yaw);
+            setM(m,'land');break;
+          }
           if (dist < D.r + .3) hurtPlayer(m.pos, 1);
           const wall = keepIn(m.pos, D.r, true, D.big);
-          if (wall || m.t > 1.3) { setM(m, wall ? 'dizzy' : 'idle'); if (wall) { if(m.kind==='mokodon'){m.t=-1;charge();effects.pop(m.pos,'weak',lite)} say(m, 'ふらふら', 1.6); Sound.kick(); X.shake(); } }
+          if (wall || m.t > 1.3/hard) { setM(m, wall ? 'dizzy' : 'idle'); if (wall) { if(m.kind==='mokodon'){m.t=-1;charge();effects.pop(m.pos,'weak',lite)} say(m, 'ふらふら', 1.6); Sound.kick(); X.shake(); } }
           break;
         }
         case 'windlunge':
@@ -2264,7 +2645,7 @@
           m.dir.set(Math.sin(m.yaw),0,Math.cos(m.yaw));
           m.lane.scale.set(1.8,5.2,1);m.lane.position.set(0,.025,2.6);m.laneG.visible=true;
           m.laneG.position.copy(m.pos).setY(0);m.laneG.rotation.y=m.yaw;blink(m.lane);
-          if(m.t>1.03){setM(m,'lunge');Sound.splash();effects.pop(m.pos,'slow',lite,.47);}
+          if(m.t>1.03){setM(m,'lunge');Sound.splash();}
           break;
         case 'lunge': {
           walk=2;lean=-.075;
@@ -2366,6 +2747,7 @@
         case 'windshell': crouch = Math.min(1, m.t * 3); hide = m.t > .2; if (m.t < dt * 1.5) say(m, 'カチッ', 1); if (m.t > .35) { m.shellT = 18; setM(m, 'shell'); } break;
         case 'shell': crouch = 1; hide = true; if (m.t > 3.2) { say(m, 'ぷはっ', 1); setM(m, 'idle'); } break;
         case 'friend':   // 大ボスは にげない。すわって にこにこ(つぎに くるまで)
+          if(hunt)break;
           dizzy = m.t < 2; if (m.t > 2) { crouch = .4; look(2); }
           if (m.t > 2 && !m.saidF) { m.saidF = true; say(m, D.friend, 2.5); X.banner(D.name + 'と なかよく なった！', 3); Sound.happy && Sound.happy(); }
           break;
@@ -2403,7 +2785,8 @@
         }
       }
       const t = performance.now() / 1000, mo = m.parts;
-      mo.root.position.set(m.pos.x, m.y, m.pos.z); mo.root.rotation.y = m.yaw + m.spin;
+      const floor=bridgeFoot(m.pos.x,m.pos.z);
+      mo.root.position.set(m.pos.x, m.y+floor, m.pos.z); mo.root.rotation.y = m.yaw + m.spin;
       {   // 当たった時の ぷるっ(減衰バネ、体積はそのまま)
         const h = Math.min(dt, 1 / 30), w = 23.5; m.sqv += (-w * w * m.sqx - 2 * .43 * w * m.sqv) * h; m.sqx += m.sqv * h;
         const q = Math.max(-.35, Math.min(.4, m.sqx)), b = (D.scale || 1) * (m.shrink == null ? 1 : m.shrink);
@@ -2418,8 +2801,10 @@
         mo.kit.update(dt);
       }
       if(mo.beast){
-        const clip=m.st==='friend'?'cheer':m.st==='down'?'down':/^wind|intro/.test(m.st)?'guard':walk?'walk':'idle';
+        const clip=m.st==='friend'?'cheer':m.st==='down'?'down':/^wind|intro|hunt-wind/.test(m.st)?'guard':walk?'walk':'idle';
         mo.pose(clip,dt*(walk>1?1.68:1));
+        if(hunt&&m===hunt.frog)mo.huntPose?.(hunt.phase,hunt.age,Math.max(hunt.flash,hunt.leaf*.56,m.hitFlash),dt);
+        if(trail.active)mo.trailPose?.(m.st,m.t,Math.max((m.starJolt||0)/.28,m.hitFlash/.16),dt,walk,m.starOpen>0);
         if(!m.y&&!D.fly)mo.body.position.y*=.26;
         mo.feedback(clip,Math.min(1,m.hitFlash/.13),m.slowT>0,t);
       }
@@ -2461,7 +2846,7 @@
           mo.body.rotation.x=joy?-.053:sad?.028:.08;
         }
       }
-      if(mo.root.visible)effects.peek(m,dist);
+      if(mo.root.visible&&!(trail.active&&(D.boss||m.kind==='mokodon'||m.kind==='mugitsuno'||m.kind==='kiradora')))effects.peek(m,dist);
       mo.dizzy.forEach(r => { r.visible = dizzy; r.rotation.z = t * 12; r.scale.x=.78+.23*Math.cos(t*13); });
       { const bb = mo.browBase == null ? -.08 : mo.browBase; mo.brows.forEach((b, i) => { b.rotation.z = (i ? 1 : -1) * (angry ? bb + .25 : bb); }); }
       mo.stars.visible = dizzy; mo.stars.rotation.y = t * 3;
@@ -2471,7 +2856,7 @@
       const kg = !fl && !sl && m.kira ? .22 + .1 * Math.sin(t * 5 + m.i) : 0;            // キラの すがたは きんいろ
       mo.mats.forEach(mt => mt.emissive.setRGB(fl ? .35 + .65 * wf : sl ? .22 : rg + kg, fl ? .3 + .7 * wf : sl ? .08 : rg * .15 + kg * .8, fl ? .3 + .7 * wf : sl ? .3 : rg * .1 + kg * .15));
       if (m.kira) { mo.stars.visible = true; mo.stars.rotation.y = t * 3; }
-      m.shadow.position.set(m.pos.x, .015, m.pos.z); m.shadow.scale.setScalar(D.r * 1.19 * (1 - Math.min(.6, m.y / 6)) * (m.shrink||1));
+      m.shadow.position.set(m.pos.x, .015+floor, m.pos.z); m.shadow.scale.setScalar(D.r * 1.19 * (1 - Math.min(.6, m.y / 6)) * (m.shrink||1));
       if (sleep && Math.random() < dt * .8) say(m, 'zzz', 1);
     }
 
@@ -2484,6 +2869,7 @@
     }
     function hud() { $('advArea').textContent = area ? area.name : ''; }
     function skillUi() {
+      if(trail.active){trail.skillUi();return;}
       const b = $('skillBtn'); if (!b || !P) return;
       const cooling = P.skillCd > 0;
       const txt=bud&&linkHearts?'♥'.repeat(linkHearts)+'♡'.repeat(3-linkHearts):ROLES[roleId].role;
@@ -2632,6 +3018,7 @@
         c.beginPath();c.roundRect(u-r,v-b,2*r,2*b,b);fill(selected?'#ae3047':paper,selected?'#fff':'#81734f');
         text(t,u,v+1,fs,selected?'white':ink);
       }
+      trail.map(c,X,Y);
       if(routeMark){
         const x=X(routeMark.x),y=Y(routeMark.z);
         dot(x,y,12,'#fff3bc','#915b29',2.4);text('⚑',x,y+1,16,'#654016');
@@ -2699,12 +3086,15 @@
       btn('atkBtn', () => { A.holdAtk = true; A.attack(); }, () => { A.holdAtk = false; });
       btn('dodgeBtn', () => A.dodge());
       btn('skillBtn', () => A.skill());
+      btn('starSecond', () => trail.fire(2));
+      btn('starNova', () => trail.fire(3));
+      btn('trailWeapon', () => trail.swap());
       btn('useBtn', () => A.useItem());
       btn('feedBtn', () => A.feed());
       btn('lockBtn', () => A.toggleLock());
       btn('runBtn', () => A.leave());
       if (typeof window !== 'undefined' && window.addEventListener) {
-        window.addEventListener('keydown', (e) => { if (!A.active) return; if (A.paused && (e.key || '').toLowerCase() !== 'm' && (e.key || '').toLowerCase() !== 'escape') return; const k = (e.key || '').toLowerCase(); keys[k] = true; if (k === 'j' || k === ' ') { A.holdAtk = true; A.attack(); } if (k === 'k' || k === 'shift') A.dodge(); if (k === 'u') A.skill(); if (k === 'i') A.useItem(); if (k === 'l') A.toggleLock(); if (k === 'm') mapOpen(!A.paused); if (k === 'escape' && A.paused) mapOpen(false); if (/^(arrow|[wasdqejk ])/.test(k)) e.preventDefault && e.preventDefault(); });
+        window.addEventListener('keydown', (e) => { if (!A.active) return; if (A.paused && (e.key || '').toLowerCase() !== 'm' && (e.key || '').toLowerCase() !== 'escape') return; const k = (e.key || '').toLowerCase(); keys[k] = true; if (k === 'j' || k === ' ') { A.holdAtk = true; A.attack(); } if (k === 'k' || k === 'shift') A.dodge(); if (k === 'u') A.skill(); if (k === 'o') trail.fire(2);if(k==='p')trail.fire(3);if(k==='t'&&!e.repeat)trail.swap(); if (k === 'i') A.useItem(); if (k === 'l') A.toggleLock(); if (k === 'm') mapOpen(!A.paused); if (k === 'escape' && A.paused) mapOpen(false); if (/^(arrow|[wasdqejk ])/.test(k)) e.preventDefault && e.preventDefault(); });
         window.addEventListener('keyup', (e) => { const k = (e.key || '').toLowerCase(); keys[k] = false; if (k === 'j' || k === ' ') A.holdAtk = false; });
         window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; A.holdAtk = false; });
         const turn = () => { stickEnd(); cam.id = null; A.holdAtk = false; };   // むきを かえたら スティックを はなす
@@ -2734,6 +3124,7 @@
       if (edge(3)) { padUsed = true; A.skill(); }
       if (edge(2)) { padUsed = true; A.useItem(); }
       if (edge(5) || edge(4)) { padUsed = true; A.toggleLock(); }
+      if(edge(12))trail.fire(2);if(edge(13))trail.fire(3);if(edge(14))trail.swap();
       if (edge(9)) A.leave();
     }
 
@@ -2742,11 +3133,14 @@
     A.openPick = function (onGo, onCancel) {
       if (!pickBound) { pickBound = true; $('pickGo').addEventListener('click', () => pickGo && pickGo()); $('pickNo').addEventListener('click', () => pickNo && pickNo()); }
       const box = $('advPick'), roles = $('pickRoles');
+      $('starGear').open=false;
+      trail.prepare();
       roles.innerHTML = '';
       let rSel = hasRole(advData().role) ? advData().role : 'power';
       const draw = () => {
         [].slice.call(roles.children).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === rSel)));
-        $('pickDesc').textContent = ROLES[rSel].desc;
+        $('pickDesc').textContent = ({power:'わざ１の いりょくが 上がる',heal:'わざ１で たいりょくも ２ 回復',slow:'わざ１で あいてを ゆっくりに',guard:'わざ１で しばらく 守る'})[rSel];
+        $('starCharm').textContent=ROLES[rSel].label+'　Lv.'+level().lv;
       };
       Object.keys(ROLES).forEach(id => {
         const r = ROLES[id], b = document.createElement('button'); b.dataset.id = id; b.style.setProperty('--rc', r.col);
@@ -2763,8 +3157,14 @@
       X.showLevel($('pickLevel'));
       pickGo = () => { box.hidden = true; onGo(rSel); };
       pickNo = () => { box.hidden = true; if (onCancel) onCancel(); };
-      draw(); box.hidden = false;
+      draw(); box.hidden = false;box.scrollTop=0;
     };
+    const trail=g.StarTrail.create({X,A,R,ROLES,advData,gear,bridgeFoot,inside,constrainBridge,gateOpen,
+      nearest,alive,aimAt,hitMonster,team,stars,knows,hunterArt,busy,power,size,ui,P:()=>P,W:()=>W,role:()=>roleId,
+      buddy:()=>bud,hearts:()=>linkHearts,mons:()=>mons,trip:()=>trip,routeMark:()=>routeMark,lite:()=>lite,
+      beforeSight:()=>world.book?.aperture||0,chargeLen:trailChargeLen,
+      punch:t=>{perfectT=Math.max(perfectT,t);}});
+    A.starActive=()=>trail.active;
     return A;
   }
   g.Adventure = {create, STYLES, ROLES, MONS, AREAS, PATHS, GATE, WAZA};

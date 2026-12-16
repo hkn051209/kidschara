@@ -26,23 +26,33 @@ function bunch(T,par,parts) {
   geo.setAttribute('color',new T.Float32BufferAttribute(paint,3));
   const b=new T.InstancedMesh(geo,new T.MeshLambertMaterial({vertexColors:true}),parts.length);
   const p=new T.Object3D();
-  parts.forEach(([c,x,y,z,s,h,d,rz],i)=>{
-    p.position.set(x,y,z);p.rotation.z=rz||0;p.scale.set(s,h,d);p.updateMatrix();
+  parts.forEach(([c,x,y,z,s,h,d,rz,ry,rx],i)=>{
+    p.position.set(x,y,z);p.rotation.set(rx||0,ry||0,rz||0,'YXZ');p.scale.set(s,h,d);p.updateMatrix();
     b.setMatrixAt(i,p.matrix);b.setColorAt(i,new T.Color(c));
   }); b.userData.noLine=b.userData.noCast=true; b.frustumCulled=false;par.add(b);
 }
-function flowers(T,parent,radius,colors,n) {
+// 地面を覆う葉と一緒に房で置く。森を歩く道の中心はあける。
+function flowerDrifts(T,parent,patches,colors,leaves) {
   const parts=[];
-  for(let i=0;i<n;i++){
-    const a=i*2.399,r=radius*(.51+.43*(i%11)/10),x=r*Math.cos(a),z=r*Math.sin(a),y=.16+.12*(i%3);
-    parts.push(['#47864b',x,y*.45,z,.023,y*.53,.023]);
-    for(let j=0;j<5;j++){
-      const b=j*1.257;
-      parts.push([colors[i%colors.length],x+.083*Math.sin(b),y+.075*Math.cos(b),z,.061,.088,.054,-b]);
+  patches.forEach(([cx,cz,r,n,seed],ii)=>{
+    for(let i=0;i<n;i++){
+      const turn=i*2.399+seed, rr=r*Math.sqrt((i+.23)/n), x=cx+rr*Math.cos(turn), z=cz+rr*Math.sin(turn);
+      const k=.56+.37*(.5+.5*Math.sin(i*2.77+seed))+.16*(i%5===0), angle=turn*.7+.3, y=(.16+.10*(i%4))*k;
+      for(let j=0;j<4;j++){
+        const b=j*1.57+angle, d=(.16+.013*(i%7))*k;
+        parts.push([leaves[(i+j+ii)%leaves.length],x+Math.cos(b)*d,.043+.03*(j%2),z+Math.sin(b)*d,.218*k,.041*k,.092*k,.19,-b,.08]);
+      }
+      if((i+ii)%6===0)continue;
+      // Short stems end inside their leaves. Upward cupped petals read against the forest floor.
+      parts.push([leaves[1],x,y*.48,z,.019*k,y*.55,.021*k,.12,angle]);
+      const color=colors[(ii+(i%7===1?1:0))%colors.length];
+      for(let j=0;j<5;j++){
+        const b=j*1.257+angle;
+        parts.push([color,x+.093*k*Math.cos(b),y+.01*k,z+.093*k*Math.sin(b),.088*k,.03*k,.057*k,.21,-b,.05]);
+      }
+      parts.push(['#d2a357',x,y+.03*k,z,.055*k,.039*k,.057*k]);
     }
-    parts.push(['#ffb737',x,y,z+.045,.063,.063,.064]);
-  }
-  bunch(T,parent,parts);
+  });bunch(T,parent,parts);
 }
 function fins(T,K,x,z,par) {
   const q=K.groupAt(x,.058,z,par);
@@ -116,22 +126,12 @@ function woods(T,scene,camera) {
   }
   function zone(x,z,r=19){const q=groupAt(x,0,z);zones.push([q,x,z,r]);return q;}
   const grass=zone(0,12), pink=zone(22,26),sp=zone(-38,-13),sky=zone(-46,42,24),riv=zone(19,-3),deep=zone(0,-27),sh=zone(-20,-2);
-  flowers(T,grass,12,['#ffb432','#ffdb39','#fff9d4'],64);
-  const puffs=[];
-  for(let i=0;i<40;i++){
-    const a=i*2.4,r=2.9+(i%10)*.73,x=Math.cos(a)*r,z=Math.sin(a)*r;
-    if(Math.abs(x)<1.43)continue;
-    const h=.17+.049*(i%4);
-    puffs.push(['#6f952e',x,h*.51,z,.018,h*.55,.018]);
-    for(let j=0;j<9;j++){
-      const u=j*.698;
-      puffs.push([i%3?'#ffdd35':'#fff1bf',x+.062*Math.cos(u),h+.028,z+.062*Math.sin(u),.045,.046,.045]);
-    }
-    puffs.push(['#ffad18',x,h+.055,z,.056,.039,.056]);
-    puffs.push(['#77b634',x+.064,.06,z,.112,.022,.06,.4]);
-  }
-  bunch(T,grass,puffs);
-  flowers(T,pink,9,['#f65188','#ffa6cd','#fff8ff','#ff82af'],88);
+  flowerDrifts(T,grass,[[-4.2,-3.2,1.7,13,2], [4.7,-1.2,1.6,12,7],[-6.5,2.9,2.1,15,12],
+    [5.3,3.8,1.5,10,4],[-3.7,6.9,1.5,9,6],[5.4,7.4,1.6,13,8],[6.9,-6.1,1.5,10,9]],
+    ['#e9c36e','#f3dd9a','#efdcb9','#e4c2b1'],['#426740','#59824a','#77a057']);
+  flowerDrifts(T,pink,[[-5,-3.6,2.6,18,5],[4.9,-3.6,2.3,18,3],[-4.4,2,2.65,21,8],
+    [4.7,1.8,2.4,19,14],[1.3,5.6,2.2,15,7]],
+    ['#cb889c','#e4a5b0','#eed9ce','#dfa7bb'],['#4a764c','#669355','#81a660']);
   const flowerBow=rainbow(T,K,pink,4.6);
   flowerBow.position.set(0,.23,-8.8);
   const skyArc=rainbow(T,K,sky,9);skyArc.position.set(0,.4,-10);
