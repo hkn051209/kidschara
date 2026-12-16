@@ -1,0 +1,22 @@
+#stage:not([data-scene=home]) #roomTalkBtn {display:none}
+#stage #topBar #roomTalkBtn {color:#fff9ec;background:#25675b;border-color:#cfdec9;min-width:44px;min-height:44px;padding:0}
+#roomTalkBtn svg {width:23px;height:23px}
+#roomTalkDialog {width:min(385px,calc(100vw - 20px));max-height:calc(100dvh - 18px);overflow:auto;box-sizing:border-box;overscroll-behavior:contain;color:#234b3e;background:#fff8e8;border:3px solid #9c6238;border-radius:22px;box-shadow:0 9px 28px #32211871;padding:12px 13px 14px;text-align:left}
+#roomTalkDialog::backdrop {background:#1b312e94}
+#roomTalkDialog header {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;background:#23675a;color:#fff9e8;padding:6px 8px 6px 13px;border-radius:14px}
+#roomTalkDialog h2 {margin:0;font-size:20px}
+#roomTalkDialog button {border-radius:12px;border:1px solid #b98d60;background:#fff4d4;color:#2a5142;min-height:44px;padding:4px 11px;font:inherit;font-weight:800}
+#roomTalkDialog button:focus-visible,#roomTalkDialog summary:focus-visible,#roomTalkText:focus-visible {outline:3px solid #9d5425;outline-offset:2px}
+#roomTalkDialog button:disabled {opacity:.55}
+#roomTalkDialog #roomTalkCancel {font-size:18px;min-width:44px}
+#roomTalkDialog p {margin:7px 0;font-size:14px;line-height:1.45}
+#roomTalkInfo {min-height:2.4em;padding:8px;border-radius:10px;background:#f1e7d3;font-weight:700}
+#roomTalkDialog form {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin:9px 0}
+#roomTalkText {box-sizing:border-box;width:100%;min-height:44px;border-radius:10px;border:1px solid #af855a;background:#fffdf3;color:#183d32;padding:0 9px;font:inherit;font-size:16px}
+#roomTalkSamples {display:flex;flex-wrap:wrap;gap:5px}
+#roomTalkSamples button {background:#e1efdc;border-color:#87a58a}
+#roomTalkDialog #roomTalkLocal,#roomTalkDialog #roomTalkStop {width:100%;margin:5px 0 0}
+#roomTalkDialog #roomTalkLocal,#roomTalkDialog #roomTalkAccept {background:#225f53;color:#fff9ed;border-color:#174637}
+#roomTalkBrowser {margin:10px 0 0;border-top:1px dashed #b99263;padding-top:3px}
+#roomTalkBrowser summary {cursor:pointer;font-weight:750;min-height:44px;line-height:44px}
+#roomTalkConfirm {background:#fff0d0;border:1px solid #c6985e;padding:5px 8px 8px;border-radius:10px;margin-top:7px}

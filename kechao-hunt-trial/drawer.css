@@ -1,0 +1,86 @@
+/* B: もちものの木の引き出し。元のタブと画面ごとのナビ位置は変えない。 */
+:root{--drawer-ink:#483021;--drawer-paper:#fff8e9;--drawer-wood:#d6a373;--drawer-green:#2e7668}
+#stage #drawerHandle{
+  display:none;position:absolute;z-index:4;bottom:7px;left:50%;transform:translateX(-50%);width:auto;
+  min-height:44px;padding:3px 16px;gap:7px;white-space:nowrap;
+  color:var(--drawer-ink);border:2px solid #c89459;border-radius:19px;
+  background:linear-gradient(#fff2ce,#fff9ec 48%,#f4dbad);box-shadow:0 3px 0 #8a623a80;
+  font-size:14px;font-weight:800;touch-action:manipulation
+}
+#stage[data-scene="home"]:not(.roomEditing):not(.is-changing) #drawerHandle{display:inline-flex}
+#stage:has(#load:not([hidden]),#menu:not([hidden]),#book:not([hidden]),#tray:not([hidden]),#dlg:not([hidden]),#trip:not([hidden]),#photoDlg:not([hidden]),#advPick:not([hidden]),#credit:not([hidden])) #drawerHandle{display:none!important}
+#drawerHandle img{width:21px;height:21px} .drawerChevron{width:8px;height:8px;border-left:2px solid #856342;border-top:2px solid #856342;transform:rotate(45deg);margin-top:3px}
+#drawerHandle[aria-expanded="true"] .drawerChevron{transform:rotate(225deg);margin-top:-4px}
+#stage[data-scene="home"] #panel{
+  bottom:50px;width:calc(100% - 14px);max-height:min(calc(54% - 48px),380px);
+  background:linear-gradient(170deg,#fff1cd,#fffaed 42%,#f3d5a3);border:3px solid #9e6e43;
+  border-bottom:9px solid var(--drawer-green);border-radius:18px 18px 12px 12px;
+  box-shadow:0 5px 0 #74482d,0 9px 20px #4b2b263a,inset 0 1px 4px #7b462936;
+  padding:4px 9px 7px;color:var(--drawer-ink)
+}
+#stage[data-scene="home"] #panel .careHandle{display:none}
+#panel .careHead{flex:none}
+#panel .careHead button,#panel .careTabs button,#panel .pBtns button{
+  color:var(--drawer-ink);border-color:#d8b385;background:#fff9eb;
+  border-radius:14px;touch-action:manipulation
+}
+#panel .careHead button{font-size:21px}
+#panel .careTabs button[aria-selected="true"]{background:#def1e6;border-color:#629c86;color:#164c40}
+#panel .careTabs{margin-top:0}
+#panel .careScroll{scrollbar-width:thin}
+#panel #pBag{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:1px 0 0;color:var(--drawer-ink)}
+#panel .drawerItem{
+ position:relative;min-width:0;min-height:74px;display:flex;flex-flow:column;align-items:center;
+ justify-content:flex-start;gap:2px;padding:4px 3px 5px;text-align:center;border:1px solid #d8b78d;border-radius:10px;
+ background:linear-gradient(135deg,#fff8e5,#f7e2bb);box-shadow:inset 0 1px 2px #fffaf4,inset 0 -2px 0 #dfbd8d66
+}
+#panel .drawerItemArt{width:40px;height:38px;flex:none}
+#panel .drawerItemArt svg,#panel .drawerItemArt img{width:100%;height:100%;object-fit:contain}
+#panel .drawerItem strong{font-size:clamp(11px,3.1vw,14px);line-height:1.18;overflow-wrap:anywhere}
+#panel .drawerCount{position:absolute;right:3px;top:3px;min-width:22px;padding:1px 3px;border-radius:7px;color:#194e40;background:#d3f0df;font-size:10px;line-height:1.2}
+#panel .drawerEmpty{grid-column:1/-1;margin:9px 2px;font-size:14px;text-align:center}
+#panel #pWish,#panel #pHunt{background:#fff9e9;color:var(--drawer-ink)}
+#panel .wish b,#panel #pName{color:#503525}
+#panel .otomo .otHead,#panel .otomo .otSwap,#panel .otomo .bag{color:var(--drawer-ink)}
+#panel .otomo span,#panel .otomo .otSwap{background:#fff9ed}
+#stage[data-scene="field"] #panel{color:#483021}
+nav#homeNav,nav#outNav{background:linear-gradient(#fff6e7,#f5e8d3);border-top:1px solid #dbc4a3}
+nav#homeNav button,nav#outNav button{color:#483021;background:linear-gradient(#fffaf0,#f8ead1);border:2px solid #ddc4a5}
+nav#homeNav #advBtn,nav#outNav #homeBtn{background:linear-gradient(#bcecd8,#7bc6ae);color:#164c40;border-color:#6bac97}
+#stage #menu,#stage #tray,#stage #book,#stage #trip{border-color:#b7956b}
+#stage #menu{scrollbar-width:thin}
+nav#outNav .found{color:#4b3629;border-color:#bca485}
+@media(orientation:landscape) and (max-height:500px){
+ #stage[data-scene="home"] #panel{max-height:calc(100% - 51px);width:min(56%,480px);left:auto;margin:0 8px 0 auto}
+ #stage[data-scene="home"]:has(#panel:not([hidden])) #drawerHandle{left:auto;right:12px;transform:none}
+ #panel .drawerItem{min-height:61px}
+}
+@media(prefers-reduced-motion:no-preference){#stage #panel:not([hidden]){animation:drawerAppears .16s ease-out both}@keyframes drawerAppears{from{opacity:.5;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}}
+/* Passive destination markers: never a lock, auto-walk, or warp. */
+#advUI #routeGoal{min-height:40px;padding:3px 10px;color:#633a24;background:#fff6d6;border:2px solid #c9924c;font-size:12px;white-space:nowrap;max-width:42vw;overflow:hidden;text-overflow:ellipsis}
+#atlas #mapRouteChoices{width:100%;display:flex;column-gap:5px;overflow-x:auto;scrollbar-width:thin;overscroll-behavior-x:contain;padding:1px 2px 3px;touch-action:pan-x}
+#atlas #mapRouteChoices button{flex:none;width:auto;min-height:44px;font-size:12px;white-space:nowrap;color:#284d41;background:#e7f3e9;border:1px solid #8eac99;padding:3px 9px;box-shadow:none}
+#atlas #mapRouteChoices button[aria-pressed="true"]{background:#ffe0a3;color:#71445a;border-color:#cb8d46}
+/* Outing notebook and aquarium management share the drawer's visual palette. */
+#stage #ramble section,#stage #book,#stage #trip{
+ background:#fff7e7;color:#483021;border:2px solid #c39463;
+ box-shadow:0 5px 0 #8b613e,0 12px 28px #3a252337
+}
+#stage #ramble header,#stage .bookHead{color:#255849}
+#stage #trails button,#stage #bookClose,#stage #tripOk{
+ min-height:44px;color:#483021;background:#fffaf0;border:2px solid #d9b98f;
+ border-radius:13px;touch-action:manipulation
+}
+#stage #trails button:focus-visible,#stage #bookClose:focus-visible{outline-color:#317b67}
+#stage #trails button{justify-content:flex-start;padding-inline:9px}
+#stage #trails img{width:25px;flex:none}
+#stage #route button{min-height:44px;background:#fff7e7;color:#483021;border:2px solid #d1ad78}
+#stage #route #goSpot.ready,#stage #tripOk,#stage #ramble header button{background:#ccecdc;color:#214f43;border-color:#6b9a7e}
+#nature:not(.watching) section{border-color:#c19364;box-shadow:0 5px #7c5738; background:#fff6e6}
+#nature:not(.watching) header strong{color:#285647}
+#nature:not(.watching) .tankCard{border-color:#c8b18b;border-radius:15px;background:#fffaf0}
+#nature:not(.watching) button.yes{background:#2e7668;border-color:#235c4f}
+@media(max-width:420px){
+ #trails{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #stage #trails button{min-height:52px;line-height:1.18;white-space:normal}
+}

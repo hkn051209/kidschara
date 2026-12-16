@@ -1,0 +1,52 @@
+/* Home: lightweight play tray, workbench catalog and a short return summary. */
+#stage #tray[data-kind=play]{width:min(470px,calc(100% - 16px));max-height:min(43%,325px);grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:6px;padding:8px}
+#stage #tray[data-kind=play] button:not(.close){min-height:58px;border-radius:13px;font-size:13px;line-height:1.16;padding:5px 3px;gap:3px}
+#stage #tray[data-kind=play] button :is(svg,img){width:29px;height:29px;flex:none}
+#stage #tray[data-kind=play] .close{position:sticky;bottom:0;min-height:38px;box-shadow:0 -3px 8px #754f3533}
+#stage #book[data-kind=workbench]{width:min(450px,calc(100% - 18px));max-height:min(77%,610px);padding:0 11px 11px;background:#fff7e8;color:#503723}
+#stage #book[data-kind=workbench] .bookHead{position:sticky;top:0;background:#fff7e8;padding:10px 1px 6px;z-index:3;border-bottom:1px solid #e3cca7}
+#stage #workbenchMenu[hidden],#stage #roomLookMenu[hidden]{display:none}
+#stage #wbTag{display:inline-flex;align-items:center;margin-left:.4em;padding:2px 6px;border-radius:10px;background:#ffd779;color:#6b4816;font-size:11px;font-weight:800}
+#stage #wbTag[hidden]{display:none}
+#stage .wbFilters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:6px 0 9px}
+#stage .wbFilters button{justify-content:center;min-height:41px;font-size:11px;padding:4px 2px;border:1px solid #c7ab81;background:#fffdf4}
+#stage .wbFilters button[aria-pressed=true]{border-color:#418674;background:#d5f3e7;color:#295645}
+#stage .wbCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#stage .wbCard{min-width:0;text-align:left;display:grid;grid-template-rows:auto 1fr auto;justify-items:stretch;gap:4px;min-height:117px;padding:7px;background:#fffdf5;color:#4c3525;border:1px solid #dbc098;border-radius:13px;white-space:normal}
+#stage .wbCard .wbArt{height:44px;display:grid;place-items:center;background:#f6ecd9;border-radius:8px;padding:0}
+#stage .wbCard svg{width:40px;height:40px}
+#stage .wbCard strong{line-height:1.25;font-size:12px;overflow-wrap:anywhere}
+#stage .wbCard small{color:#805940;font-weight:700;font-size:10px}
+#stage .wbCard.ready small{color:#1c6a55}
+#stage .wbDetail{margin:0 0 9px;padding:9px;background:#fffdf3;border:1px solid #dec098;border-radius:12px;font-size:13px}
+#stage .wbDetail h4{margin:0 0 3px;font-size:16px;color:#285b4c}
+#stage .wbDetail p{margin:4px 0}
+#stage .wbDetail ul{margin:6px 0;padding-left:1.35em}
+#stage .wbDetail li{margin:4px 0;font-size:12px}
+#stage .wbDetail li small{display:block;color:#755038}
+#stage .wbDetail button{min-height:40px;width:100%;justify-content:center;font-size:13px}
+#stage .wbEnough{color:#27674f}
+#stage .wbMissing{color:#964c2f}
+#stage .wbEmpty,#stage .wbUnknown{font-size:12px;margin:10px 0;color:#735b45}
+#stage #trip{width:min(350px,calc(100% - 20px));max-height:min(72%,525px);padding:0;overflow:hidden;display:flex;flex-direction:column;gap:0;border-radius:19px;background:#fff7e8;color:#553c29}
+#stage #trip[hidden]{display:none}
+#stage #trip .tripBody{display:block;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 11px 8px}
+#stage #trip .tripHead{display:block;margin:0 0 6px}
+#stage #trip .tripHead small{font-size:11px;color:#6f5841;font-weight:800}
+#stage #trip #tripTitle{font-size:21px;line-height:1.2;margin:3px 0 0;color:#235e52}
+#stage #trip .tripHighlight{display:block;margin:6px 0;padding:7px;color:#285747;border-radius:10px;background:#e8f2db;font-size:13px;font-weight:800;line-height:1.35}
+#stage #trip .tripCounts{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;margin:7px 0;font-size:11px;font-weight:800}
+#stage #trip .tripCounts span{padding:4px 6px;border-radius:20px;background:#f6e5bf}
+#stage #trip details{text-align:left}
+#stage #trip details > summary{cursor:pointer;font-size:13px;font-weight:800;padding:6px 0;color:#2f6553}
+#stage #trip .got{margin-bottom:0;justify-content:start;gap:4px}
+#stage #trip .got span{font-size:11px;max-width:100%;padding:4px 6px;line-height:1.3;text-align:left}
+#stage #trip .tripActions{display:grid;grid-template-columns:1fr;gap:4px;background:#fff6e3;border-top:1px solid #e0c69c;padding:6px 8px;flex:none}
+#stage #trip .tripActions:has(#tripWorkbench:not([hidden])){grid-template-columns:1fr 1fr}
+#stage #trip .tripActions button{width:100%;min-height:38px;justify-content:center;font-weight:800;font-size:13px;padding:5px}
+#stage #trip .tripActions button[hidden]{display:none}
+#stage #trip #tripWorkbench{background:#dff2e3;color:#2a5c4a}
+#stage #trip #tripOk{width:100%;font-size:13px}
+#stage #workbenchPin{position:absolute;top:0;left:0;z-index:2;display:flex;gap:3px;align-items:center;min-height:28px;padding:2px 7px;border-radius:11px;border:1px solid #be986d;background:#fff8e7;color:#694631;font-size:10px;font-weight:800;box-shadow:0 1px 2px #4c382d44}
+#stage #workbenchPin b{font-size:8px;background:#ffd981;color:#684c1f;border-radius:7px;padding:1px 3px}
+#stage #workbenchPin[hidden],#stage #workbenchPin b[hidden]{display:none}

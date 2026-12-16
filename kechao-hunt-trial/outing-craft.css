@@ -1,0 +1,25 @@
+.outing-craft{box-sizing:border-box;width:min(calc(100% - 18px),415px);max-height:calc(100dvh - 18px);padding:11px 11px 14px;border:2px solid #98693d;border-radius:21px;background:#fff3d9;color:#513725;box-shadow:0 12px 35px #1f312b77;overscroll-behavior:contain}
+.outing-craft::backdrop{background:#17382db0}
+.outing-craft header{display:flex;align-items:center;gap:7px;margin-bottom:8px}
+.outing-craft header h2{flex:1;margin:0;font-size:clamp(16px,5vw,22px);line-height:1.16;color:#345247}
+.oc-icon{width:30px;height:30px;flex:none}
+.outing-craft button{font-family:inherit;cursor:pointer;min-height:44px;border:1px solid #bd945f;border-radius:11px;background:#fff9e8;color:#493320;font-weight:800}
+.outing-craft button:focus-visible{outline:3px solid #176a59;outline-offset:1px}
+.outing-craft .oc-close{padding:3px 9px;flex:none}
+.oc-view{height:102px;border:1.5px solid #b99d62;border-radius:13px;display:grid;place-items:center;background:radial-gradient(ellipse at bottom,#f9d28370,transparent),linear-gradient(145deg,#a8cda3,#e6dab1);position:relative;overflow:hidden}
+.oc-view::after{content:"";position:absolute;inset:0;background:url(story/moss.webp) center/100% auto;opacity:.29;mix-blend-mode:multiply;pointer-events:none}
+.oc-view[data-activity=mail]{background:linear-gradient(145deg,#a9c5aa,#f5cb8f)}
+.oc-view[data-activity=lost]{background:linear-gradient(145deg,#b1d6a4,#e5e1aa)}
+.oc-view[data-activity=treasure]{background:linear-gradient(145deg,#c2cba0,#e6b777)}
+.oc-mark{z-index:1;position:relative;font-size:clamp(28px,9.7vw,48px);filter:drop-shadow(0 2px 1px #654c2f65);white-space:nowrap}
+.oc-caption{font-size:14px;margin:9px 2px;line-height:1.5}
+.oc-body{display:grid;gap:5px}
+.outing-craft .oc-choice{width:100%;display:flex;align-items:center;text-align:left;padding:5px 9px;gap:8px}
+.oc-choice-mark{background:var(--oc-pick,#efe0af);border:1px solid #c0a477;display:grid;flex:none;place-items:center;width:28px;height:28px;border-radius:50%;font-size:17px;color:#603e55}
+.oc-label{min-width:0;font-size:14px;line-height:1.28}
+.oc-label small{display:block;color:#6e533d;font-size:11px;font-weight:500}
+.outing-craft button:disabled{opacity:.55;cursor:default}
+.outing-craft .oc-missed{background:#f9e5dc}
+.oc-status{font-size:13px;font-weight:750;color:#365746;margin:4px 1px 0}
+.oc-status:empty{display:none}
+@media(max-height:530px){.oc-view{height:68px}}
